@@ -12,18 +12,18 @@ import {
 } from 'react-native';
 import { theme } from '../theme/theme';
 import { Quiz, Question, UserAnswer, QuizAttempt } from '../types/quiz';
-import { saveAttemptLocalAndSync } from '../services/storage';
+import { saveAttemptLocalAndSync, removeMistakeFromBank } from '../services/storage';
 import {
   X,
   CheckCircle2,
   XCircle,
   HelpCircle,
-  ChevronLeft,
-  ChevronRight,
   RotateCcw,
   Award,
   Clock,
   Sparkles,
+  Shuffle,
+  BookOpen,
 } from 'lucide-react-native';
 
 interface QuizScreenProps {
@@ -50,9 +50,10 @@ export function QuizScreen({
   const [isCompleted, setIsCompleted] = useState(false);
   const [startTime] = useState<number>(Date.now());
   const [timeSpent, setTimeSpent] = useState(0);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect' | 'correct'>('all');
 
   const currentQ = questions[currentIndex];
-  const progressPercent = Math.round(((currentIndex + 1) / questions.length) * 100);
+  const progressPercent = Math.round(((currentIndex + (hasAnswered ? 1 : 0)) / questions.length) * 100);
 
   const handleSelectOption = (index: number) => {
     if (hasAnswered) return; // Prevent changing after immediate feedback
@@ -68,6 +69,11 @@ export function QuizScreen({
     };
 
     setUserAnswers(prev => [...prev.filter(a => a.questionId !== currentQ.id), newAnswer]);
+
+    // If answering in mistakes mode and got it right, remove it from the mistakes bank
+    if (isMistakesMode && isCorrect) {
+      removeMistakeFromBank(currentQ.id).catch(() => {});
+    }
   };
 
   const handleNext = async () => {
@@ -96,7 +102,8 @@ export function QuizScreen({
         missedQuestionIds: missedIds,
       };
 
-      await saveAttemptLocalAndSync(attempt);
+      // Automatically logs missed questions to the user's mistakes table with offline sync to Supabase
+      await saveAttemptLocalAndSync(attempt, questions);
     }
   };
 
@@ -107,8 +114,20 @@ export function QuizScreen({
     userAnswers.some(a => a.questionId === q.id && !a.isCorrect)
   );
 
+  const filteredReview = questions
+    .map(q => {
+      const ans = userAnswers.find(a => a.questionId === q.id);
+      return { question: q, answer: ans };
+    })
+    .filter(item => {
+      if (!item.answer) return false;
+      if (reviewFilter === 'incorrect') return !item.answer.isCorrect;
+      if (reviewFilter === 'correct') return item.answer.isCorrect;
+      return true;
+    });
+
   // ----------------------------------------------------
-  // RESULT VIEW
+  // RESULT VIEW (Matching Web QuizPlayer.tsx 1:1)
   // ----------------------------------------------------
   if (isCompleted) {
     return (
@@ -120,23 +139,43 @@ export function QuizScreen({
               <X size={18} color={theme.colors.textMuted} />
             </TouchableOpacity>
             <Text style={styles.screenTitle}>
-              {isMistakesMode ? 'نتيجة مراجعة الأخطاء' : 'نتيجة الاختبار'}
+              {isMistakesMode ? 'نتيجة مراجعة بنك الأخطاء' : 'نتيجة الاختبار'}
             </Text>
           </View>
 
           <ScrollView style={styles.scrollContent} contentContainerStyle={styles.resultInner}>
-            {/* Score Ring / Card */}
+            {/* Score Card matching QuizPlayer.tsx */}
             <View style={styles.resultCard}>
               <View
                 style={[
                   styles.scoreBadge,
-                  accuracy >= 80 ? styles.badgeGreen : accuracy >= 50 ? styles.badgeAmber : styles.badgeRed,
+                  accuracy >= 80
+                    ? styles.badgeGreen
+                    : accuracy >= 50
+                    ? styles.badgeAmber
+                    : styles.badgeRed,
                 ]}
               >
-                <Award size={32} color={accuracy >= 80 ? theme.colors.success : accuracy >= 50 ? theme.colors.warning : theme.colors.error} />
+                <Award
+                  size={32}
+                  color={
+                    accuracy >= 80
+                      ? theme.colors.success
+                      : accuracy >= 50
+                      ? theme.colors.warning
+                      : theme.colors.error
+                  }
+                />
                 <Text style={styles.scoreText}>{accuracy}%</Text>
+                <Text style={styles.scoreCountText}>
+                  {correctCount} / {questions.length} إجابات صحيحة
+                </Text>
                 <Text style={styles.scoreSubtext}>
-                  {accuracy >= 80 ? 'أداء ممتاز ورائع!' : accuracy >= 50 ? 'جيد، يمكنك التحسين!' : 'يحتاج إلى مراجعة إضافية'}
+                  {accuracy >= 80
+                    ? 'أداء ممتاز ومتقن! 🏆'
+                    : accuracy >= 50
+                    ? 'بداية جيدة! استمر في التطور 👏'
+                    : 'تحتاج إلى مراجعة إضافية للمحاضرة 📚'}
                 </Text>
               </View>
 
@@ -145,7 +184,7 @@ export function QuizScreen({
                 <View style={styles.statBox}>
                   <CheckCircle2 size={16} color={theme.colors.success} />
                   <Text style={styles.statVal}>{correctCount}</Text>
-                  <Text style={styles.statLbl}>إجابة صحيحة</Text>
+                  <Text style={styles.statLbl}>الصحيحة</Text>
                 </View>
 
                 <View style={styles.statDivider} />
@@ -153,7 +192,7 @@ export function QuizScreen({
                 <View style={styles.statBox}>
                   <XCircle size={16} color={theme.colors.error} />
                   <Text style={styles.statVal}>{missedCount}</Text>
-                  <Text style={styles.statLbl}>إجابة خاطئة</Text>
+                  <Text style={styles.statLbl}>الخاطئة</Text>
                 </View>
 
                 <View style={styles.statDivider} />
@@ -163,33 +202,179 @@ export function QuizScreen({
                   <Text style={styles.statVal}>
                     {Math.floor(timeSpent / 60)}:{String(timeSpent % 60).padStart(2, '0')}
                   </Text>
-                  <Text style={styles.statLbl}>الوقت المستغرق</Text>
+                  <Text style={styles.statLbl}>الوقت</Text>
                 </View>
+              </View>
+
+              {/* Action Buttons Row */}
+              <View style={styles.resultActions}>
+                {missedCount > 0 && onRetestMistakes && (
+                  <TouchableOpacity
+                    onPress={() => onRetestMistakes(missedQuestions)}
+                    style={styles.retestBtn}
+                    activeOpacity={0.85}
+                  >
+                    <RotateCcw size={15} color="#d97706" />
+                    <Text style={styles.retestBtnText}>
+                      إعادة تدريب الأخطاء ({missedCount})
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  onPress={onClose}
+                  style={styles.doneBtn}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.doneBtnText}>العودة للمحاضرة</Text>
+                </TouchableOpacity>
               </View>
             </View>
 
-            {/* Actions */}
-            <View style={styles.resultActions}>
-              {missedCount > 0 && onRetestMistakes && (
-                <TouchableOpacity
-                  onPress={() => onRetestMistakes(missedQuestions)}
-                  style={styles.retestBtn}
-                  activeOpacity={0.85}
-                >
-                  <RotateCcw size={16} color="#ffffff" />
-                  <Text style={styles.retestBtnText}>
-                    إعادة التدريب على الأخطاء ({missedCount})
-                  </Text>
-                </TouchableOpacity>
-              )}
+            {/* Detailed Question Review & Explanations */}
+            <View style={styles.reviewSection}>
+              <View style={styles.reviewHeader}>
+                <Text style={styles.reviewHeading}>مراجعة وتفسير الأسئلة</Text>
 
-              <TouchableOpacity
-                onPress={onClose}
-                style={styles.doneBtn}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.doneBtnText}>العودة إلى المحاضرة</Text>
-              </TouchableOpacity>
+                {/* Filter Pills */}
+                <View style={styles.reviewPills}>
+                  <TouchableOpacity
+                    onPress={() => setReviewFilter('all')}
+                    style={[
+                      styles.filterPill,
+                      reviewFilter === 'all' && styles.filterPillActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        reviewFilter === 'all' && styles.filterPillTextActive,
+                      ]}
+                    >
+                      الكل ({questions.length})
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => setReviewFilter('incorrect')}
+                    style={[
+                      styles.filterPill,
+                      reviewFilter === 'incorrect' && styles.filterPillActiveDanger,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        reviewFilter === 'incorrect' && styles.filterPillTextDanger,
+                      ]}
+                    >
+                      الخاطئة ({missedCount})
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => setReviewFilter('correct')}
+                    style={[
+                      styles.filterPill,
+                      reviewFilter === 'correct' && styles.filterPillActiveSuccess,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        reviewFilter === 'correct' && styles.filterPillTextSuccess,
+                      ]}
+                    >
+                      الصحيحة ({correctCount})
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Reviewed Question Cards */}
+              <View style={styles.reviewList}>
+                {filteredReview.map(({ question, answer }, rIdx) => {
+                  if (!answer) return null;
+                  const isCorrect = answer.isCorrect;
+
+                  return (
+                    <View
+                      key={question.id || rIdx}
+                      style={[
+                        styles.reviewCard,
+                        !isCorrect && styles.reviewCardWrong,
+                      ]}
+                    >
+                      <View style={styles.reviewCardTop}>
+                        <View style={styles.reviewCardStatus}>
+                          {isCorrect ? (
+                            <CheckCircle2 size={16} color={theme.colors.success} />
+                          ) : (
+                            <XCircle size={16} color={theme.colors.error} />
+                          )}
+                          <Text
+                            style={[
+                              styles.reviewCardStatusText,
+                              isCorrect
+                                ? styles.statusTextSuccess
+                                : styles.statusTextError,
+                            ]}
+                          >
+                            {isCorrect ? 'إجابة صحيحة' : 'إجابة خاطئة'}
+                          </Text>
+                        </View>
+                        <Text style={styles.reviewQuestionNum}>#{rIdx + 1}</Text>
+                      </View>
+
+                      <Text style={styles.reviewQuestionText}>
+                        {question.question_text}
+                      </Text>
+
+                      {/* Options breakdown */}
+                      <View style={styles.reviewOptionsList}>
+                        {question.options.map((opt, oIdx) => {
+                          const isUserSelected = answer.selectedIndex === oIdx;
+                          const isCorrectOpt = question.correct_index === oIdx;
+
+                          return (
+                            <View
+                              key={oIdx}
+                              style={[
+                                styles.reviewOptRow,
+                                isCorrectOpt && styles.reviewOptCorrect,
+                                isUserSelected && !isCorrectOpt && styles.reviewOptWrong,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.reviewOptText,
+                                  isCorrectOpt && styles.reviewOptTextCorrect,
+                                  isUserSelected && !isCorrectOpt && styles.reviewOptTextWrong,
+                                ]}
+                              >
+                                {opt}
+                              </Text>
+                              <Text style={styles.reviewOptLetter}>
+                                {String.fromCharCode(65 + oIdx)}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+
+                      {/* Explanation */}
+                      {question.explanation && (
+                        <View style={styles.reviewExplanationBox}>
+                          <Text style={styles.reviewExplanationTitle}>الشرح والتفسير:</Text>
+                          <Text style={styles.reviewExplanationBody}>
+                            {question.explanation}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
             </View>
           </ScrollView>
         </View>
@@ -198,12 +383,14 @@ export function QuizScreen({
   }
 
   // ----------------------------------------------------
-  // ACTIVE QUIZ QUESTION VIEW
+  // ACTIVE QUIZ QUESTION VIEW (Matching Web QuizPlayer.tsx 1:1)
   // ----------------------------------------------------
+  const isCorrectChoice = selectedOption === currentQ.correct_index;
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Header with Exit & Counter */}
+        {/* Header with Exit & Progress */}
         <View style={styles.topBar}>
           <TouchableOpacity onPress={onClose} style={styles.iconBtn} activeOpacity={0.7}>
             <X size={18} color={theme.colors.textMuted} />
@@ -220,19 +407,25 @@ export function QuizScreen({
         </View>
 
         <ScrollView
-          style={styles.scrollContent}
-          contentContainerStyle={styles.questionInner}
+          style={styles.content}
+          contentContainerStyle={styles.contentInner}
           showsVerticalScrollIndicator={false}
         >
-          {/* Question Card */}
+          {/* Question Tag & Heading Card */}
           <View style={styles.questionCard}>
-            <View style={styles.qMetaRow}>
+            <View style={styles.qHeaderRow}>
               {isMistakesMode ? (
                 <View style={styles.mistakesTag}>
                   <Sparkles size={11} color={theme.colors.warning} />
                   <Text style={styles.mistakesTagText}>وضع بنك الأخطاء</Text>
                 </View>
-              ) : null}
+              ) : (
+                <View style={styles.quizTag}>
+                  <Text style={styles.quizTagText} numberOfLines={1}>
+                    {quiz.title}
+                  </Text>
+                </View>
+              )}
               <Text style={styles.qIndexBadge}>#{currentIndex + 1}</Text>
             </View>
 
@@ -241,7 +434,7 @@ export function QuizScreen({
             </Text>
           </View>
 
-          {/* Options List */}
+          {/* 4 Tactile Option Buttons (matching QuizPlayer.tsx) */}
           <View style={styles.optionsList}>
             {currentQ.options.map((option, idx) => {
               const isSelected = selectedOption === idx;
@@ -257,6 +450,8 @@ export function QuizScreen({
                 } else if (isSelected && !isCorrectAnswer) {
                   btnStyle = [styles.optionBtn, styles.optionWrong];
                   textStyle = [styles.optionText, styles.optionTextWrong];
+                } else {
+                  btnStyle = [styles.optionBtn, styles.optionDisabled];
                 }
               } else if (isSelected) {
                 btnStyle = [styles.optionBtn, styles.optionSelected];
@@ -270,11 +465,33 @@ export function QuizScreen({
                   style={btnStyle}
                   activeOpacity={0.75}
                 >
+                  <View style={styles.optionContentLeft}>
+                    {hasAnswered ? (
+                      isCorrectAnswer ? (
+                        <CheckCircle2 size={16} color={theme.colors.success} />
+                      ) : isSelected ? (
+                        <XCircle size={16} color={theme.colors.error} />
+                      ) : null
+                    ) : null}
+                  </View>
+
                   <Text style={textStyle}>
                     {option}
                   </Text>
-                  <View style={styles.optionLetterBox}>
-                    <Text style={styles.optionLetter}>
+
+                  <View
+                    style={[
+                      styles.optionLetterBox,
+                      hasAnswered && isCorrectAnswer && styles.letterBoxCorrect,
+                      hasAnswered && isSelected && !isCorrectAnswer && styles.letterBoxWrong,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.optionLetter,
+                        hasAnswered && (isCorrectAnswer || isSelected) && styles.optionLetterActive,
+                      ]}
+                    >
                       {String.fromCharCode(65 + idx)}
                     </Text>
                   </View>
@@ -283,16 +500,37 @@ export function QuizScreen({
             })}
           </View>
 
-          {/* Explanation Box (Revealed after answering) */}
-          {hasAnswered && currentQ.explanation && (
-            <View style={styles.explanationCard}>
+          {/* Explanation Box (Clean Callout revealed immediately upon answering) */}
+          {hasAnswered && (
+            <View
+              style={[
+                styles.explanationCard,
+                isCorrectChoice ? styles.explanationCorrect : styles.explanationWrong,
+              ]}
+            >
               <View style={styles.explanationHeader}>
-                <HelpCircle size={15} color={theme.colors.primary} />
-                <Text style={styles.explanationTitle}>الشرح والتفسير العلمي:</Text>
+                {isCorrectChoice ? (
+                  <CheckCircle2 size={16} color={theme.colors.success} />
+                ) : (
+                  <XCircle size={16} color={theme.colors.error} />
+                )}
+                <Text
+                  style={[
+                    styles.explanationTitle,
+                    isCorrectChoice ? styles.expTitleGreen : styles.expTitleRed,
+                  ]}
+                >
+                  {isCorrectChoice
+                    ? 'إجابة صحيحة! أحسنت 🎯'
+                    : `إجابة غير صحيحة — الإجابة الصحيحة هي: (${String.fromCharCode(65 + currentQ.correct_index)})`}
+                </Text>
               </View>
-              <Text style={styles.explanationText}>
-                {currentQ.explanation}
-              </Text>
+
+              {currentQ.explanation ? (
+                <Text style={styles.explanationText}>
+                  {currentQ.explanation}
+                </Text>
+              ) : null}
             </View>
           )}
         </ScrollView>
@@ -303,12 +541,13 @@ export function QuizScreen({
             onPress={handleNext}
             disabled={!hasAnswered}
             style={[styles.nextBtn, !hasAnswered && styles.nextBtnDisabled]}
-            activeOpacity={0.85}
+            activeOpacity={0.8}
           >
             <Text style={styles.nextBtnText}>
-              {currentIndex < questions.length - 1 ? 'السؤال التالي' : 'عرض النتيجة النهائية'}
+              {currentIndex < questions.length - 1
+                ? 'السؤال التالي'
+                : 'إنهاء الاختبار وعرض النتيجة'}
             </Text>
-            <ChevronLeft size={16} color="#ffffff" />
           </TouchableOpacity>
         </View>
       </View>
@@ -330,41 +569,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.screenPx,
-    paddingTop: theme.spacing.screenPt,
-    paddingBottom: 10,
+    height: 52,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.canvas,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radii.sm,
+    width: 32,
+    height: 32,
+    borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  screenTitle: {
-    fontSize: theme.fontSize.base,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-  },
   progressContainer: {
     flex: 1,
-    alignItems: 'flex-end',
-    marginLeft: 16,
+    marginHorizontal: 16,
+    alignItems: 'center',
   },
   progressText: {
-    fontSize: theme.fontSize.xs,
+    fontSize: theme.fontSize.xxs,
+    fontWeight: '700',
     color: theme.colors.textMuted,
-    fontWeight: '600',
     marginBottom: 4,
   },
   progressBarTrack: {
     width: '100%',
     height: 4,
-    backgroundColor: theme.colors.border,
+    backgroundColor: theme.colors.cardElevated,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -373,14 +607,19 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.primary,
     borderRadius: 2,
   },
-  scrollContent: {
+  screenTitle: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  content: {
     flex: 1,
   },
-  questionInner: {
+  contentInner: {
     paddingHorizontal: theme.spacing.screenPx,
     paddingTop: theme.spacing.screenPt,
     paddingBottom: 20,
-    gap: theme.spacing.cardGap,
+    gap: 12,
   },
   questionCard: {
     backgroundColor: theme.colors.card,
@@ -388,17 +627,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: theme.spacing.cardPadding,
+    gap: 8,
   },
-  qMetaRow: {
+  qHeaderRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    justifyContent: 'space-between',
   },
-  qIndexBadge: {
-    fontSize: theme.fontSize.xs,
-    fontWeight: '700',
-    color: theme.colors.primary,
+  quizTag: {
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.xs,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    maxWidth: 240,
+  },
+  quizTagText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
   },
   mistakesTag: {
     flexDirection: 'row',
@@ -414,15 +660,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: theme.colors.warning,
   },
+  qIndexBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.colors.primary,
+  },
   questionText: {
-    fontSize: theme.fontSize.md,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
     color: theme.colors.textPrimary,
-    lineHeight: 24,
+    lineHeight: 22,
     textAlign: 'auto',
   },
   optionsList: {
-    gap: 10,
+    gap: 8,
   },
   optionBtn: {
     flexDirection: 'row',
@@ -432,7 +683,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radii.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    padding: 14,
+    padding: 12,
     gap: 10,
   },
   optionSelected: {
@@ -447,20 +698,28 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.errorBorder,
     backgroundColor: theme.colors.errorBg,
   },
+  optionDisabled: {
+    opacity: 0.45,
+  },
+  optionContentLeft: {
+    width: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   optionText: {
     flex: 1,
-    fontSize: theme.fontSize.base,
+    fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
     lineHeight: 20,
     textAlign: 'auto',
   },
   optionTextCorrect: {
     color: '#34d399',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   optionTextWrong: {
     color: '#f87171',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   optionLetterBox: {
     width: 24,
@@ -472,29 +731,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  letterBoxCorrect: {
+    backgroundColor: theme.colors.success,
+    borderColor: theme.colors.success,
+  },
+  letterBoxWrong: {
+    backgroundColor: theme.colors.error,
+    borderColor: theme.colors.error,
+  },
   optionLetter: {
     fontSize: 10,
     fontWeight: '700',
     color: theme.colors.textSubtle,
   },
+  optionLetterActive: {
+    color: '#ffffff',
+  },
   explanationCard: {
-    backgroundColor: theme.colors.card,
     borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: theme.colors.border,
     padding: theme.spacing.cardPadding,
+    gap: 6,
     marginTop: 4,
+  },
+  explanationCorrect: {
+    backgroundColor: 'rgba(16, 185, 129, 0.06)',
+    borderColor: theme.colors.successBorder,
+  },
+  explanationWrong: {
+    backgroundColor: 'rgba(244, 63, 94, 0.06)',
+    borderColor: theme.colors.errorBorder,
   },
   explanationHeader: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
   },
   explanationTitle: {
     fontSize: theme.fontSize.xs,
     fontWeight: '700',
-    color: theme.colors.primary,
+  },
+  expTitleGreen: {
+    color: theme.colors.success,
+  },
+  expTitleRed: {
+    color: '#f87171',
   },
   explanationText: {
     fontSize: theme.fontSize.xs,
@@ -510,44 +791,44 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.canvas,
   },
   nextBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.primary,
     height: theme.spacing.btnHeight,
     borderRadius: theme.radii.lg,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   nextBtnDisabled: {
-    opacity: 0.4,
+    opacity: 0.35,
   },
   nextBtnText: {
     color: '#ffffff',
     fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
+  scrollContent: {
+    flex: 1,
+  },
   resultInner: {
     paddingHorizontal: theme.spacing.screenPx,
     paddingTop: theme.spacing.screenPt,
-    paddingBottom: theme.spacing.screenPb,
-    gap: theme.spacing.cardGap,
+    paddingBottom: 32,
+    gap: 16,
   },
   resultCard: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radii.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    padding: 24,
+    padding: 20,
     alignItems: 'center',
+    gap: 14,
   },
   scoreBadge: {
     alignItems: 'center',
     padding: 16,
     borderRadius: theme.radii.xl,
     width: '100%',
-    marginBottom: 16,
+    gap: 4,
   },
   badgeGreen: {
     backgroundColor: theme.colors.successBg,
@@ -565,15 +846,21 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.errorBorder,
   },
   scoreText: {
-    fontSize: 36,
+    fontSize: 42,
     fontWeight: '800',
     color: theme.colors.textPrimary,
-    marginVertical: 4,
+  },
+  scoreCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.colors.textMuted,
+    textTransform: 'uppercase',
   },
   scoreSubtext: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.textSecondary,
+    color: theme.colors.textPrimary,
     fontWeight: '600',
+    marginTop: 2,
   },
   statsRow: {
     flexDirection: 'row',
@@ -582,20 +869,21 @@ const styles = StyleSheet.create({
     width: '100%',
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
-    paddingTop: 16,
+    paddingTop: 12,
   },
   statBox: {
     alignItems: 'center',
+    gap: 3,
   },
   statVal: {
-    fontSize: theme.fontSize.md,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: theme.colors.textPrimary,
-    marginVertical: 2,
   },
   statLbl: {
-    fontSize: theme.fontSize.xxs,
+    fontSize: 10,
     color: theme.colors.textSubtle,
+    fontWeight: '600',
   },
   statDivider: {
     width: 1,
@@ -603,37 +891,203 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.border,
   },
   resultActions: {
-    gap: 10,
-    marginTop: 8,
+    width: '100%',
+    gap: 8,
   },
   retestBtn: {
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.primary,
-    height: theme.spacing.btnHeight,
-    borderRadius: theme.radii.lg,
-    gap: 8,
+    gap: 6,
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 188, 255, 0.3)',
+    borderColor: 'rgba(245, 158, 11, 0.4)',
+    height: 42,
+    borderRadius: theme.radii.lg,
   },
   retestBtnText: {
-    color: '#ffffff',
-    fontSize: theme.fontSize.sm,
+    color: '#f59e0b',
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
   },
   doneBtn: {
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: theme.colors.primary,
+    height: 42,
+    borderRadius: theme.radii.lg,
+  },
+  doneBtnText: {
+    color: '#ffffff',
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+  },
+  reviewSection: {
+    gap: 10,
+  },
+  reviewHeader: {
+    gap: 8,
+  },
+  reviewHeading: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    textAlign: 'auto',
+  },
+  reviewPills: {
+    flexDirection: 'row-reverse',
     backgroundColor: theme.colors.cardElevated,
-    height: theme.spacing.btnHeight,
     borderRadius: theme.radii.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    padding: 3,
+    gap: 4,
   },
-  doneBtnText: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.sm,
+  filterPill: {
+    flex: 1,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radii.md,
+  },
+  filterPillActive: {
+    backgroundColor: theme.colors.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  filterPillActiveDanger: {
+    backgroundColor: 'rgba(244, 63, 94, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.3)',
+  },
+  filterPillActiveSuccess: {
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+  },
+  filterPillText: {
+    fontSize: 10,
     fontWeight: '600',
+    color: theme.colors.textMuted,
+  },
+  filterPillTextActive: {
+    color: theme.colors.textPrimary,
+    fontWeight: '700',
+  },
+  filterPillTextDanger: {
+    color: '#f87171',
+    fontWeight: '700',
+  },
+  filterPillTextSuccess: {
+    color: '#34d399',
+    fontWeight: '700',
+  },
+  reviewList: {
+    gap: 10,
+  },
+  reviewCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
+    gap: 8,
+  },
+  reviewCardWrong: {
+    borderColor: 'rgba(244, 63, 94, 0.3)',
+  },
+  reviewCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  reviewCardStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  reviewCardStatusText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  statusTextSuccess: {
+    color: theme.colors.success,
+  },
+  statusTextError: {
+    color: theme.colors.error,
+  },
+  reviewQuestionNum: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.colors.textSubtle,
+  },
+  reviewQuestionText: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    lineHeight: 20,
+    textAlign: 'auto',
+  },
+  reviewOptionsList: {
+    gap: 5,
+  },
+  reviewOptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 8,
+    gap: 8,
+  },
+  reviewOptCorrect: {
+    backgroundColor: theme.colors.successBg,
+    borderColor: theme.colors.successBorder,
+  },
+  reviewOptWrong: {
+    backgroundColor: theme.colors.errorBg,
+    borderColor: theme.colors.errorBorder,
+  },
+  reviewOptText: {
+    flex: 1,
+    fontSize: 11,
+    color: theme.colors.textSecondary,
+    textAlign: 'auto',
+  },
+  reviewOptTextCorrect: {
+    color: '#34d399',
+    fontWeight: '700',
+  },
+  reviewOptTextWrong: {
+    color: '#f87171',
+    fontWeight: '700',
+  },
+  reviewOptLetter: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.colors.textSubtle,
+  },
+  reviewExplanationBox: {
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 10,
+    marginTop: 4,
+    gap: 2,
+  },
+  reviewExplanationTitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.colors.primary,
+    textAlign: 'auto',
+  },
+  reviewExplanationBody: {
+    fontSize: 11,
+    color: theme.colors.textMuted,
+    lineHeight: 16,
+    textAlign: 'auto',
   },
 });

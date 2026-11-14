@@ -80,7 +80,9 @@ export type SyncActionType =
   | 'delete_course'
   | 'upsert_lecture'
   | 'delete_lecture'
-  | 'insert_attempt';
+  | 'insert_attempt'
+  | 'upsert_mistake'
+  | 'delete_mistake';
 
 export interface SyncQueueItem {
   id: string;

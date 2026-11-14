@@ -11,6 +11,8 @@ import {
   deleteLectureFromSupabase,
   fetchAttemptsFromSupabase,
   insertAttemptInSupabase,
+  upsertMistakeInSupabase,
+  deleteMistakeFromSupabase,
 } from './supabase';
 import { autoMatchIcon } from './iconService';
 
@@ -30,7 +32,7 @@ export function getActiveUserId(): string | null {
  * - Logged-in user: `cequ_cache_${userId}_courses`, etc.
  * - Guest mode: `cequ_cache_guest_courses`, etc.
  */
-export function getStorageKey(subKey: 'courses' | 'lectures' | 'attempts' | 'sync_queue'): string {
+export function getStorageKey(subKey: 'courses' | 'lectures' | 'attempts' | 'sync_queue' | 'mistakes'): string {
   const prefix = activeUserId ? `cequ_cache_${activeUserId}` : 'cequ_cache_guest';
   return `${prefix}_${subKey}`;
 }
@@ -290,6 +292,12 @@ export async function flushSyncQueue(): Promise<boolean> {
           case 'insert_attempt':
             success = await insertAttemptInSupabase(item.payload);
             break;
+          case 'upsert_mistake':
+            success = await upsertMistakeInSupabase(item.payload);
+            break;
+          case 'delete_mistake':
+            success = await deleteMistakeFromSupabase(item.payload.id);
+            break;
         }
       } catch {
         success = false;
@@ -515,11 +523,66 @@ export async function getLocalAttempts(quizId?: string): Promise<QuizAttempt[]> 
   }
 }
 
-export async function saveAttemptLocalAndSync(attempt: QuizAttempt): Promise<void> {
+export async function saveAttemptLocalAndSync(
+  attempt: QuizAttempt,
+  questions?: Question[]
+): Promise<void> {
   const list = await getLocalAttempts();
   list.unshift(attempt);
   await AsyncStorage.setItem(getStorageKey('attempts'), JSON.stringify(list));
   await enqueueSync('insert_attempt', attempt);
+
+  // Automatically log missed questions to user's mistakes bank table & sync to Supabase
+  if (questions && attempt.missedQuestionIds && attempt.missedQuestionIds.length > 0) {
+    await logMistakesToBank(attempt.quizId, questions, attempt.missedQuestionIds);
+  }
+}
+
+export async function logMistakesToBank(
+  quizId: string,
+  questions: Question[],
+  missedIds: string[]
+): Promise<void> {
+  if (missedIds.length === 0) return;
+  const currentMistakes = await getLocalMistakes();
+  const mistakeMap = new Map(currentMistakes.map(m => [m.question_id, m]));
+
+  for (const qId of missedIds) {
+    const q = questions.find(item => item.id === qId);
+    if (!q) continue;
+
+    const mistakeObj = {
+      id: `mistake-${qId}-${Date.now()}`,
+      quiz_id: quizId,
+      question_id: qId,
+      question_data: q,
+      correct_index: q.correct_index,
+    };
+
+    mistakeMap.set(qId, mistakeObj);
+    await enqueueSync('upsert_mistake', mistakeObj);
+  }
+
+  await AsyncStorage.setItem(
+    getStorageKey('mistakes'),
+    JSON.stringify(Array.from(mistakeMap.values()))
+  );
+}
+
+export async function removeMistakeFromBank(questionId: string): Promise<void> {
+  const currentMistakes = await getLocalMistakes();
+  const filtered = currentMistakes.filter(m => m.question_id !== questionId);
+  await AsyncStorage.setItem(getStorageKey('mistakes'), JSON.stringify(filtered));
+  await enqueueSync('delete_mistake', { id: `mistake-${questionId}` });
+}
+
+export async function getLocalMistakes(): Promise<any[]> {
+  try {
+    const raw = await AsyncStorage.getItem(getStorageKey('mistakes'));
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**

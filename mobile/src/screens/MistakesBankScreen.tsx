@@ -13,6 +13,7 @@ import {
   getLocalCourses,
   getLocalLectures,
   getLocalAttempts,
+  getLocalMistakes,
 } from '../services/storage';
 import {
   ArrowRight,
@@ -41,6 +42,11 @@ export function MistakesBankScreen({ onBack, onStartQuiz }: MistakesBankScreenPr
       const missedSet = new Set<string>();
       aList.forEach(a => {
         a.missedQuestionIds.forEach(id => missedSet.add(id));
+      });
+
+      const directMistakes = await getLocalMistakes();
+      directMistakes.forEach(m => {
+        if (m.question_id) missedSet.add(m.question_id);
       });
 
       const aggregated: { course: Subject; lectureTitle: string; question: Question }[] = [];

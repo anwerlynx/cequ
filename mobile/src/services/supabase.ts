@@ -243,3 +243,61 @@ export async function fetchAttemptsFromSupabase(quizId?: string): Promise<QuizAt
     return null;
   }
 }
+
+// ----------------------------------------------------
+// MISTAKES BANK (USER-SCOPED)
+// ----------------------------------------------------
+export async function upsertMistakeInSupabase(mistake: {
+  id: string;
+  quiz_id?: string;
+  question_id: string;
+  question_data: any;
+  selected_index?: number;
+  correct_index?: number;
+}): Promise<boolean> {
+  try {
+    const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
+
+    const { error } = await supabase.from('mistakes').upsert({
+      id: mistake.id,
+      quiz_id: mistake.quiz_id,
+      question_id: mistake.question_id,
+      question_data: mistake.question_data,
+      selected_index: mistake.selected_index,
+      correct_index: mistake.correct_index,
+      user_id: user.id,
+      updated_at: new Date().toISOString(),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteMistakeFromSupabase(mistakeId: string): Promise<boolean> {
+  try {
+    const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
+
+    const { error } = await supabase.from('mistakes').delete().eq('id', mistakeId).eq('user_id', user.id);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchMistakesFromSupabase(): Promise<any[] | null> {
+  try {
+    const user = (await supabase.auth.getUser()).data.user;
+    let query = supabase.from('mistakes').select('*').order('created_at', { ascending: false });
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
+    const { data, error } = await query;
+    if (error || !data) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}

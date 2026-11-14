@@ -78,6 +78,19 @@ export function MarkdownView({ content }: MarkdownViewProps) {
       return;
     }
 
+    // Callout / Blockquote (> ...)
+    if (line.startsWith('>')) {
+      elements.push(
+        <View key={`callout-${idx}`} style={styles.calloutBox}>
+          <Text style={styles.calloutIcon}>💡</Text>
+          <Text style={styles.calloutText}>
+            {renderInlineFormatted(line.replace(/^>\s*/, ''))}
+          </Text>
+        </View>
+      );
+      return;
+    }
+
     // Headers
     if (line.startsWith('### ')) {
       elements.push(
@@ -156,6 +169,28 @@ const styles = StyleSheet.create({
   },
   spacer: {
     height: 10,
+  },
+  calloutBox: {
+    flexDirection: 'row-reverse',
+    alignItems: 'flex-start',
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.25)',
+    borderRadius: theme.radii.lg,
+    padding: 12,
+    marginVertical: 8,
+    gap: 8,
+  },
+  calloutIcon: {
+    fontSize: 16,
+    marginLeft: 6,
+  },
+  calloutText: {
+    flex: 1,
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textPrimary,
+    lineHeight: 20,
+    textAlign: 'auto',
   },
   h1: {
     fontSize: theme.fontSize.xl,
