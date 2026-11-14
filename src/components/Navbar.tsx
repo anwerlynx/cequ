@@ -88,7 +88,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             onClick={onOpenCreateSubject}
-            className="h-8 sm:h-9 px-2.5 sm:px-3 inline-flex items-center gap-1 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-white transition-colors cursor-pointer shadow-none"
+            className="btn-tactile-primary h-8 sm:h-9 px-2.5 sm:px-3 inline-flex items-center gap-1 rounded-lg text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{isArabic ? 'مادة' : 'New'}</span>

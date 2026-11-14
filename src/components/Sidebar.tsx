@@ -422,34 +422,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )
         )}
 
-        {/* Supabase Status Button */}
-        {onOpenSupabaseModal && (
-          <button
-            onClick={() => {
-              onOpenSupabaseModal();
-              if (isMobile) onCloseMobile?.();
-            }}
-            className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors border ${
-              isConnectedToSupabase
-                ? 'bg-emerald-50/70 border-emerald-200/70 text-emerald-800 hover:bg-emerald-100/70'
-                : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
-            } ${collapsed ? 'justify-center p-2' : ''}`}
-            title={isConnectedToSupabase ? 'Supabase Connected' : 'Connect Supabase'}
-          >
-            <div className="flex items-center gap-2">
-              <Database className={`w-3.5 h-3.5 ${isConnectedToSupabase ? 'text-emerald-600' : 'text-zinc-400'}`} />
-              {!collapsed && (
-                <span className="truncate">
-                  {isConnectedToSupabase ? 'Supabase Cloud' : (isArabic ? 'ربط السحابة' : 'Cloud Sync')}
-                </span>
-              )}
-            </div>
-            {!collapsed && (
-              <span className={`w-2 h-2 rounded-full ${isConnectedToSupabase ? 'bg-emerald-500' : 'bg-zinc-300'}`} />
-            )}
-          </button>
-        )}
-
         {/* Language Switcher */}
         <button
           onClick={onToggleLanguage}

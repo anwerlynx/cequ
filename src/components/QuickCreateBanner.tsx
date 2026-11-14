@@ -71,7 +71,7 @@ export const QuickCreateBanner: React.FC<QuickCreateBannerProps> = ({
             <button
               type="button"
               onClick={onOpenSmartPrompt}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-600/30 transition-all hover:scale-[1.02] cursor-pointer"
+              className="btn-shotbase-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               <span>{isArabic ? 'توليد بالبرومبت الذكي' : 'Generate with AI'}</span>

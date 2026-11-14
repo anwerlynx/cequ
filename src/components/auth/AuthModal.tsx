@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight, Sparkles, Loader2, LogIn, UserPlus, Mail } from 'lucide-react';
+import { CequLogo } from '../CequLogo';
 import { authService, AuthUser } from '../../services/authService';
 
 interface AuthModalProps {
@@ -130,12 +131,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Brand Logo & Name */}
         <div className="flex items-center gap-2 mb-3">
-          <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center shadow-lg">
-            <svg viewBox="0 0 100 100" fill="none" className="w-6 h-6 text-white" stroke="currentColor" strokeWidth="6">
-              <circle cx="50" cy="50" r="38" stroke="currentColor" strokeOpacity="0.2" />
-              <path d="M50 20 A30 30 0 1 1 20 50" stroke="#00bcff" strokeWidth="7" strokeLinecap="round" />
-              <circle cx="50" cy="50" r="10" fill="#00bcff" />
-            </svg>
+          <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-center p-2 shadow-lg">
+            <CequLogo className="w-full h-full text-white drop-shadow-[0_0_10px_rgba(0,188,255,0.4)]" />
           </div>
           <span className="text-xl font-bold tracking-tight text-white font-mono">cequ<span className="text-[#00bcff]">.ai</span></span>
         </div>
@@ -232,61 +229,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         ) : (
           <div className="w-full space-y-4">
-            {/* Social Logins (Google, Apple, Microsoft) */}
-            <div className="flex gap-2.5 w-full">
-              {/* Google */}
-              <button
-                type="button"
-                aria-label="Google"
-                onClick={() => alert(isArabic ? 'تسجيل الدخول عبر Google يتطلب تفعيل OAuth في لوحة Supabase.' : 'Google OAuth requires enabling in Supabase Dashboard.')}
-                className="flex h-[42px] flex-1 items-center justify-center rounded-xl border border-zinc-700/60 bg-zinc-800 hover:bg-zinc-700 transition cursor-pointer"
-              >
-                <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
-                  <path fill="#4285F4" d="M15.63 8.15c0-.66-.06-1.14-.17-1.63H7.97v2.96h4.4a4 4 0 0 1-1.64 2.59l2.52 1.94c1.51-1.39 2.38-3.43 2.38-5.86Z" />
-                  <path fill="#34A853" d="M7.97 15.94c2.16 0 3.96-.7 5.28-1.93l-2.52-1.95c-.67.47-1.57.8-2.76.8a4.8 4.8 0 0 1-4.53-3.31L.85 11.55a7.98 7.98 0 0 0 7.12 4.39Z" />
-                  <path fill="#FBBC05" d="M3.44 9.55a4.93 4.93 0 0 1 0-3.15L.85 4.39a8.03 8.03 0 0 0 0 7.16l2.59-2Z" />
-                  <path fill="#EB4335" d="M7.97 3.08c1.5 0 2.51.65 3.08 1.19l2.26-2.2A7.6 7.6 0 0 0 7.97 0 7.98 7.98 0 0 0 .85 4.39L3.43 6.4a4.8 4.8 0 0 1 4.54-3.32Z" />
-                </svg>
-              </button>
-
-              {/* Apple */}
-              <button
-                type="button"
-                aria-label="Apple"
-                onClick={() => alert(isArabic ? 'تسجيل الدخول عبر Apple يتطلب تفعيل OAuth في لوحة Supabase.' : 'Apple OAuth requires enabling in Supabase Dashboard.')}
-                className="flex h-[42px] flex-1 items-center justify-center rounded-xl border border-zinc-700/60 bg-zinc-800 hover:bg-zinc-700 transition cursor-pointer"
-              >
-                <svg viewBox="0 0 15 18" fill="currentColor" className="h-4 w-3.5">
-                  <path d="M14.13 6.11c-.09.05-1.96 1.14-1.94 3.41.02 2.71 2.38 3.62 2.41 3.63-.03.06-.38 1.28-1.25 2.55-.74 1.09-1.52 2.18-2.74 2.2-1.2.02-1.59-.71-2.96-.71s-1.8.69-2.94.73c-1.17.05-2.07-1.18-2.82-2.27C.35 13.43-.83 9.37.75 6.62a4.34 4.34 0 0 1 3.71-2.24c1.16-.03 2.25.77 2.96.77.7 0 1.95-.93 3.42-.82.58.04 2.22.22 3.29 1.78ZM9.93 2.86A4.02 4.02 0 0 0 10.86 0a4.08 4.08 0 0 0-2.64 1.36 3.8 3.8 0 0 0-.95 2.77 3.42 3.42 0 0 0 2.66-1.27Z" />
-                </svg>
-              </button>
-
-              {/* Microsoft */}
-              <button
-                type="button"
-                aria-label="Microsoft"
-                onClick={() => alert(isArabic ? 'تسجيل الدخول عبر Microsoft يتطلب تفعيل OAuth في لوحة Supabase.' : 'Microsoft OAuth requires enabling in Supabase Dashboard.')}
-                className="flex h-[42px] flex-1 items-center justify-center rounded-xl border border-zinc-700/60 bg-zinc-800 hover:bg-zinc-700 transition cursor-pointer"
-              >
-                <svg viewBox="0 0 16 16" className="w-3.5 h-3.5">
-                  <path fill="#F24F23" d="M0 0h7.55v7.55H0z" />
-                  <path fill="#7EBA03" d="M8.45 0H16v7.55H8.45z" />
-                  <path fill="#3CA4EF" d="M0 8.45h7.55V16H0z" />
-                  <path fill="#F9BA00" d="M8.45 8.45H16V16H8.45z" />
-                </svg>
-              </button>
-            </div>
-
-            {/* OR Divider */}
-            <div className="relative my-4 flex items-center justify-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-zinc-800" />
-              </div>
-              <span className="relative bg-[#18181b] px-3 text-[11px] uppercase text-zinc-500 font-semibold tracking-wider">
-                {isArabic ? 'أو' : 'OR'}
-              </span>
-            </div>
-
             {/* Main Form */}
             <form
               onSubmit={

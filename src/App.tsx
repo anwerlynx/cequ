@@ -14,6 +14,8 @@ import { LectureSummaryModal } from './components/LectureSummaryModal';
 import { SearchModal } from './components/SearchModal';
 import { SupabaseModal } from './components/SupabaseModal';
 import { AuthModal } from './components/auth/AuthModal';
+import { AuthPage } from './components/auth/AuthPage';
+import { CequLogo } from './components/CequLogo';
 import { authService, AuthUser } from './services/authService';
 
 export type AppView = 'home' | 'library' | 'subject' | 'quiz';
@@ -38,16 +40,24 @@ export function App() {
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [isGuest, setIsGuest] = useState<boolean>(() => {
+    return sessionStorage.getItem('cequ_guest_session') === 'true';
+  });
   const [summaryQuiz, setSummaryQuiz] = useState<Quiz | null>(null);
 
   // Load and listen to user auth state
   useEffect(() => {
     authService.getCurrentUser().then(u => {
       setUser(u);
+      setIsAuthChecking(false);
+    }).catch(() => {
+      setIsAuthChecking(false);
     });
 
     const unsubscribe = authService.onAuthStateChange(u => {
       setUser(u);
+      setIsAuthChecking(false);
       if (u) {
         storageService.pullFromSupabase().then(res => {
           if (res.success && res.counts.subjects > 0) {
@@ -63,6 +73,8 @@ export function App() {
   const handleSignOut = async () => {
     await authService.signOut();
     setUser(null);
+    setIsGuest(false);
+    sessionStorage.removeItem('cequ_guest_session');
     setSubjects(storageService.getSubjects());
   };
 
@@ -170,6 +182,40 @@ export function App() {
   };
 
   const isArabic = language === 'ar';
+
+  // 1. Initial Auth Verification Screen (Dark high-craft splash)
+  if (isAuthChecking) {
+    return (
+      <div className="min-h-screen bg-[#09090b] flex flex-col items-center justify-center p-4">
+        <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center p-3 shadow-2xl mb-4 animate-pulse">
+          <CequLogo className="w-full h-full text-white drop-shadow-[0_0_12px_rgba(0,188,255,0.4)]" />
+        </div>
+        <div className="w-5 h-5 border-2 border-sky-500/30 border-t-[#00bcff] rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // 2. Initial Auth & Registration Screen (Full-page with rich ambient glow)
+  if (!user && !isGuest) {
+    return (
+      <AuthPage
+        onSuccess={(loggedInUser) => {
+          setUser(loggedInUser);
+          setIsGuest(false);
+          sessionStorage.removeItem('cequ_guest_session');
+          storageService.pullFromSupabase().then(() => {
+            handleRefreshSubjects();
+          });
+        }}
+        onContinueAsGuest={() => {
+          setIsGuest(true);
+          sessionStorage.setItem('cequ_guest_session', 'true');
+        }}
+        language={language}
+        onToggleLanguage={toggleLanguage}
+      />
+    );
+  }
 
   const currentNav: MainNavTab =
     currentView === 'library' && libraryInitialFilter === 'mistakes'

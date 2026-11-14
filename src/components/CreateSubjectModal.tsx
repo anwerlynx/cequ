@@ -180,7 +180,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
             <button
               type="submit"
               disabled={!title.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white transition-colors cursor-pointer shadow-none"
+              className="btn-tactile-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-40"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{isArabic ? 'إنشاء المادة' : 'Create Subject'}</span>
