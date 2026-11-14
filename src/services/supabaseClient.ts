@@ -104,10 +104,13 @@ export async function fetchCoursesFromSupabase(): Promise<Subject[] | null> {
   if (!client) return null;
 
   try {
-    const { data, error } = await client
-      .from('courses')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const user = (await client.auth.getUser()).data.user;
+    let query = client.from('courses').select('*').order('created_at', { ascending: false });
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
+
+    const { data, error } = await query;
 
     if (error || !data) {
       console.warn('Failed to fetch courses from Supabase:', error);
@@ -134,13 +137,18 @@ export async function upsertCourseInSupabase(subject: Subject): Promise<boolean>
 
   try {
     const user = (await client.auth.getUser()).data.user;
+    if (!user) {
+      console.warn('Cannot upsert course: User is not authenticated.');
+      return false;
+    }
+
     const { error } = await client.from('courses').upsert({
       id: subject.id,
       title: subject.title,
       description: subject.description,
       color: subject.color,
       icon_name: subject.icon,
-      user_id: user?.id || null,
+      user_id: user.id,
       updated_at: new Date().toISOString(),
     });
     return !error;
@@ -154,7 +162,10 @@ export async function deleteCourseFromSupabase(id: string): Promise<boolean> {
   if (!client) return false;
 
   try {
-    const { error } = await client.from('courses').delete().eq('id', id);
+    const user = (await client.auth.getUser()).data.user;
+    if (!user) return false;
+
+    const { error } = await client.from('courses').delete().eq('id', id).eq('user_id', user.id);
     return !error;
   } catch {
     return false;
@@ -166,7 +177,11 @@ export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz
   if (!client) return null;
 
   try {
+    const user = (await client.auth.getUser()).data.user;
     let query = client.from('lectures').select('*').order('created_at', { ascending: false });
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
     if (courseId) {
       query = query.eq('course_id', courseId);
     }
@@ -202,11 +217,15 @@ export async function upsertLectureInSupabase(quiz: Quiz): Promise<boolean> {
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    const userId = user?.id || null;
+    if (!user) {
+      console.warn('Cannot upsert lecture: User is not authenticated.');
+      return false;
+    }
+    const userId = user.id;
 
     // 1. Ensure parent course exists in Supabase to satisfy foreign key constraint
     if (quiz.subjectId) {
-      const { data: cExists } = await client.from('courses').select('id').eq('id', quiz.subjectId).maybeSingle();
+      const { data: cExists } = await client.from('courses').select('id').eq('id', quiz.subjectId).eq('user_id', userId).maybeSingle();
       if (!cExists) {
         const savedSubjects = localStorage.getItem('smartquiz_subjects_v1');
         if (savedSubjects) {
@@ -253,7 +272,10 @@ export async function deleteLectureFromSupabase(id: string): Promise<boolean> {
   if (!client) return false;
 
   try {
-    const { error } = await client.from('lectures').delete().eq('id', id);
+    const user = (await client.auth.getUser()).data.user;
+    if (!user) return false;
+
+    const { error } = await client.from('lectures').delete().eq('id', id).eq('user_id', user.id);
     return !error;
   } catch {
     return false;
@@ -266,11 +288,12 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    const userId = user?.id || null;
+    if (!user) return false;
+    const userId = user.id;
 
     // Ensure parent quiz exists in Supabase
     if (att.quizId) {
-      const { data: lExists } = await client.from('lectures').select('id').eq('id', att.quizId).maybeSingle();
+      const { data: lExists } = await client.from('lectures').select('id').eq('id', att.quizId).eq('user_id', userId).maybeSingle();
       if (!lExists) {
         const savedQuizzes = localStorage.getItem('smartquiz_quizzes_v1');
         if (savedQuizzes) {
@@ -308,7 +331,11 @@ export async function fetchAttemptsFromSupabase(quizId?: string): Promise<QuizAt
   if (!client) return null;
 
   try {
+    const user = (await client.auth.getUser()).data.user;
     let query = client.from('quiz_attempts').select('*').order('timestamp', { ascending: false });
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
     if (quizId) {
       query = query.eq('quiz_id', quizId);
     }
@@ -337,11 +364,13 @@ export async function fetchTasksFromSupabase(): Promise<StudyTask[] | null> {
   if (!client) return null;
 
   try {
-    const { data, error } = await client
-      .from('study_tasks')
-      .select('*')
-      .order('created_at', { ascending: true });
+    const user = (await client.auth.getUser()).data.user;
+    let query = client.from('study_tasks').select('*').order('created_at', { ascending: true });
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
 
+    const { data, error } = await query;
     if (error || !data) return null;
 
     return data.map(row => ({
@@ -365,6 +394,8 @@ export async function upsertTaskInSupabase(task: StudyTask): Promise<boolean> {
 
   try {
     const user = (await client.auth.getUser()).data.user;
+    if (!user) return false;
+
     const { error } = await client.from('study_tasks').upsert({
       id: task.id,
       day: task.day,
@@ -374,7 +405,7 @@ export async function upsertTaskInSupabase(task: StudyTask): Promise<boolean> {
       target_questions: task.targetQuestions,
       completed: task.completed,
       time_estimated_minutes: task.timeEstimatedMinutes,
-      user_id: user?.id || null,
+      user_id: user.id,
     });
     return !error;
   } catch {
@@ -387,7 +418,10 @@ export async function deleteTaskFromSupabase(id: string): Promise<boolean> {
   if (!client) return false;
 
   try {
-    const { error } = await client.from('study_tasks').delete().eq('id', id);
+    const user = (await client.auth.getUser()).data.user;
+    if (!user) return false;
+
+    const { error } = await client.from('study_tasks').delete().eq('id', id).eq('user_id', user.id);
     return !error;
   } catch {
     return false;
@@ -420,7 +454,14 @@ export async function syncAllLocalDataToSupabase(data: {
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    const userId = user?.id || null;
+    if (!user) {
+      return {
+        success: false,
+        counts: { subjects: 0, quizzes: 0, attempts: 0, tasks: 0 },
+        error: 'يجب تسجيل الدخول أولاً لمزامنة البيانات مع السحابة.',
+      };
+    }
+    const userId = user.id;
 
     // 1. Upsert Courses
     if (data.subjects.length > 0) {

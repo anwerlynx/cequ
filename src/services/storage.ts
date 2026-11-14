@@ -284,16 +284,28 @@ const INITIAL_ATTEMPTS: QuizAttempt[] = [
 ];
 
 export const storageService = {
+  clearUserData(): void {
+    localStorage.removeItem(SUBJECTS_KEY);
+    localStorage.removeItem(QUIZZES_KEY);
+    localStorage.removeItem(ATTEMPTS_KEY);
+    localStorage.removeItem(TASKS_KEY);
+  },
+
   getSubjects(): Subject[] {
     try {
       const data = localStorage.getItem(SUBJECTS_KEY);
-      if (!data) {
+      if (data === null) {
+        const isAuth = !!localStorage.getItem('sb-jwnmdlwxmpnhbhwrkudh-auth-token');
+        if (isAuth) {
+          localStorage.setItem(SUBJECTS_KEY, JSON.stringify([]));
+          return [];
+        }
         localStorage.setItem(SUBJECTS_KEY, JSON.stringify(INITIAL_SUBJECTS));
         return INITIAL_SUBJECTS;
       }
       return JSON.parse(data);
     } catch {
-      return INITIAL_SUBJECTS;
+      return [];
     }
   },
 
@@ -362,9 +374,15 @@ export const storageService = {
     try {
       const data = localStorage.getItem(QUIZZES_KEY);
       let quizzes: Quiz[];
-      if (!data) {
-        localStorage.setItem(QUIZZES_KEY, JSON.stringify(INITIAL_QUIZZES));
-        quizzes = INITIAL_QUIZZES;
+      if (data === null) {
+        const isAuth = !!localStorage.getItem('sb-jwnmdlwxmpnhbhwrkudh-auth-token');
+        if (isAuth) {
+          localStorage.setItem(QUIZZES_KEY, JSON.stringify([]));
+          quizzes = [];
+        } else {
+          localStorage.setItem(QUIZZES_KEY, JSON.stringify(INITIAL_QUIZZES));
+          quizzes = INITIAL_QUIZZES;
+        }
       } else {
         quizzes = JSON.parse(data);
       }
@@ -373,7 +391,7 @@ export const storageService = {
       }
       return quizzes;
     } catch {
-      return INITIAL_QUIZZES;
+      return [];
     }
   },
 
@@ -641,32 +659,24 @@ export const storageService = {
       let attCount = 0;
       let taskCount = 0;
 
-      if (remoteCourses) {
-        if (remoteCourses.length > 0) {
-          localStorage.setItem(SUBJECTS_KEY, JSON.stringify(remoteCourses));
-          subCount = remoteCourses.length;
-        }
+      if (remoteCourses !== null) {
+        localStorage.setItem(SUBJECTS_KEY, JSON.stringify(remoteCourses));
+        subCount = remoteCourses.length;
       }
 
-      if (remoteLectures) {
-        if (remoteLectures.length > 0) {
-          localStorage.setItem(QUIZZES_KEY, JSON.stringify(remoteLectures));
-          quizCount = remoteLectures.length;
-        }
+      if (remoteLectures !== null) {
+        localStorage.setItem(QUIZZES_KEY, JSON.stringify(remoteLectures));
+        quizCount = remoteLectures.length;
       }
 
-      if (remoteAttempts) {
-        if (remoteAttempts.length > 0) {
-          localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(remoteAttempts));
-          attCount = remoteAttempts.length;
-        }
+      if (remoteAttempts !== null) {
+        localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(remoteAttempts));
+        attCount = remoteAttempts.length;
       }
 
-      if (remoteTasks) {
-        if (remoteTasks.length > 0) {
-          localStorage.setItem(TASKS_KEY, JSON.stringify(remoteTasks));
-          taskCount = remoteTasks.length;
-        }
+      if (remoteTasks !== null) {
+        localStorage.setItem(TASKS_KEY, JSON.stringify(remoteTasks));
+        taskCount = remoteTasks.length;
       }
 
       try {

@@ -67,6 +67,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setErrorMsg(null);
+    const res = await authService.signInWithGoogle();
+    if (!res.success && res.error) {
+      setErrorMsg(
+        isArabic
+          ? (res.error.includes('provider is not enabled')
+            ? 'تسجيل الدخول عبر Google غير مفعّل حالياً في إعدادات Supabase Auth. يمكنك تفعيله من لوحة التحكم أو تسجيل الدخول بالبريد الإلكتروني وكلمة المرور مباشرة.'
+            : res.error)
+          : res.error
+      );
+    }
+  };
+
   const resetState = () => {
     setErrorMsg(null);
   };
@@ -164,6 +178,45 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <span className="leading-relaxed">{errorMsg}</span>
           </div>
         )}
+
+        {/* Minimalist Zinc Google OAuth Button */}
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          className="w-full h-[44px] rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800/80 text-zinc-200 hover:text-white font-medium text-xs flex items-center justify-center gap-2.5 transition-all cursor-pointer shadow-xs mb-4"
+        >
+          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+            <path
+              fill="#EA4335"
+              d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
+            />
+            <path
+              fill="#4285F4"
+              d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.1 7.5 23 12 23z"
+            />
+          </svg>
+          <span>
+            {tab === 'signin'
+              ? (isArabic ? 'المتابعة باستخدام Google' : 'Continue with Google')
+              : (isArabic ? 'التسجيل باستخدام Google' : 'Sign up with Google')}
+          </span>
+        </button>
+
+        {/* Divider */}
+        <div className="relative w-full flex items-center justify-center mb-4">
+          <div className="w-full border-t border-zinc-800" />
+          <span className="absolute bg-[#121214] px-3 text-[11px] text-zinc-500 uppercase tracking-wider">
+            {isArabic ? 'أو عبر البريد' : 'or with email'}
+          </span>
+        </div>
 
         {/* Auth Form */}
         <form

@@ -59,10 +59,8 @@ export function App() {
       setUser(u);
       setIsAuthChecking(false);
       if (u) {
-        storageService.pullFromSupabase().then(res => {
-          if (res.success && res.counts.subjects > 0) {
-            setSubjects(storageService.getSubjects());
-          }
+        storageService.pullFromSupabase().then(() => {
+          setSubjects(storageService.getSubjects());
         });
       }
     });
@@ -72,6 +70,7 @@ export function App() {
 
   const handleSignOut = async () => {
     await authService.signOut();
+    storageService.clearUserData();
     setUser(null);
     setIsGuest(false);
     sessionStorage.removeItem('cequ_guest_session');

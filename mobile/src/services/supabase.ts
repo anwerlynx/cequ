@@ -31,11 +31,17 @@ export async function checkSupabaseConnection(): Promise<boolean> {
 // ----------------------------------------------------
 export async function fetchCoursesFromSupabase(): Promise<Subject[] | null> {
   try {
-    const { data, error } = await supabase
+    const user = (await supabase.auth.getUser()).data.user;
+    let query = supabase
       .from('courses')
       .select('*')
       .order('created_at', { ascending: false });
 
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
+
+    const { data, error } = await query;
     if (error || !data) return null;
 
     return data.map(row => ({
@@ -55,13 +61,15 @@ export async function fetchCoursesFromSupabase(): Promise<Subject[] | null> {
 export async function upsertCourseInSupabase(course: Subject): Promise<boolean> {
   try {
     const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
+
     const { error } = await supabase.from('courses').upsert({
       id: course.id,
       title: course.title,
       description: course.description,
       color: course.color,
       icon_name: course.icon,
-      user_id: user?.id || null,
+      user_id: user.id,
       updated_at: new Date().toISOString(),
     });
     return !error;
@@ -72,7 +80,10 @@ export async function upsertCourseInSupabase(course: Subject): Promise<boolean> 
 
 export async function deleteCourseFromSupabase(id: string): Promise<boolean> {
   try {
-    const { error } = await supabase.from('courses').delete().eq('id', id);
+    const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
+
+    const { error } = await supabase.from('courses').delete().eq('id', id).eq('user_id', user.id);
     return !error;
   } catch {
     return false;
@@ -84,7 +95,11 @@ export async function deleteCourseFromSupabase(id: string): Promise<boolean> {
 // ----------------------------------------------------
 export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz[] | null> {
   try {
+    const user = (await supabase.auth.getUser()).data.user;
     let query = supabase.from('lectures').select('*').order('created_at', { ascending: false });
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
     if (courseId) {
       query = query.eq('course_id', courseId);
     }
@@ -113,6 +128,7 @@ export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz
 export async function upsertLectureInSupabase(lecture: Quiz): Promise<boolean> {
   try {
     const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
 
     // Check parent course existence
     if (lecture.subjectId) {
@@ -120,6 +136,7 @@ export async function upsertLectureInSupabase(lecture: Quiz): Promise<boolean> {
         .from('courses')
         .select('id')
         .eq('id', lecture.subjectId)
+        .eq('user_id', user.id)
         .maybeSingle();
 
       if (!cExists) {
@@ -130,7 +147,7 @@ export async function upsertLectureInSupabase(lecture: Quiz): Promise<boolean> {
           description: '',
           color: '#4F46E5',
           icon_name: 'BookOpen',
-          user_id: user?.id || null,
+          user_id: user.id,
           updated_at: new Date().toISOString(),
         });
       }
@@ -147,7 +164,7 @@ export async function upsertLectureInSupabase(lecture: Quiz): Promise<boolean> {
       questions: lecture.questions || [],
       difficulty: lecture.difficulty || 'medium',
       language: lecture.language || 'ar',
-      user_id: user?.id || null,
+      user_id: user.id,
       updated_at: new Date().toISOString(),
     });
     return !error;
@@ -158,7 +175,10 @@ export async function upsertLectureInSupabase(lecture: Quiz): Promise<boolean> {
 
 export async function deleteLectureFromSupabase(id: string): Promise<boolean> {
   try {
-    const { error } = await supabase.from('lectures').delete().eq('id', id);
+    const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
+
+    const { error } = await supabase.from('lectures').delete().eq('id', id).eq('user_id', user.id);
     return !error;
   } catch {
     return false;
@@ -171,6 +191,8 @@ export async function deleteLectureFromSupabase(id: string): Promise<boolean> {
 export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean> {
   try {
     const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
+
     const { error } = await supabase.from('quiz_attempts').upsert({
       id: att.id,
       quiz_id: att.quizId,
@@ -181,7 +203,7 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
       time_spent_seconds: att.timeSpentSeconds,
       user_answers: att.userAnswers || [],
       missed_question_ids: att.missedQuestionIds || [],
-      user_id: user?.id || null,
+      user_id: user.id,
     });
     return !error;
   } catch {
@@ -191,10 +213,15 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
 
 export async function fetchAttemptsFromSupabase(quizId?: string): Promise<QuizAttempt[] | null> {
   try {
+    const user = (await supabase.auth.getUser()).data.user;
     let query = supabase
       .from('quiz_attempts')
       .select('*')
       .order('timestamp', { ascending: false });
+
+    if (user) {
+      query = query.eq('user_id', user.id);
+    }
     if (quizId) {
       query = query.eq('quiz_id', quizId);
     }

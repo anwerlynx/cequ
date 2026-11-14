@@ -170,6 +170,33 @@ export const authService = {
   },
 
   /**
+   * Sign In with Google OAuth
+   */
+  async signInWithGoogle(): Promise<{ success: boolean; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { success: false, error: 'Supabase client is not configured' };
+    }
+
+    try {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+        },
+      });
+
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { success: false, error: msg };
+    }
+  },
+
+  /**
    * Reset Password For Email
    */
   async resetPasswordForEmail(email: string): Promise<{ success: boolean; error?: string }> {

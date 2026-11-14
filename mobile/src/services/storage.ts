@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { Subject, Quiz, QuizAttempt, Question, SyncQueueItem, SyncActionType } from '../types/quiz';
 import {
+  supabase,
   fetchCoursesFromSupabase,
   upsertCourseInSupabase,
   deleteCourseFromSupabase,
@@ -312,44 +313,46 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
     // 1. Flush any pending outgoing changes first
     await flushSyncQueue();
 
+    const { data: { user } } = await supabase.auth.getUser();
+
     // 2. Fetch courses
     const remoteCourses = await fetchCoursesFromSupabase();
-    if (remoteCourses && remoteCourses.length > 0) {
-      const localCourses = await getLocalCourses();
-      // Remove placeholder dummy courses so user sees only genuine Supabase data
-      const cleanLocal = localCourses.filter(
-        c => !c.id.startsWith('subj-ai-') && !c.id.startsWith('subj-os-') && !c.id.startsWith('subj-iot-')
-      );
-      const mergedMap = new Map<string, Subject>();
-      cleanLocal.forEach(c => mergedMap.set(c.id, c));
-      remoteCourses.forEach(c => mergedMap.set(c.id, c));
-      const merged = Array.from(mergedMap.values());
-      await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(merged));
+    if (remoteCourses !== null) {
+      if (user) {
+        await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(remoteCourses));
+      } else {
+        const localCourses = await getLocalCourses();
+        const cleanLocal = localCourses.filter(
+          c => !c.id.startsWith('subj-ai-') && !c.id.startsWith('subj-os-') && !c.id.startsWith('subj-iot-')
+        );
+        const mergedMap = new Map<string, Subject>();
+        cleanLocal.forEach(c => mergedMap.set(c.id, c));
+        remoteCourses.forEach(c => mergedMap.set(c.id, c));
+        await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(Array.from(mergedMap.values())));
+      }
     }
 
     // 3. Fetch lectures
     const remoteLectures = await fetchLecturesFromSupabase();
-    if (remoteLectures && remoteLectures.length > 0) {
-      const localLectures = await getLocalLectures();
-      const cleanLocal = localLectures.filter(
-        l => !l.id.startsWith('quiz-ai-') && !l.id.startsWith('quiz-os-')
-      );
-      const mergedMap = new Map<string, Quiz>();
-      cleanLocal.forEach(l => mergedMap.set(l.id, l));
-      remoteLectures.forEach(l => mergedMap.set(l.id, l));
-      const merged = Array.from(mergedMap.values());
-      await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(merged));
+    if (remoteLectures !== null) {
+      if (user) {
+        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(remoteLectures));
+      } else {
+        const localLectures = await getLocalLectures();
+        const cleanLocal = localLectures.filter(
+          l => !l.id.startsWith('quiz-ai-') && !l.id.startsWith('quiz-os-')
+        );
+        const mergedMap = new Map<string, Quiz>();
+        cleanLocal.forEach(l => mergedMap.set(l.id, l));
+        remoteLectures.forEach(l => mergedMap.set(l.id, l));
+        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(Array.from(mergedMap.values())));
+      }
     }
 
     // 4. Fetch attempts
     const remoteAttempts = await fetchAttemptsFromSupabase();
-    if (remoteAttempts && remoteAttempts.length > 0) {
-      const localAttempts = await getLocalAttempts();
-      const mergedMap = new Map<string, QuizAttempt>();
-      localAttempts.forEach(a => mergedMap.set(a.id, a));
-      remoteAttempts.forEach(a => mergedMap.set(a.id, a));
-      const merged = Array.from(mergedMap.values());
-      await AsyncStorage.setItem(ATTEMPTS_KEY, JSON.stringify(merged));
+    if (remoteAttempts !== null) {
+      await AsyncStorage.setItem(ATTEMPTS_KEY, JSON.stringify(remoteAttempts));
     }
 
     lastSyncTime = Date.now();
@@ -379,14 +382,18 @@ export async function cleanAndSyncUserFromSupabase(): Promise<void> {
 export async function getLocalCourses(): Promise<Subject[]> {
   try {
     const raw = await AsyncStorage.getItem(COURSES_KEY);
-    if (!raw) {
-      // Seed default courses
+    if (raw === null) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await AsyncStorage.setItem(COURSES_KEY, JSON.stringify([]));
+        return [];
+      }
       await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(INITIAL_COURSES));
       return INITIAL_COURSES;
     }
     return JSON.parse(raw);
   } catch {
-    return INITIAL_COURSES;
+    return [];
   }
 }
 
@@ -421,9 +428,15 @@ export async function getLocalLectures(courseId?: string): Promise<Quiz[]> {
   try {
     const raw = await AsyncStorage.getItem(LECTURES_KEY);
     let list: Quiz[] = [];
-    if (!raw) {
-      await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(INITIAL_LECTURES));
-      list = INITIAL_LECTURES;
+    if (raw === null) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify([]));
+        list = [];
+      } else {
+        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(INITIAL_LECTURES));
+        list = INITIAL_LECTURES;
+      }
     } else {
       list = JSON.parse(raw);
     }
@@ -432,7 +445,7 @@ export async function getLocalLectures(courseId?: string): Promise<Quiz[]> {
     }
     return list;
   } catch {
-    return INITIAL_LECTURES;
+    return [];
   }
 }
 
