@@ -309,9 +309,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStudioMode('bridge')}
-                className={`px-2.5 sm:px-3 py-1 text-xs cursor-pointer transition-all ${
-                  studioMode === 'bridge' ? 'segmented-pill-active' : 'segmented-pill-inactive'
-                }`}
+                className={`px-2.5 sm:px-3 py-1 text-xs cursor-pointer transition-all ${studioMode === 'bridge' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                  }`}
               >
                 <span>{isArabic ? '🔗 البرومبت' : '🔗 Prompt'}</span>
                 <span className="hidden sm:inline">{isArabic ? ' الذكي' : ' Smart'}</span>
@@ -320,9 +319,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStudioMode('agent')}
-                className={`px-2.5 sm:px-3 py-1 text-xs cursor-pointer transition-all ${
-                  studioMode === 'agent' ? 'segmented-pill-active' : 'segmented-pill-inactive'
-                }`}
+                className={`px-2.5 sm:px-3 py-1 text-xs cursor-pointer transition-all ${studioMode === 'agent' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                  }`}
               >
                 <span>{isArabic ? '⚡ تلقائي' : '⚡ AI Agent'}</span>
                 <span className="hidden sm:inline">{isArabic ? ' (AI)' : ''}</span>
@@ -365,9 +363,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     key={n}
                     type="button"
                     onClick={() => setNumQuestions(n)}
-                    className={`px-2 py-0.5 text-xs font-semibold cursor-pointer transition-all ${
-                      numQuestions === n ? 'segmented-pill-active' : 'segmented-pill-inactive'
-                    }`}
+                    className={`px-2 py-0.5 text-xs font-semibold cursor-pointer transition-all ${numQuestions === n ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                      }`}
                   >
                     {n}
                   </button>
@@ -386,9 +383,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     key={lvl}
                     type="button"
                     onClick={() => setDifficulty(lvl)}
-                    className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer transition-all ${
-                      difficulty === lvl ? 'segmented-pill-active' : 'segmented-pill-inactive'
-                    }`}
+                    className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer transition-all ${difficulty === lvl ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                      }`}
                   >
                     {lvl === 'easy' ? (isArabic ? 'سهل' : 'Easy') : lvl === 'medium' ? (isArabic ? 'متوسط' : 'Med') : (isArabic ? 'صعب' : 'Hard')}
                   </button>
@@ -407,9 +403,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     key={l}
                     type="button"
                     onClick={() => setLanguage(l)}
-                    className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer transition-all uppercase ${
-                      language === l ? 'segmented-pill-active' : 'segmented-pill-inactive'
-                    }`}
+                    className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer transition-all uppercase ${language === l ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                      }`}
                   >
                     {l}
                   </button>
@@ -534,11 +529,10 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                 {/* Instant Validation Feedback Bar */}
                 {liveValidation && (
                   <div
-                    className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${
-                      liveValidation.valid
-                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                        : 'bg-rose-50 border border-rose-200 text-rose-800'
-                    }`}
+                    className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${liveValidation.valid
+                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border border-rose-200 text-rose-800'
+                      }`}
                   >
                     {liveValidation.valid ? (
                       <>
@@ -608,18 +602,16 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setTempProvider('gemini')}
-                          className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${
-                            tempProvider === 'gemini' ? 'segmented-pill-active' : 'segmented-pill-inactive'
-                          }`}
+                          className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${tempProvider === 'gemini' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                            }`}
                         >
                           Gemini Free
                         </button>
                         <button
                           type="button"
                           onClick={() => setTempProvider('groq')}
-                          className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${
-                            tempProvider === 'groq' ? 'segmented-pill-active' : 'segmented-pill-inactive'
-                          }`}
+                          className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${tempProvider === 'groq' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                            }`}
                         >
                           Groq Free
                         </button>
@@ -699,7 +691,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                         try {
                           const text = await navigator.clipboard.readText();
                           if (text) setLectureContent(text);
-                        } catch {}
+                        } catch { }
                       }}
                       className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >

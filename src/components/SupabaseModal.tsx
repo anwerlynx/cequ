@@ -104,6 +104,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
   const [statusMessage, setStatusMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isPulling, setIsPulling] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
   const [showSql, setShowSql] = useState(false);
 
@@ -193,6 +194,46 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
       const msg = err instanceof Error ? err.message : String(err);
       setStatusMessage({
         text: isArabic ? `حدث خطأ أثناء المزامنة: ${msg}` : `Sync error: ${msg}`,
+        ok: false,
+      });
+    }
+  };
+
+  const handlePullFromCloud = async () => {
+    if (!isSupabaseConfigured()) {
+      setStatusMessage({
+        text: isArabic ? 'قم بتوصيل Supabase أولاً قبل المزامنة' : 'Configure Supabase first',
+        ok: false,
+      });
+      return;
+    }
+
+    setIsPulling(true);
+    setStatusMessage(null);
+
+    try {
+      const res = await storageService.pullFromSupabase();
+
+      setIsPulling(false);
+      if (res.success) {
+        setStatusMessage({
+          text: isArabic
+            ? `تم استيراد كافة البيانات من السحابة بنجاح! (${res.counts.subjects} مواد، ${res.counts.quizzes} محاضرات، ${res.counts.attempts} محاولات اختبار، ${res.counts.tasks} مهام)`
+            : `Pulled all data from cloud! (${res.counts.subjects} courses, ${res.counts.quizzes} lectures, ${res.counts.attempts} attempts, ${res.counts.tasks} study tasks)`,
+          ok: true,
+        });
+        onSyncComplete?.();
+      } else {
+        setStatusMessage({
+          text: isArabic ? `تعذر الاستيراد: ${res.error}` : `Pull failed: ${res.error}`,
+          ok: false,
+        });
+      }
+    } catch (err: unknown) {
+      setIsPulling(false);
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMessage({
+        text: isArabic ? `حدث خطأ أثناء الاستيراد: ${msg}` : `Pull error: ${msg}`,
         ok: false,
       });
     }
@@ -316,15 +357,27 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
             </div>
 
             {isConnected && (
-              <button
-                type="button"
-                onClick={handleSyncLocalToCloud}
-                disabled={isSyncing}
-                className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 text-emerald-800 border-emerald-300 bg-emerald-50/50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>{isArabic ? 'رفع البيانات المحلية للسحابة' : 'Upload Local Data'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSyncLocalToCloud}
+                  disabled={isSyncing || isPulling}
+                  className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 text-emerald-800 border-emerald-300 bg-emerald-50/50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <span>{isArabic ? 'رفع البيانات للسحابة' : 'Upload to Cloud'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePullFromCloud}
+                  disabled={isSyncing || isPulling}
+                  className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 text-blue-800 border-blue-300 bg-blue-50/50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${isPulling ? 'animate-spin' : ''}`} />
+                  <span>{isArabic ? 'سحب البيانات من السحابة' : 'Pull from Cloud'}</span>
+                </button>
+              </div>
             )}
           </div>
 

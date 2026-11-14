@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Subject, Quiz } from './types/quiz';
 import { storageService } from './services/storage';
+import { isSupabaseConfigured } from './services/supabaseClient';
 import { Navbar } from './components/Navbar';
 import { Sidebar, MainNavTab } from './components/Sidebar';
 import { HomeDashboard } from './components/HomeDashboard';
@@ -40,6 +41,17 @@ export function App() {
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = language;
   }, [language]);
+
+  // Background Cloud Sync on startup
+  useEffect(() => {
+    if (isSupabaseConfigured()) {
+      storageService.pullFromSupabase().then(res => {
+        if (res.success && res.counts.subjects > 0) {
+          setSubjects(storageService.getSubjects());
+        }
+      });
+    }
+  }, []);
 
   // Global shortcut Ctrl+K / Cmd+K for Search
   useEffect(() => {

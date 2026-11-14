@@ -8,6 +8,10 @@ import {
   upsertTaskInSupabase,
   deleteTaskFromSupabase,
   syncAllLocalDataToSupabase,
+  fetchCoursesFromSupabase,
+  fetchLecturesFromSupabase,
+  fetchAttemptsFromSupabase,
+  fetchTasksFromSupabase,
   isSupabaseConfigured,
 } from './supabaseClient';
 import { matchIconFromTitle } from './iconService';
@@ -579,6 +583,66 @@ export const storageService = {
       attempts: this.getAttempts(),
       tasks: this.getStudyTasks(),
     });
+  },
+
+  async pullFromSupabase(): Promise<{
+    success: boolean;
+    counts: { subjects: number; quizzes: number; attempts: number; tasks: number };
+    error?: string;
+  }> {
+    if (!isSupabaseConfigured()) {
+      return {
+        success: false,
+        counts: { subjects: 0, quizzes: 0, attempts: 0, tasks: 0 },
+        error: 'Supabase is not configured',
+      };
+    }
+
+    try {
+      const [remoteCourses, remoteLectures, remoteAttempts, remoteTasks] = await Promise.all([
+        fetchCoursesFromSupabase(),
+        fetchLecturesFromSupabase(),
+        fetchAttemptsFromSupabase(),
+        fetchTasksFromSupabase(),
+      ]);
+
+      let subCount = 0;
+      let quizCount = 0;
+      let attCount = 0;
+      let taskCount = 0;
+
+      if (remoteCourses && remoteCourses.length > 0) {
+        localStorage.setItem(SUBJECTS_KEY, JSON.stringify(remoteCourses));
+        subCount = remoteCourses.length;
+      }
+
+      if (remoteLectures && remoteLectures.length > 0) {
+        localStorage.setItem(QUIZZES_KEY, JSON.stringify(remoteLectures));
+        quizCount = remoteLectures.length;
+      }
+
+      if (remoteAttempts && remoteAttempts.length > 0) {
+        localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(remoteAttempts));
+        attCount = remoteAttempts.length;
+      }
+
+      if (remoteTasks && remoteTasks.length > 0) {
+        localStorage.setItem(TASKS_KEY, JSON.stringify(remoteTasks));
+        taskCount = remoteTasks.length;
+      }
+
+      return {
+        success: true,
+        counts: { subjects: subCount, quizzes: quizCount, attempts: attCount, tasks: taskCount },
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        success: false,
+        counts: { subjects: 0, quizzes: 0, attempts: 0, tasks: 0 },
+        error: msg,
+      };
+    }
   },
 
   generateWeeklyPlanFromSubjects(): StudyTask[] {
