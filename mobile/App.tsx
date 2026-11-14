@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { colors } from './src/theme/colors';
 import { Subject, Quiz, Question } from './src/types/quiz';
+import { AuthUser, authService } from './src/services/authService';
+import { AuthScreen } from './src/screens/AuthScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { CourseWorkspaceScreen } from './src/screens/CourseWorkspaceScreen';
 import { LectureDetailScreen } from './src/screens/LectureDetailScreen';
@@ -14,6 +16,10 @@ type ViewMode = 'home' | 'course_workspace' | 'lecture_detail' | 'quiz' | 'mista
 
 export default function App() {
   const [currentView, setCurrentView] = useState<ViewMode>('home');
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+
   const [selectedCourse, setSelectedCourse] = useState<Subject | null>(null);
   const [selectedLecture, setSelectedLecture] = useState<Quiz | null>(null);
 
@@ -23,13 +29,29 @@ export default function App() {
   const [isMistakesQuiz, setIsMistakesQuiz] = useState(false);
 
   useEffect(() => {
-    // 1. Initialize offline/online two-way sync listener
+    // 1. Check initial Supabase authentication session
+    authService.getCurrentUser().then(user => {
+      setCurrentUser(user);
+      setAuthChecking(false);
+    });
+
+    // 2. Listen to live auth changes (e.g. login, logout across sessions)
+    const unsubscribeAuth = authService.onAuthStateChange(user => {
+      setCurrentUser(user);
+      if (user) {
+        // Pull latest user data from Supabase
+        pullLatestFromSupabase().catch(() => {});
+      }
+    });
+
+    // 3. Initialize offline/online two-way sync listener
     const unsubscribeNet = initializeNetworkSync();
 
-    // 2. Perform silent initial sync from Supabase if online
+    // 4. Perform silent initial sync from Supabase if online
     pullLatestFromSupabase().catch(() => {});
 
     return () => {
+      unsubscribeAuth();
       unsubscribeNet();
     };
   }, []);
@@ -66,14 +88,50 @@ export default function App() {
     }
   };
 
+  // Splash loading state while checking session
+  if (authChecking) {
+    return (
+      <View style={[styles.container, styles.loadingCenter]}>
+        <StatusBar style="light" />
+        <ActivityIndicator size="large" color="#00bcff" />
+      </View>
+    );
+  }
+
+  // If user is not authenticated and hasn't chosen guest mode -> Show AuthScreen
+  if (!currentUser && !isGuest) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="light" />
+        <AuthScreen
+          onSuccess={user => {
+            setCurrentUser(user);
+            pullLatestFromSupabase().catch(() => {});
+          }}
+          onContinueAsGuest={() => {
+            setIsGuest(true);
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
 
       {currentView === 'home' && (
         <HomeScreen
+          currentUser={currentUser}
           onSelectCourse={handleSelectCourse}
           onOpenMistakesGlobal={() => setCurrentView('mistakes_global')}
+          onOpenAuth={() => {
+            setIsGuest(false);
+          }}
+          onLoggedOut={() => {
+            setCurrentUser(null);
+            setIsGuest(false);
+          }}
         />
       )}
 
@@ -129,5 +187,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  loadingCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

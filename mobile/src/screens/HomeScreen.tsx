@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   SafeAreaView,
-  StatusBar,
   TextInput,
   RefreshControl,
   Alert,
@@ -14,6 +13,9 @@ import {
 import { colors } from '../theme/colors';
 import { Subject, Quiz } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
+import { CequLogo } from '../components/CequLogo';
+import { AuthUser } from '../services/authService';
+import { ProfileModal } from '../components/ProfileModal';
 import {
   getLocalCourses,
   getLocalLectures,
@@ -37,15 +39,24 @@ import {
   ChevronLeft,
   GraduationCap,
   Award,
-  Zap,
+  User,
 } from 'lucide-react-native';
 
 interface HomeScreenProps {
+  currentUser: AuthUser | null;
   onSelectCourse: (course: Subject) => void;
   onOpenMistakesGlobal: () => void;
+  onOpenAuth: () => void;
+  onLoggedOut: () => void;
 }
 
-export function HomeScreen({ onSelectCourse, onOpenMistakesGlobal }: HomeScreenProps) {
+export function HomeScreen({
+  currentUser,
+  onSelectCourse,
+  onOpenMistakesGlobal,
+  onOpenAuth,
+  onLoggedOut,
+}: HomeScreenProps) {
   const [courses, setCourses] = useState<Subject[]>([]);
   const [lectures, setLectures] = useState<Quiz[]>([]);
   const [totalMistakes, setTotalMistakes] = useState(0);
@@ -61,8 +72,9 @@ export function HomeScreen({ onSelectCourse, onOpenMistakesGlobal }: HomeScreenP
     lastSyncTime: null as number | null,
   });
 
-  // Modal
+  // Modals
   const [showCourseModal, setShowCourseModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [courseToEdit, setCourseToEdit] = useState<Subject | null>(null);
 
   const loadLocalData = async () => {
@@ -136,32 +148,54 @@ export function HomeScreen({ onSelectCourse, onOpenMistakesGlobal }: HomeScreenP
       <View style={styles.container}>
         {/* Top Header */}
         <View style={styles.header}>
-          {/* Sync & Connectivity Pill */}
-          <TouchableOpacity onPress={handleManualSync} style={styles.syncPill}>
-            {syncStatus.isSyncing ? (
-              <RefreshCw size={14} color="#818cf8" style={{ transform: [{ rotate: '45deg' }] }} />
-            ) : syncStatus.isOnline ? (
-              <Wifi size={14} color="#10b981" />
-            ) : (
-              <WifiOff size={14} color="#f59e0b" />
-            )}
-            <Text style={styles.syncPillText}>
-              {syncStatus.isSyncing
-                ? 'جارٍ المزامنة...'
-                : syncStatus.pendingCount > 0
-                ? `${syncStatus.pendingCount} معلق`
-                : syncStatus.isOnline
-                ? 'متصل'
-                : 'بدون اتصال'}
-            </Text>
-          </TouchableOpacity>
+          {/* Left Actions: Profile & Sync */}
+          <View style={styles.headerLeft}>
+            <TouchableOpacity
+              onPress={() => setShowProfileModal(true)}
+              style={styles.profileBtn}
+            >
+              <View style={styles.avatarMini}>
+                <Text style={styles.avatarInitial}>
+                  {currentUser?.fullName?.charAt(0).toUpperCase() ||
+                    currentUser?.email?.charAt(0).toUpperCase() ||
+                    'U'}
+                </Text>
+              </View>
+              {currentUser && <View style={styles.onlineDot} />}
+            </TouchableOpacity>
 
-          {/* Logo / App Name */}
+            {/* Sync & Connectivity Pill */}
+            <TouchableOpacity onPress={handleManualSync} style={styles.syncPill}>
+              {syncStatus.isSyncing ? (
+                <RefreshCw size={13} color="#818cf8" />
+              ) : syncStatus.isOnline ? (
+                <Wifi size={13} color="#10b981" />
+              ) : (
+                <WifiOff size={13} color="#f59e0b" />
+              )}
+              <Text style={styles.syncPillText}>
+                {syncStatus.isSyncing
+                  ? 'مزامنة...'
+                  : syncStatus.pendingCount > 0
+                  ? `${syncStatus.pendingCount}`
+                  : syncStatus.isOnline
+                  ? 'متصل'
+                  : 'أوفلاين'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Right Brand: cequ AI Logo */}
           <View style={styles.brandWrap}>
             <View style={styles.brandIcon}>
-              <Zap size={16} color="#ffffff" />
+              <CequLogo size={22} color="#00bcff" />
             </View>
-            <Text style={styles.brandTitle}>cequ AI</Text>
+            <View style={styles.brandTextRow}>
+              <Text style={styles.brandTitle}>cequ</Text>
+              <View style={styles.aiBadge}>
+                <Text style={styles.aiBadgeText}>AI</Text>
+              </View>
+            </View>
           </View>
         </View>
 
@@ -320,6 +354,15 @@ export function HomeScreen({ onSelectCourse, onOpenMistakesGlobal }: HomeScreenP
           onSave={handleSaveCourse}
           onDelete={handleDeleteCourse}
         />
+
+        {/* User Profile Modal */}
+        <ProfileModal
+          visible={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+          currentUser={currentUser}
+          onLoggedOut={onLoggedOut}
+          onOpenAuth={onOpenAuth}
+        />
       </View>
     </SafeAreaView>
   );
@@ -339,9 +382,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.cardBorder,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  profileBtn: {
+    position: 'relative',
+  },
+  avatarMini: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#18181b',
+    borderWidth: 1.5,
+    borderColor: '#3f3f46',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#00bcff',
+  },
+  onlineDot: {
+    position: 'absolute',
+    bottom: -1,
+    right: -1,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#10b981',
+    borderWidth: 1.5,
+    borderColor: '#09090b',
   },
   brandWrap: {
     flexDirection: 'row',
@@ -349,18 +426,38 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   brandIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: '#4f46e5',
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#18181b',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  brandTextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   brandTitle: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 17,
+    fontWeight: '800',
     color: colors.text,
     letterSpacing: 0.5,
+  },
+  aiBadge: {
+    backgroundColor: 'rgba(0, 188, 255, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
+    borderRadius: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  aiBadgeText: {
+    color: '#00bcff',
+    fontSize: 10,
+    fontWeight: '800',
   },
   syncPill: {
     flexDirection: 'row',
@@ -368,10 +465,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#18181b',
     borderWidth: 1,
     borderColor: '#27272a',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 16,
+    gap: 5,
   },
   syncPillText: {
     fontSize: 11,
