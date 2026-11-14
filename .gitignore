@@ -12,6 +12,8 @@ node_modules
 dist
 dist-ssr
 *.local
+.expo/
+.eas/
 
 # Browser / Test caches
 .edge_test_profile/
