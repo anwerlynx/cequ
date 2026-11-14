@@ -243,10 +243,10 @@ export function HomeScreen({
                 {syncStatus.isSyncing
                   ? 'مزامنة...'
                   : syncStatus.pendingCount > 0
-                  ? `${syncStatus.pendingCount}`
-                  : syncStatus.isOnline
-                  ? 'متصل'
-                  : 'أوفلاين'}
+                    ? `${syncStatus.pendingCount}`
+                    : syncStatus.isOnline
+                      ? 'متصل'
+                      : 'أوفلاين'}
               </Text>
             </TouchableOpacity>
 
@@ -426,11 +426,11 @@ export function HomeScreen({
                 const avgMastery =
                   courseAttempts.length > 0
                     ? Math.round(
-                        courseAttempts.reduce(
-                          (sum, a) => sum + (a.accuracy || 0),
-                          0
-                        ) / courseAttempts.length
-                      )
+                      courseAttempts.reduce(
+                        (sum, a) => sum + (a.accuracy || 0),
+                        0
+                      ) / courseAttempts.length
+                    )
                     : 0;
 
                 return (

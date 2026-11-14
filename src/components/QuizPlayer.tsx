@@ -131,34 +131,33 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   }, [currentIndex, feedbackMode, currentQuestion, answersMap]);
 
   // Handle Option Click
-  const handleSelectOption = (optIndex: number) => {
-    if (feedbackMode === 'instant' && isAnswerSubmitted) return;
+  const handleSelectOption = useCallback((optIndex: number) => {
+    if (!currentQuestion) return;
 
-    setSelectedOption(optIndex);
+    if (feedbackMode === 'instant') {
+      if (isAnswerSubmitted) return;
 
-    if (feedbackMode === 'end' && currentQuestion) {
-      setAnswersMap(prev => ({
-        ...prev,
-        [currentQuestion.id]: optIndex,
-      }));
+      const isCorrect = optIndex === currentQuestion.correct_index;
+      setSelectedOption(optIndex);
+      setIsAnswerSubmitted(true);
+
+      const newAnswer: UserAnswer = {
+        questionId: currentQuestion.id,
+        selectedIndex: optIndex,
+        isCorrect,
+      };
+
+      setUserAnswers(prev => [...prev.filter(a => a.questionId !== currentQuestion.id), newAnswer]);
+      return;
     }
-  };
 
-  // Instant Mode: Submit answer for current question
-  const handleSubmitInstantAnswer = useCallback(() => {
-    if (selectedOption === null || isAnswerSubmitted || !currentQuestion) return;
-
-    const isCorrect = selectedOption === currentQuestion.correct_index;
-    setIsAnswerSubmitted(true);
-
-    const newAnswer: UserAnswer = {
-      questionId: currentQuestion.id,
-      selectedIndex: selectedOption,
-      isCorrect,
-    };
-
-    setUserAnswers(prev => [...prev, newAnswer]);
-  }, [selectedOption, isAnswerSubmitted, currentQuestion]);
+    // Exam Mode (feedbackMode === 'end')
+    setSelectedOption(optIndex);
+    setAnswersMap(prev => ({
+      ...prev,
+      [currentQuestion.id]: optIndex,
+    }));
+  }, [feedbackMode, isAnswerSubmitted, currentQuestion]);
 
   // Exam Mode: Submit entire exam
   const handleSubmitExamAtEnd = useCallback(() => {
@@ -229,13 +228,13 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   }, [isLastQuestion, userAnswers, totalQuestions, quiz.id, secondsElapsed]);
 
   // Exam Mode Navigation
-  const handleExamNext = () => {
+  const handleExamNext = useCallback(() => {
     if (isLastQuestion) {
       handleSubmitExamAtEnd();
     } else {
       setCurrentIndex(prev => prev + 1);
     }
-  };
+  }, [isLastQuestion, handleSubmitExamAtEnd]);
 
   const handleExamPrevious = () => {
     if (currentIndex > 0) {
@@ -258,9 +257,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         if (currentQuestion && currentQuestion.options.length > 3) handleSelectOption(3);
       } else if (e.key === 'Enter') {
         if (feedbackMode === 'instant') {
-          if (!isAnswerSubmitted && selectedOption !== null) {
-            handleSubmitInstantAnswer();
-          } else if (isAnswerSubmitted) {
+          if (isAnswerSubmitted) {
             handleNextInstantQuestion();
           }
         } else {
@@ -279,9 +276,9 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     isAnswerSubmitted,
     currentQuestion,
     selectedOption,
-    handleSubmitInstantAnswer,
+    handleSelectOption,
     handleNextInstantQuestion,
-    isLastQuestion,
+    handleExamNext,
   ]);
 
   // Retake handlers
@@ -773,9 +770,9 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             {feedbackMode === 'end' ? (
               <span>{quizIsArabic ? 'اختر إجابة ثم اضغط التالي' : 'Select an option and click Next'}</span>
             ) : !isAnswerSubmitted ? (
-              <span>{quizIsArabic ? 'اضغط 1-4 للاختيار، ثم Enter للتأكيد' : 'Press 1-4 to select, Enter to submit'}</span>
+              <span>{quizIsArabic ? 'اختر إجابة أو اضغط 1-4 للتقييم الفوري' : 'Select an option or press 1-4 for instant feedback'}</span>
             ) : (
-              <span>{quizIsArabic ? 'اضغط Enter للمتابعة' : 'Press Enter ↵ to continue'}</span>
+              <span>{quizIsArabic ? 'اضغط Enter أو التالي للمتابعة' : 'Press Enter ↵ or Next to continue'}</span>
             )}
           </div>
 
@@ -795,7 +792,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               <button
                 onClick={handleExamNext}
                 disabled={selectedOption === null}
-                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none"
+                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>
                   {isLastQuestion
@@ -806,11 +803,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               </button>
             ) : !isAnswerSubmitted ? (
               <button
-                onClick={handleSubmitInstantAnswer}
-                disabled={selectedOption === null}
-                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none"
+                disabled
+                className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium opacity-50 cursor-not-allowed flex-1 sm:flex-none"
               >
-                <span>{quizIsArabic ? 'تأكيد الإجابة' : 'Submit Answer'}</span>
+                <span>{quizIsArabic ? 'اختر إجابة' : 'Select an answer'}</span>
+                <ArrowRight className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
               </button>
             ) : (
               <button

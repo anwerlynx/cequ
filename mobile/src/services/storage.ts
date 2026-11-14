@@ -253,7 +253,7 @@ export async function enqueueSync(action: SyncActionType, payload: any): Promise
 
   // Try immediate flush if online
   if (isOnline && !isSyncing) {
-    flushSyncQueue().catch(() => {});
+    flushSyncQueue().catch(() => { });
   }
 }
 
@@ -341,7 +341,7 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
       if (user?.id) {
         activeUserId = user.id;
       }
-    } catch {}
+    } catch { }
 
     // 1. Flush any pending outgoing changes first
     await flushSyncQueue();
@@ -382,7 +382,7 @@ export async function cleanAndSyncUserFromSupabase(userId?: string): Promise<voi
   }
   try {
     await pullLatestFromSupabase();
-  } catch {}
+  } catch { }
 }
 
 // ----------------------------------------------------
@@ -669,7 +669,7 @@ export function initializeNetworkSync(): () => void {
     isOnline = connected;
 
     if (connected && wasOffline) {
-      flushSyncQueue().catch(() => {});
+      flushSyncQueue().catch(() => { });
     }
 
     getSyncQueue().then(queue => {

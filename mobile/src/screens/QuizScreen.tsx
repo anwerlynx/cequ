@@ -72,7 +72,7 @@ export function QuizScreen({
 
     // If answering in mistakes mode and got it right, remove it from the mistakes bank
     if (isMistakesMode && isCorrect) {
-      removeMistakeFromBank(currentQ.id).catch(() => {});
+      removeMistakeFromBank(currentQ.id).catch(() => { });
     }
   };
 
@@ -152,8 +152,8 @@ export function QuizScreen({
                   accuracy >= 80
                     ? styles.badgeGreen
                     : accuracy >= 50
-                    ? styles.badgeAmber
-                    : styles.badgeRed,
+                      ? styles.badgeAmber
+                      : styles.badgeRed,
                 ]}
               >
                 <Award
@@ -162,8 +162,8 @@ export function QuizScreen({
                     accuracy >= 80
                       ? theme.colors.success
                       : accuracy >= 50
-                      ? theme.colors.warning
-                      : theme.colors.error
+                        ? theme.colors.warning
+                        : theme.colors.error
                   }
                 />
                 <Text style={styles.scoreText}>{accuracy}%</Text>
@@ -174,8 +174,8 @@ export function QuizScreen({
                   {accuracy >= 80
                     ? 'أداء ممتاز ومتقن! 🏆'
                     : accuracy >= 50
-                    ? 'بداية جيدة! استمر في التطور 👏'
-                    : 'تحتاج إلى مراجعة إضافية للمحاضرة 📚'}
+                      ? 'بداية جيدة! استمر في التطور 👏'
+                      : 'تحتاج إلى مراجعة إضافية للمحاضرة 📚'}
                 </Text>
               </View>
 
