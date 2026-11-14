@@ -560,7 +560,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       <span className="font-semibold text-zinc-900">
                         {aiConfig.provider === 'gemini'
-                          ? (isArabic ? 'متصل بـ Google Gemini 2.5 Flash (مجاني)' : 'Connected to Google Gemini 2.5 Flash (Free)')
+                          ? (isArabic ? 'متصل بـ Google Gemini 3.8 Flash (مجاني)' : 'Connected to Google Gemini 3.8 Flash (Free)')
                           : (isArabic ? 'متصل بـ Groq Llama 3.3 70B (فائق السرعة)' : 'Connected to Groq Llama 3.3 70B (Fast)')}
                       </span>
                     </div>
