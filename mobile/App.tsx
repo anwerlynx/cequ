@@ -15,6 +15,7 @@ import {
   initializeNetworkSync,
   pullLatestFromSupabase,
   cleanAndSyncUserFromSupabase,
+  setActiveUserId,
 } from './src/services/storage';
 
 type ViewMode = 'home' | 'course_workspace' | 'lecture_detail' | 'quiz' | 'mistakes_global';
@@ -48,18 +49,20 @@ export default function App() {
 
     // 1. Check initial Supabase authentication session
     authService.getCurrentUser().then(user => {
+      setActiveUserId(user ? user.id : null);
       setCurrentUser(user);
       setAuthChecking(false);
       if (user) {
-        cleanAndSyncUserFromSupabase().catch(() => {});
+        cleanAndSyncUserFromSupabase(user.id).catch(() => {});
       }
     });
 
     // 2. Listen to live auth changes (e.g. login, logout across sessions)
     const unsubscribeAuth = authService.onAuthStateChange(user => {
+      setActiveUserId(user ? user.id : null);
       setCurrentUser(user);
       if (user) {
-        cleanAndSyncUserFromSupabase().catch(() => {});
+        cleanAndSyncUserFromSupabase(user.id).catch(() => {});
       }
     });
 
@@ -124,10 +127,12 @@ export default function App() {
         <StatusBar style="light" />
         <AuthScreen
           onSuccess={async user => {
+            setActiveUserId(user.id);
             setCurrentUser(user);
-            await cleanAndSyncUserFromSupabase();
+            await cleanAndSyncUserFromSupabase(user.id);
           }}
           onContinueAsGuest={() => {
+            setActiveUserId(null);
             setIsGuest(true);
           }}
         />
@@ -148,6 +153,7 @@ export default function App() {
             setIsGuest(false);
           }}
           onLoggedOut={() => {
+            setActiveUserId(null);
             setCurrentUser(null);
             setIsGuest(false);
           }}
@@ -159,6 +165,7 @@ export default function App() {
           course={selectedCourse}
           onBack={() => setCurrentView('home')}
           onSelectLecture={handleSelectLecture}
+          onStartQuiz={handleStartQuiz}
           onCourseUpdated={updated => setSelectedCourse(updated)}
           onCourseDeleted={() => {
             setSelectedCourse(null);

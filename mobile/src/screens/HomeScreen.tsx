@@ -11,11 +11,17 @@ import {
   Alert,
 } from 'react-native';
 import { theme } from '../theme/theme';
-import { Subject, Quiz } from '../types/quiz';
+import { Subject, Quiz, QuizAttempt } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
 import { CequLogo } from '../components/CequLogo';
-import { AuthUser } from '../services/authService';
+import { AuthUser, authService } from '../services/authService';
 import { ProfileModal } from '../components/ProfileModal';
+import { CourseModal } from '../components/CourseModal';
+import { SmartPromptModal } from '../components/SmartPromptModal';
+import { ItemContextMenuModal } from '../components/ItemContextMenuModal';
+import { RenameModal } from '../components/RenameModal';
+import { IconPickerModal } from '../components/IconPickerModal';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import {
   getLocalCourses,
   getLocalLectures,
@@ -23,10 +29,11 @@ import {
   getTotalMistakesCount,
   deleteCourseLocalAndSync,
   saveCourseLocalAndSync,
+  updateSubject,
+  autoAssignSubjectIcon,
   pullLatestFromSupabase,
   subscribeToSyncStatus,
 } from '../services/storage';
-import { CourseModal } from '../components/CourseModal';
 import {
   Plus,
   Search,
@@ -36,9 +43,11 @@ import {
   WifiOff,
   RefreshCw,
   MoreVertical,
-  ChevronLeft,
   GraduationCap,
   Award,
+  Zap,
+  LogIn,
+  LogOut,
 } from 'lucide-react-native';
 
 interface HomeScreenProps {
@@ -58,8 +67,8 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const [courses, setCourses] = useState<Subject[]>([]);
   const [lectures, setLectures] = useState<Quiz[]>([]);
+  const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [totalMistakes, setTotalMistakes] = useState(0);
-  const [attemptsCount, setAttemptsCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -71,10 +80,18 @@ export function HomeScreen({
     lastSyncTime: null as number | null,
   });
 
-  // Modals
+  // Modals state
   const [showCourseModal, setShowCourseModal] = useState(false);
+  const [showSmartPromptModal, setShowSmartPromptModal] = useState(false);
+  const [targetCourseForPrompt, setTargetCourseForPrompt] = useState<Subject | undefined>(undefined);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [courseToEdit, setCourseToEdit] = useState<Subject | null>(null);
+
+  // Context menu & action modals state
+  const [contextMenuCourse, setContextMenuCourse] = useState<Subject | null>(null);
+  const [renamingCourse, setRenamingCourse] = useState<Subject | null>(null);
+  const [iconPickerCourse, setIconPickerCourse] = useState<Subject | null>(null);
+  const [deletingCourse, setDeletingCourse] = useState<Subject | null>(null);
 
   const loadLocalData = async () => {
     const cList = await getLocalCourses();
@@ -84,14 +101,13 @@ export function HomeScreen({
 
     setCourses(cList);
     setLectures(lList);
-    setAttemptsCount(aList.length);
+    setAttempts(aList);
     setTotalMistakes(mCount);
   };
 
   useEffect(() => {
     loadLocalData();
 
-    // Subscribe to real-time network and sync status
     const unsubscribe = subscribeToSyncStatus(status => {
       setSyncStatus(status);
       if (!status.isSyncing) {
@@ -113,7 +129,7 @@ export function HomeScreen({
     if (!syncStatus.isOnline) {
       Alert.alert(
         'وضع عدم الاتصال (Offline)',
-        'أنت تعمل حالياً دون اتصال بالإنترنت. سيتم إرسال كافة التعديلات تلقائياً بمجرد عودة الاتصال.'
+        'أنت تعمل حالياً دون اتصال بالإنترنت. سيتم مزامنة كافة بياناتك تلقائياً بمجرد استعادة الاتصال.'
       );
       return;
     }
@@ -122,68 +138,108 @@ export function HomeScreen({
     Alert.alert('مزامنة البيانات', res.message);
   };
 
-  const handleOpenCreateModal = () => {
-    setCourseToEdit(null);
-    setShowCourseModal(true);
+  const handleConfirmSignOut = () => {
+    Alert.alert(
+      'تسجيل الخروج',
+      'هل أنت متأكد من رغبتك في تسجيل الخروج من حساب cequ AI؟',
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'تسجيل الخروج',
+          style: 'destructive',
+          onPress: async () => {
+            await authService.signOut();
+            onLoggedOut();
+          },
+        },
+      ]
+    );
   };
 
-  const handleOpenEditModal = (course: Subject) => {
-    setCourseToEdit(course);
-    setShowCourseModal(true);
+  // Context Menu Actions
+  const handleOpenContextMenu = (course: Subject) => {
+    setContextMenuCourse(course);
   };
 
-  const handleSaveCourse = async (saved: Subject) => {
-    await saveCourseLocalAndSync(saved);
+  const handleRenameCourse = async (newTitle: string) => {
+    if (!renamingCourse) return;
+    await updateSubject(renamingCourse.id, { title: newTitle });
+    setRenamingCourse(null);
     await loadLocalData();
   };
 
-  const handleDeleteCourse = async (courseId: string) => {
-    await deleteCourseLocalAndSync(courseId);
+  const handleSelectIcon = async (iconName: string) => {
+    if (!iconPickerCourse) return;
+    await updateSubject(iconPickerCourse.id, { icon: iconName });
+    setIconPickerCourse(null);
     await loadLocalData();
   };
 
-  const filteredCourses = courses.filter(
-    c =>
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleAutoMatchIcon = async (course: Subject) => {
+    const matched = await autoAssignSubjectIcon(course.id);
+    await loadLocalData();
+    Alert.alert('تمت مطابقة الأيقونة', `تم تعيين أيقونة "${matched}" للمادة بنجاح.`);
+  };
+
+  const handleDeleteCourse = async () => {
+    if (!deletingCourse) return;
+    await deleteCourseLocalAndSync(deletingCourse.id);
+    setDeletingCourse(null);
+    await loadLocalData();
+  };
+
+  const filteredCourses = courses.filter(c => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      c.title.toLowerCase().includes(q) ||
+      (c.description && c.description.toLowerCase().includes(q))
+    );
+  });
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Top Header */}
+        {/* Top Header matching web Navbar.tsx 1:1 */}
         <View style={styles.header}>
-          {/* Left Actions: Profile & Sync */}
-          <View style={styles.headerLeft}>
-            <TouchableOpacity
-              onPress={() => setShowProfileModal(true)}
-              style={styles.profileBtn}
-              activeOpacity={0.7}
-            >
-              <View style={styles.avatarMini}>
-                <Text style={styles.avatarInitial}>
-                  {currentUser?.fullName?.charAt(0).toUpperCase() ||
-                    currentUser?.email?.charAt(0).toUpperCase() ||
-                    'U'}
-                </Text>
+          {/* Leading: Logo and cequ AI brand */}
+          <View style={styles.brandRow}>
+            <View style={styles.brandIconBox}>
+              <CequLogo size={18} color="#ffffff" />
+            </View>
+            <View style={styles.brandTextWrap}>
+              <Text style={styles.brandTitle}>cequ</Text>
+              <View style={styles.aiBadge}>
+                <Text style={styles.aiBadgeText}>AI</Text>
               </View>
-              {currentUser && <View style={styles.onlineDot} />}
-            </TouchableOpacity>
+            </View>
+          </View>
 
+          {/* Trailing: Sync pill, user badge & logout / sign in */}
+          <View style={styles.headerTrailing}>
             {/* Sync & Connectivity Pill */}
             <TouchableOpacity
               onPress={handleManualSync}
-              style={styles.syncPill}
+              style={[
+                styles.syncPill,
+                !syncStatus.isOnline && styles.syncPillOffline,
+                syncStatus.isSyncing && styles.syncPillSyncing,
+              ]}
               activeOpacity={0.7}
             >
               {syncStatus.isSyncing ? (
-                <RefreshCw size={12} color={theme.colors.primary} />
+                <RefreshCw size={11} color={theme.colors.primary} />
               ) : syncStatus.isOnline ? (
-                <Wifi size={12} color={theme.colors.success} />
+                <Wifi size={11} color={theme.colors.success} />
               ) : (
-                <WifiOff size={12} color={theme.colors.warning} />
+                <WifiOff size={11} color={theme.colors.warning} />
               )}
-              <Text style={styles.syncPillText}>
+              <Text
+                style={[
+                  styles.syncPillText,
+                  !syncStatus.isOnline && styles.syncPillTextOffline,
+                ]}
+              >
                 {syncStatus.isSyncing
                   ? 'مزامنة...'
                   : syncStatus.pendingCount > 0
@@ -193,19 +249,45 @@ export function HomeScreen({
                   : 'أوفلاين'}
               </Text>
             </TouchableOpacity>
-          </View>
 
-          {/* Right Brand: cequ AI Logo */}
-          <View style={styles.brandWrap}>
-            <View style={styles.brandIcon}>
-              <CequLogo size={20} color="#00bcff" />
-            </View>
-            <View style={styles.brandTextRow}>
-              <Text style={styles.brandTitle}>cequ</Text>
-              <View style={styles.aiBadge}>
-                <Text style={styles.aiBadgeText}>AI</Text>
+            {/* User Auth Strip */}
+            {currentUser ? (
+              <View style={styles.userStrip}>
+                <TouchableOpacity
+                  onPress={() => setShowProfileModal(true)}
+                  style={styles.userBadge}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.avatarMini}>
+                    <Text style={styles.avatarInitial}>
+                      {currentUser.fullName?.charAt(0).toUpperCase() ||
+                        currentUser.email.charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                  <Text style={styles.userName} numberOfLines={1}>
+                    {currentUser.fullName || currentUser.email.split('@')[0]}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleConfirmSignOut}
+                  style={styles.signOutBtn}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  activeOpacity={0.7}
+                >
+                  <LogOut size={14} color={theme.colors.textSubtle} />
+                </TouchableOpacity>
               </View>
-            </View>
+            ) : (
+              <TouchableOpacity
+                onPress={onOpenAuth}
+                style={styles.signInBtn}
+                activeOpacity={0.8}
+              >
+                <LogIn size={13} color="#ffffff" />
+                <Text style={styles.signInBtnText}>دخول</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -221,16 +303,46 @@ export function HomeScreen({
             />
           }
         >
+          {/* Dashboard Sub-Header (matching HomeDashboard.tsx) */}
+          <View style={styles.dashboardHeader}>
+            <Text style={styles.dashboardTitle}>المواد والمحاضرات الدراسية</Text>
+            <View style={styles.topActionsRow}>
+              <TouchableOpacity
+                onPress={() => {
+                  setCourseToEdit(null);
+                  setShowCourseModal(true);
+                }}
+                style={styles.newSubjectBtn}
+                activeOpacity={0.75}
+              >
+                <Plus size={14} color={theme.colors.textSecondary} />
+                <Text style={styles.newSubjectBtnText}>مادة جديدة</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setTargetCourseForPrompt(courses[0]);
+                  setShowSmartPromptModal(true);
+                }}
+                style={styles.smartPromptTopBtn}
+                activeOpacity={0.8}
+              >
+                <Zap size={13} color="#ffffff" />
+                <Text style={styles.smartPromptTopBtnText}>اختبار ذكي عبر البرومبت</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Quick Metrics Bar */}
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <BookOpen size={16} color="#818cf8" />
+              <BookOpen size={15} color="#818cf8" />
               <Text style={styles.statValue}>{courses.length}</Text>
               <Text style={styles.statLabel}>مواد دراسية</Text>
             </View>
 
             <View style={styles.statCard}>
-              <GraduationCap size={16} color="#2dd4bf" />
+              <GraduationCap size={15} color="#2dd4bf" />
               <Text style={styles.statValue}>{lectures.length}</Text>
               <Text style={styles.statLabel}>محاضرة</Text>
             </View>
@@ -240,7 +352,7 @@ export function HomeScreen({
               style={[styles.statCard, totalMistakes > 0 && styles.statCardMistakes]}
               activeOpacity={0.7}
             >
-              <Sparkles size={16} color={totalMistakes > 0 ? theme.colors.warning : theme.colors.textSubtle} />
+              <Sparkles size={15} color={totalMistakes > 0 ? theme.colors.warning : theme.colors.textSubtle} />
               <Text
                 style={[
                   styles.statValue,
@@ -253,42 +365,34 @@ export function HomeScreen({
             </TouchableOpacity>
 
             <View style={styles.statCard}>
-              <Award size={16} color={theme.colors.success} />
-              <Text style={styles.statValue}>{attemptsCount}</Text>
+              <Award size={15} color={theme.colors.success} />
+              <Text style={styles.statValue}>{attempts.length}</Text>
               <Text style={styles.statLabel}>اختبار منجز</Text>
             </View>
           </View>
 
-          {/* Search & Actions Bar */}
-          <View style={styles.searchRow}>
-            <TouchableOpacity
-              onPress={handleOpenCreateModal}
-              style={styles.addCourseBtn}
-              activeOpacity={0.8}
-            >
-              <Plus size={16} color="#ffffff" />
-              <Text style={styles.addCourseText}>مادة جديدة</Text>
-            </TouchableOpacity>
-
-            <View style={styles.searchBar}>
-              <TextInput
-                style={styles.searchInput}
-                placeholder="ابحث عن مادة..."
-                placeholderTextColor={theme.colors.textDisabled}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-              <Search size={15} color={theme.colors.textSubtle} />
-            </View>
+          {/* Search bar */}
+          <View style={styles.searchBar}>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="ابحث عن مادة دراسية..."
+              placeholderTextColor={theme.colors.textDisabled}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            <Search size={15} color={theme.colors.textSubtle} />
           </View>
 
-          {/* Section Header */}
+          {/* Courses List Section */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>المواد الدراسية ({filteredCourses.length})</Text>
-            <Text style={styles.sectionSubtitle}>اضغط على أي مادة للاطلاع على المحاضرات</Text>
+            <Text style={styles.sectionTitle}>
+              قائمة المواد ({filteredCourses.length})
+            </Text>
+            <Text style={styles.sectionSubtitle}>
+              اضغط على أي مادة لفتحها أو اضغط مطولاً لخيارات التعديل
+            </Text>
           </View>
 
-          {/* Courses List */}
           {filteredCourses.length === 0 ? (
             <View style={styles.emptyCard}>
               <BookOpen size={36} color={theme.colors.textDisabled} />
@@ -297,7 +401,10 @@ export function HomeScreen({
                 أنشئ مادتك الأولى أو استورد اختباراً ذكياً للبدء فوراً.
               </Text>
               <TouchableOpacity
-                onPress={handleOpenCreateModal}
+                onPress={() => {
+                  setCourseToEdit(null);
+                  setShowCourseModal(true);
+                }}
                 style={styles.emptyActionBtn}
                 activeOpacity={0.8}
               >
@@ -309,71 +416,91 @@ export function HomeScreen({
             <View style={styles.coursesList}>
               {filteredCourses.map(course => {
                 const courseLectures = lectures.filter(l => l.subjectId === course.id);
-                const courseQuestions = courseLectures.reduce(
+                const totalQuestions = courseLectures.reduce(
                   (sum, l) => sum + (l.questions?.length || 0),
                   0
                 );
+                const courseAttempts = attempts.filter(a =>
+                  courseLectures.some(l => l.id === a.quizId)
+                );
+                const avgMastery =
+                  courseAttempts.length > 0
+                    ? Math.round(
+                        courseAttempts.reduce(
+                          (sum, a) => sum + (a.accuracy || 0),
+                          0
+                        ) / courseAttempts.length
+                      )
+                    : 0;
 
                 return (
                   <TouchableOpacity
                     key={course.id}
                     onPress={() => onSelectCourse(course)}
-                    onLongPress={() => handleOpenEditModal(course)}
+                    onLongPress={() => handleOpenContextMenu(course)}
                     style={styles.courseCard}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                   >
+                    {/* Top Row: Icon + Lecture count badge + Context Menu button */}
                     <View style={styles.courseCardTop}>
+                      <View style={styles.courseHeaderLeading}>
+                        <View
+                          style={[
+                            styles.courseIconBox,
+                            { backgroundColor: course.color || '#18181b' },
+                          ]}
+                        >
+                          {renderCourseIcon(course.icon, 16, '#ffffff')}
+                        </View>
+                        <View style={styles.lectureCountBadge}>
+                          <Text style={styles.lectureCountText}>
+                            {courseLectures.length} محاضرات
+                          </Text>
+                        </View>
+                      </View>
+
                       <TouchableOpacity
-                        onPress={() => handleOpenEditModal(course)}
+                        onPress={() => handleOpenContextMenu(course)}
                         style={styles.moreBtn}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
                         <MoreVertical size={16} color={theme.colors.textSubtle} />
                       </TouchableOpacity>
-
-                      <View style={styles.courseHeaderRight}>
-                        <View style={styles.courseTitleWrap}>
-                          <Text style={styles.courseTitle}>
-                            {course.title}
-                          </Text>
-                          {course.description ? (
-                            <Text style={styles.courseDesc} numberOfLines={2}>
-                              {course.description}
-                            </Text>
-                          ) : null}
-                        </View>
-
-                        <View
-                          style={[
-                            styles.courseIconBox,
-                            { backgroundColor: `${course.color}22` },
-                          ]}
-                        >
-                          {renderCourseIcon(course.icon, 20, course.color)}
-                        </View>
-                      </View>
                     </View>
 
-                    {/* Course Card Footer */}
-                    <View style={styles.courseCardBottom}>
-                      <View style={styles.cardBadges}>
-                        <View style={styles.badgeItem}>
-                          <Text style={styles.badgeItemText}>
-                            {courseLectures.length} محاضرة
-                          </Text>
-                        </View>
-                        <View style={styles.badgeItem}>
-                          <Text style={styles.badgeItemText}>
-                            {courseQuestions} سؤال
-                          </Text>
-                        </View>
-                      </View>
+                    {/* Title & Description */}
+                    <Text style={styles.courseTitle} numberOfLines={2}>
+                      {course.title}
+                    </Text>
+                    {course.description ? (
+                      <Text style={styles.courseDesc} numberOfLines={2}>
+                        {course.description}
+                      </Text>
+                    ) : null}
 
-                      <View style={styles.enterWrap}>
-                        <Text style={[styles.enterText, { color: course.color }]}>
-                          فتح المادة
-                        </Text>
-                        <ChevronLeft size={14} color={course.color} />
+                    {/* Footer Controls matching HomeDashboard.tsx */}
+                    <View style={styles.courseCardBottom}>
+                      <Text style={styles.cardStatsText}>
+                        {totalQuestions} سؤالاً
+                        {avgMastery > 0 ? ` • ${avgMastery}% إتقان` : ' • جديد'}
+                      </Text>
+
+                      <View style={styles.cardActionsRow}>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setTargetCourseForPrompt(course);
+                            setShowSmartPromptModal(true);
+                          }}
+                          style={styles.cardAddQuizBtn}
+                          activeOpacity={0.7}
+                        >
+                          <Zap size={11} color={theme.colors.textSecondary} />
+                          <Text style={styles.cardAddQuizText}>اختبار</Text>
+                        </TouchableOpacity>
+
+                        <View style={styles.cardOpenBtn}>
+                          <Text style={styles.cardOpenBtnText}>فتح</Text>
+                        </View>
                       </View>
                     </View>
                   </TouchableOpacity>
@@ -383,20 +510,84 @@ export function HomeScreen({
           )}
         </ScrollView>
 
-        {/* Create / Edit Course Modal */}
-        <CourseModal
-          visible={showCourseModal}
-          onClose={() => setShowCourseModal(false)}
-          courseToEdit={courseToEdit}
-          onSave={handleSaveCourse}
-          onDelete={handleDeleteCourse}
+        {/* 1. Context Menu Modal */}
+        <ItemContextMenuModal
+          isOpen={!!contextMenuCourse}
+          title={contextMenuCourse?.title || ''}
+          itemType="course"
+          onClose={() => setContextMenuCourse(null)}
+          onRename={() => {
+            setRenamingCourse(contextMenuCourse);
+            setContextMenuCourse(null);
+          }}
+          onChangeIcon={() => {
+            setIconPickerCourse(contextMenuCourse);
+            setContextMenuCourse(null);
+          }}
+          onAutoMatchIcon={() => {
+            if (contextMenuCourse) handleAutoMatchIcon(contextMenuCourse);
+            setContextMenuCourse(null);
+          }}
+          onDelete={() => {
+            setDeletingCourse(contextMenuCourse);
+            setContextMenuCourse(null);
+          }}
         />
 
-        {/* User Profile Modal */}
+        {/* 2. Inline Rename Modal */}
+        <RenameModal
+          isOpen={!!renamingCourse}
+          initialTitle={renamingCourse?.title || ''}
+          itemType="course"
+          onSave={handleRenameCourse}
+          onClose={() => setRenamingCourse(null)}
+        />
+
+        {/* 3. Icon Picker Modal */}
+        <IconPickerModal
+          isOpen={!!iconPickerCourse}
+          currentIcon={iconPickerCourse?.icon}
+          courseTitle={iconPickerCourse?.title}
+          onSelectIcon={handleSelectIcon}
+          onClose={() => setIconPickerCourse(null)}
+        />
+
+        {/* 4. Cascade Confirm Delete Modal */}
+        <ConfirmDeleteModal
+          isOpen={!!deletingCourse}
+          title={`حذف مادة "${deletingCourse?.title}"`}
+          description="سيتم حذف المادة وجميع المحاضرات والاختبارات والملاحظات وسجل المحاولات التابعة لها نهائياً."
+          onConfirm={handleDeleteCourse}
+          onClose={() => setDeletingCourse(null)}
+        />
+
+        {/* 5. Create / Edit Course Modal */}
+        <CourseModal
+          visible={showCourseModal}
+          courseToEdit={courseToEdit}
+          onSave={async saved => {
+            await saveCourseLocalAndSync(saved);
+            setShowCourseModal(false);
+            await loadLocalData();
+          }}
+          onClose={() => setShowCourseModal(false)}
+        />
+
+        {/* 6. Smart Prompt Modal */}
+        <SmartPromptModal
+          visible={showSmartPromptModal}
+          defaultSubject={targetCourseForPrompt}
+          onClose={() => setShowSmartPromptModal(false)}
+          onLectureCreated={async () => {
+            await loadLocalData();
+          }}
+        />
+
+        {/* 7. Profile / Account Modal */}
         <ProfileModal
           visible={showProfileModal}
-          onClose={() => setShowProfileModal(false)}
           currentUser={currentUser}
+          onClose={() => setShowProfileModal(false)}
           onLoggedOut={onLoggedOut}
           onOpenAuth={onOpenAuth}
         />
@@ -415,103 +606,142 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.canvas,
   },
   header: {
+    height: 54,
+    paddingHorizontal: theme.spacing.screenPx,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.screenPx,
-    paddingTop: theme.spacing.screenPt,
-    paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.canvas,
   },
-  headerLeft: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  profileBtn: {
-    position: 'relative',
-  },
-  avatarMini: {
-    width: 32,
-    height: 32,
-    borderRadius: theme.radii.full,
+  brandIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: {
-    fontSize: theme.fontSize.sm,
-    fontWeight: '700',
-    color: theme.colors.primary,
-  },
-  onlineDot: {
-    position: 'absolute',
-    bottom: -1,
-    right: -1,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: theme.colors.success,
-    borderWidth: 1.5,
-    borderColor: theme.colors.canvas,
-  },
-  brandWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  brandIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: theme.radii.sm,
-    backgroundColor: theme.colors.cardElevated,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandTextRow: {
+  brandTextWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
   brandTitle: {
-    fontSize: theme.fontSize.md,
+    fontSize: 18,
     fontWeight: '800',
     color: theme.colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   aiBadge: {
-    backgroundColor: 'rgba(0, 188, 255, 0.12)',
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(0, 188, 255, 0.28)',
-    borderRadius: theme.radii.xs,
+    borderColor: theme.colors.border,
     paddingHorizontal: 5,
     paddingVertical: 1,
+    borderRadius: theme.radii.xs,
   },
   aiBadgeText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.xxs,
-    fontWeight: '800',
+    fontSize: 9,
+    fontWeight: '700',
+    color: theme.colors.textMuted,
+  },
+  headerTrailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   syncPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: theme.radii.full,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: theme.radii.full,
-    gap: 5,
+  },
+  syncPillOffline: {
+    borderColor: 'rgba(245, 158, 11, 0.4)',
+    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+  },
+  syncPillSyncing: {
+    borderColor: 'rgba(0, 188, 255, 0.4)',
+    backgroundColor: 'rgba(0, 188, 255, 0.08)',
   },
   syncPillText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
+    fontSize: 10,
+    color: theme.colors.textSecondary,
     fontWeight: '600',
+  },
+  syncPillTextOffline: {
+    color: theme.colors.warning,
+  },
+  userStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingStart: 6,
+    borderStartWidth: 1,
+    borderStartColor: theme.colors.border,
+  },
+  userBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: theme.radii.lg,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  avatarMini: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  userName: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+    maxWidth: 75,
+  },
+  signOutBtn: {
+    padding: 6,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
+  },
+  signInBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 12,
+    height: 32,
+    borderRadius: theme.radii.lg,
+  },
+  signInBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
   },
   content: {
     flex: 1,
@@ -520,12 +750,58 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.screenPx,
     paddingTop: theme.spacing.screenPt,
     paddingBottom: theme.spacing.screenPb,
+    gap: theme.spacing.cardGap,
+  },
+  dashboardHeader: {
+    paddingBottom: 4,
+    gap: 8,
+  },
+  dashboardTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    textAlign: 'auto',
+  },
+  topActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  newSubjectBtn: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 5,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: theme.radii.lg,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  newSubjectBtnText: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+  },
+  smartPromptTopBtn: {
+    flex: 1,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: theme.radii.lg,
+    backgroundColor: theme.colors.primary,
+  },
+  smartPromptTopBtnText: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+    color: '#ffffff',
   },
   statsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 14,
   },
   statCard: {
     flex: 1,
@@ -533,48 +809,27 @@ const styles = StyleSheet.create({
     borderRadius: theme.radii.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    padding: 10,
-    alignItems: 'center',
-  },
-  statCardMistakes: {
-    borderColor: theme.colors.warningBorder,
-    backgroundColor: theme.colors.warningBg,
-  },
-  statValue: {
-    fontSize: theme.fontSize.md,
-    fontWeight: '800',
-    color: theme.colors.textPrimary,
-    marginVertical: 2,
-  },
-  statLabel: {
-    fontSize: theme.fontSize.xxs,
-    color: theme.colors.textMuted,
-    fontWeight: '500',
-  },
-  searchRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.cardGap,
-    marginBottom: 16,
-  },
-  addCourseBtn: {
-    flexDirection: 'row',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 14,
-    height: theme.spacing.btnHeight,
-    borderRadius: theme.radii.lg,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 188, 255, 0.3)',
+    gap: 2,
   },
-  addCourseText: {
-    color: '#ffffff',
-    fontSize: theme.fontSize.sm,
-    fontWeight: '700',
+  statCardMistakes: {
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+    backgroundColor: 'rgba(245, 158, 11, 0.04)',
+  },
+  statValue: {
+    fontSize: theme.fontSize.base,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+  },
+  statLabel: {
+    fontSize: 9,
+    color: theme.colors.textSubtle,
+    fontWeight: '600',
   },
   searchBar: {
-    flex: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     backgroundColor: theme.colors.cardElevated,
@@ -592,18 +847,20 @@ const styles = StyleSheet.create({
     textAlign: 'auto',
   },
   sectionHeader: {
-    marginBottom: 10,
     alignItems: 'flex-end',
+    marginTop: 4,
   },
   sectionTitle: {
     fontSize: theme.fontSize.base,
     fontWeight: '700',
     color: theme.colors.textPrimary,
+    textAlign: 'auto',
   },
   sectionSubtitle: {
     fontSize: theme.fontSize.xs,
     color: theme.colors.textSubtle,
     marginTop: 2,
+    textAlign: 'auto',
   },
   coursesList: {
     gap: theme.spacing.cardGap,
@@ -614,32 +871,41 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: theme.spacing.cardPadding,
+    gap: 8,
   },
   courseCardTop: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+  },
+  courseHeaderLeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  courseIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: theme.radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lectureCountBadge: {
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.xs,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  lectureCountText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
   },
   moreBtn: {
     padding: 6,
     borderRadius: theme.radii.sm,
-  },
-  courseHeaderRight: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-  },
-  courseIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 12,
-  },
-  courseTitleWrap: {
-    flex: 1,
-    alignItems: 'flex-end',
   },
   courseTitle: {
     fontSize: theme.fontSize.base,
@@ -651,44 +917,56 @@ const styles = StyleSheet.create({
   courseDesc: {
     fontSize: theme.fontSize.xs,
     color: theme.colors.textMuted,
-    marginTop: 3,
     lineHeight: 16,
     textAlign: 'auto',
   },
   courseCardBottom: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     paddingTop: 10,
-    marginTop: 12,
+    marginTop: 4,
   },
-  cardBadges: {
-    flexDirection: 'row',
-    gap: 6,
+  cardStatsText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textSubtle,
   },
-  badgeItem: {
-    backgroundColor: theme.colors.badgeBg,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: theme.radii.xs,
-    borderWidth: 1,
-    borderColor: theme.colors.borderSubtle,
-  },
-  badgeItemText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.badgeText,
-    fontWeight: '500',
-  },
-  enterWrap: {
+  cardActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
-  enterText: {
-    fontSize: theme.fontSize.xs,
+  cardAddQuizBtn: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 4,
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: theme.radii.md,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  cardAddQuizText: {
+    fontSize: 10,
     fontWeight: '700',
+    color: theme.colors.textSecondary,
+  },
+  cardOpenBtn: {
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: theme.radii.md,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardOpenBtnText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#ffffff',
   },
   emptyCard: {
     backgroundColor: theme.colors.card,
@@ -696,34 +974,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    padding: 28,
+    padding: 32,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 10,
   },
   emptyTitle: {
     fontSize: theme.fontSize.base,
     fontWeight: '700',
     color: theme.colors.textPrimary,
-    marginTop: 4,
   },
   emptySubtitle: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.textSubtle,
+    color: theme.colors.textMuted,
     textAlign: 'center',
     maxWidth: 260,
-    lineHeight: 18,
   },
   emptyActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-    height: 38,
-    paddingHorizontal: 16,
-    borderRadius: theme.radii.lg,
     gap: 6,
-    marginTop: 8,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 16,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
+    marginTop: 6,
   },
   emptyActionText: {
     color: '#ffffff',

@@ -12,13 +12,30 @@ import {
   fetchAttemptsFromSupabase,
   insertAttemptInSupabase,
 } from './supabase';
+import { autoMatchIcon } from './iconService';
 
-const COURSES_KEY = '@cequ_courses_v1';
-const LECTURES_KEY = '@cequ_lectures_v1';
-const ATTEMPTS_KEY = '@cequ_attempts_v1';
-const SYNC_QUEUE_KEY = '@cequ_sync_queue_v1';
+// Active User State for User-Scoped Offline Cache
+let activeUserId: string | null = null;
 
-// Seed data to allow rich 100% offline out-of-the-box experience
+export function setActiveUserId(userId: string | null) {
+  activeUserId = userId;
+}
+
+export function getActiveUserId(): string | null {
+  return activeUserId;
+}
+
+/**
+ * Returns user-isolated cache keys in AsyncStorage:
+ * - Logged-in user: `cequ_cache_${userId}_courses`, etc.
+ * - Guest mode: `cequ_cache_guest_courses`, etc.
+ */
+export function getStorageKey(subKey: 'courses' | 'lectures' | 'attempts' | 'sync_queue'): string {
+  const prefix = activeUserId ? `cequ_cache_${activeUserId}` : 'cequ_cache_guest';
+  return `${prefix}_${subKey}`;
+}
+
+// Initial seed data for guest offline exploration
 const INITIAL_COURSES: Subject[] = [
   {
     id: 'subj-ai-101',
@@ -204,11 +221,11 @@ function notifySyncListeners(pendingCount: number) {
 }
 
 // ----------------------------------------------------
-// SYNC QUEUE MANAGEMENT
+// SYNC QUEUE MANAGEMENT (USER-SCOPED)
 // ----------------------------------------------------
 export async function getSyncQueue(): Promise<SyncQueueItem[]> {
   try {
-    const raw = await AsyncStorage.getItem(SYNC_QUEUE_KEY);
+    const raw = await AsyncStorage.getItem(getStorageKey('sync_queue'));
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -216,7 +233,7 @@ export async function getSyncQueue(): Promise<SyncQueueItem[]> {
 }
 
 async function saveSyncQueue(queue: SyncQueueItem[]): Promise<void> {
-  await AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+  await AsyncStorage.setItem(getStorageKey('sync_queue'), JSON.stringify(queue));
   notifySyncListeners(queue.length);
 }
 
@@ -310,49 +327,33 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
   notifySyncListeners((await getSyncQueue()).length);
 
   try {
+    // 0. Ensure user id is tracked
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.id) {
+        activeUserId = user.id;
+      }
+    } catch {}
+
     // 1. Flush any pending outgoing changes first
     await flushSyncQueue();
-
-    const { data: { user } } = await supabase.auth.getUser();
 
     // 2. Fetch courses
     const remoteCourses = await fetchCoursesFromSupabase();
     if (remoteCourses !== null) {
-      if (user) {
-        await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(remoteCourses));
-      } else {
-        const localCourses = await getLocalCourses();
-        const cleanLocal = localCourses.filter(
-          c => !c.id.startsWith('subj-ai-') && !c.id.startsWith('subj-os-') && !c.id.startsWith('subj-iot-')
-        );
-        const mergedMap = new Map<string, Subject>();
-        cleanLocal.forEach(c => mergedMap.set(c.id, c));
-        remoteCourses.forEach(c => mergedMap.set(c.id, c));
-        await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(Array.from(mergedMap.values())));
-      }
+      await AsyncStorage.setItem(getStorageKey('courses'), JSON.stringify(remoteCourses));
     }
 
     // 3. Fetch lectures
     const remoteLectures = await fetchLecturesFromSupabase();
     if (remoteLectures !== null) {
-      if (user) {
-        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(remoteLectures));
-      } else {
-        const localLectures = await getLocalLectures();
-        const cleanLocal = localLectures.filter(
-          l => !l.id.startsWith('quiz-ai-') && !l.id.startsWith('quiz-os-')
-        );
-        const mergedMap = new Map<string, Quiz>();
-        cleanLocal.forEach(l => mergedMap.set(l.id, l));
-        remoteLectures.forEach(l => mergedMap.set(l.id, l));
-        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(Array.from(mergedMap.values())));
-      }
+      await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(remoteLectures));
     }
 
     // 4. Fetch attempts
     const remoteAttempts = await fetchAttemptsFromSupabase();
     if (remoteAttempts !== null) {
-      await AsyncStorage.setItem(ATTEMPTS_KEY, JSON.stringify(remoteAttempts));
+      await AsyncStorage.setItem(getStorageKey('attempts'), JSON.stringify(remoteAttempts));
     }
 
     lastSyncTime = Date.now();
@@ -367,28 +368,27 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
   }
 }
 
-export async function cleanAndSyncUserFromSupabase(): Promise<void> {
+export async function cleanAndSyncUserFromSupabase(userId?: string): Promise<void> {
+  if (userId) {
+    activeUserId = userId;
+  }
   try {
-    await AsyncStorage.removeItem(COURSES_KEY);
-    await AsyncStorage.removeItem(LECTURES_KEY);
-    await AsyncStorage.removeItem(ATTEMPTS_KEY);
     await pullLatestFromSupabase();
   } catch {}
 }
 
 // ----------------------------------------------------
-// LOCAL STORAGE CRUD (OFFLINE-FIRST)
+// LOCAL STORAGE CRUD (OFFLINE-FIRST, USER-SCOPED)
 // ----------------------------------------------------
 export async function getLocalCourses(): Promise<Subject[]> {
   try {
-    const raw = await AsyncStorage.getItem(COURSES_KEY);
+    const raw = await AsyncStorage.getItem(getStorageKey('courses'));
     if (raw === null) {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await AsyncStorage.setItem(COURSES_KEY, JSON.stringify([]));
+      if (activeUserId) {
+        await AsyncStorage.setItem(getStorageKey('courses'), JSON.stringify([]));
         return [];
       }
-      await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(INITIAL_COURSES));
+      await AsyncStorage.setItem(getStorageKey('courses'), JSON.stringify(INITIAL_COURSES));
       return INITIAL_COURSES;
     }
     return JSON.parse(raw);
@@ -405,36 +405,54 @@ export async function saveCourseLocalAndSync(course: Subject): Promise<void> {
   } else {
     list.unshift(course);
   }
-  await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(list));
-
-  // Sync or queue
+  await AsyncStorage.setItem(getStorageKey('courses'), JSON.stringify(list));
   await enqueueSync('upsert_course', course);
+}
+
+export async function updateSubject(subjectId: string, updates: Partial<Subject>): Promise<void> {
+  const list = await getLocalCourses();
+  const existingIdx = list.findIndex(c => c.id === subjectId);
+  if (existingIdx >= 0) {
+    const updated = { ...list[existingIdx], ...updates, updatedAt: Date.now() };
+    list[existingIdx] = updated;
+    await AsyncStorage.setItem(getStorageKey('courses'), JSON.stringify(list));
+    await enqueueSync('upsert_course', updated);
+  }
+}
+
+export async function autoAssignSubjectIcon(subjectId: string): Promise<string> {
+  const list = await getLocalCourses();
+  const existing = list.find(c => c.id === subjectId);
+  if (!existing) return 'BookOpen';
+
+  const newIcon = autoMatchIcon(existing.title);
+  await updateSubject(subjectId, { icon: newIcon });
+  return newIcon;
 }
 
 export async function deleteCourseLocalAndSync(courseId: string): Promise<void> {
   const list = await getLocalCourses();
   const filtered = list.filter(c => c.id !== courseId);
-  await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(filtered));
+  await AsyncStorage.setItem(getStorageKey('courses'), JSON.stringify(filtered));
 
-  // Also remove its lectures locally
+  // Cascade delete its lectures locally
   const lectures = await getLocalLectures();
   const filteredLectures = lectures.filter(l => l.subjectId !== courseId);
-  await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(filteredLectures));
+  await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(filteredLectures));
 
   await enqueueSync('delete_course', { id: courseId });
 }
 
 export async function getLocalLectures(courseId?: string): Promise<Quiz[]> {
   try {
-    const raw = await AsyncStorage.getItem(LECTURES_KEY);
+    const raw = await AsyncStorage.getItem(getStorageKey('lectures'));
     let list: Quiz[] = [];
     if (raw === null) {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify([]));
+      if (activeUserId) {
+        await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify([]));
         list = [];
       } else {
-        await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(INITIAL_LECTURES));
+        await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(INITIAL_LECTURES));
         list = INITIAL_LECTURES;
       }
     } else {
@@ -462,22 +480,31 @@ export async function saveLectureLocalAndSync(lecture: Quiz): Promise<void> {
   } else {
     list.unshift(lecture);
   }
-  await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(list));
-
+  await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(list));
   await enqueueSync('upsert_lecture', lecture);
+}
+
+export async function updateQuiz(quizId: string, updates: Partial<Quiz>): Promise<void> {
+  const list = await getLocalLectures();
+  const existingIdx = list.findIndex(l => l.id === quizId);
+  if (existingIdx >= 0) {
+    const updated = { ...list[existingIdx], ...updates, updatedAt: Date.now() };
+    list[existingIdx] = updated;
+    await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(list));
+    await enqueueSync('upsert_lecture', updated);
+  }
 }
 
 export async function deleteLectureLocalAndSync(lectureId: string): Promise<void> {
   const list = await getLocalLectures();
   const filtered = list.filter(l => l.id !== lectureId);
-  await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(filtered));
-
+  await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(filtered));
   await enqueueSync('delete_lecture', { id: lectureId });
 }
 
 export async function getLocalAttempts(quizId?: string): Promise<QuizAttempt[]> {
   try {
-    const raw = await AsyncStorage.getItem(ATTEMPTS_KEY);
+    const raw = await AsyncStorage.getItem(getStorageKey('attempts'));
     const list: QuizAttempt[] = raw ? JSON.parse(raw) : [];
     if (quizId) {
       return list.filter(a => a.quizId === quizId);
@@ -491,9 +518,34 @@ export async function getLocalAttempts(quizId?: string): Promise<QuizAttempt[]> 
 export async function saveAttemptLocalAndSync(attempt: QuizAttempt): Promise<void> {
   const list = await getLocalAttempts();
   list.unshift(attempt);
-  await AsyncStorage.setItem(ATTEMPTS_KEY, JSON.stringify(list));
-
+  await AsyncStorage.setItem(getStorageKey('attempts'), JSON.stringify(list));
   await enqueueSync('insert_attempt', attempt);
+}
+
+/**
+ * Calculates exact metrics for a course: total quizzes, total questions, and avg mastery percentage.
+ */
+export async function getSubjectStats(subjectId: string): Promise<{
+  totalQuizzes: number;
+  totalQuestions: number;
+  attemptsCount: number;
+  avgMastery: number;
+}> {
+  const quizzes = await getLocalLectures(subjectId);
+  const totalQuestions = quizzes.reduce((sum, q) => sum + (q.questions ? q.questions.length : 0), 0);
+  const allAttempts = await getLocalAttempts();
+  const subjectAttempts = allAttempts.filter(a => quizzes.some(q => q.id === a.quizId));
+
+  const avgMastery = subjectAttempts.length > 0
+    ? Math.round(subjectAttempts.reduce((sum, a) => sum + (a.accuracy || 0), 0) / subjectAttempts.length)
+    : 0;
+
+  return {
+    totalQuizzes: quizzes.length,
+    totalQuestions,
+    attemptsCount: subjectAttempts.length,
+    avgMastery,
+  };
 }
 
 // ----------------------------------------------------
@@ -506,7 +558,6 @@ export async function getMistakesForLecture(lectureId: string): Promise<Question
   const attempts = await getLocalAttempts(lectureId);
   if (attempts.length === 0) return [];
 
-  // Collect all missed question IDs across attempts for this lecture
   const missedIds = new Set<string>();
   attempts.forEach(att => {
     att.missedQuestionIds.forEach(id => missedIds.add(id));
@@ -555,7 +606,6 @@ export function initializeNetworkSync(): () => void {
     isOnline = connected;
 
     if (connected && wasOffline) {
-      // Auto-flush pending mutations upon reconnecting
       flushSyncQueue().catch(() => {});
     }
 
