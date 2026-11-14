@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Subject, Quiz } from './types/quiz';
 import { storageService } from './services/storage';
-import { isSupabaseConfigured } from './services/supabaseClient';
+import { isSupabaseConfigured, initSupabaseRealtime } from './services/supabaseClient';
 import { Navbar } from './components/Navbar';
 import { Sidebar, MainNavTab } from './components/Sidebar';
 import { HomeDashboard } from './components/HomeDashboard';
@@ -84,15 +84,49 @@ export function App() {
     document.documentElement.lang = language;
   }, [language]);
 
-  // Background Cloud Sync on startup
+  // Real-Time Supabase Sync + Live WebSocket Subscription + Visibility Revalidation
   useEffect(() => {
+    // 1. Initial Pull on startup
     if (isSupabaseConfigured()) {
       storageService.pullFromSupabase().then(res => {
-        if (res.success && res.counts.subjects > 0) {
+        if (res.success) {
           setSubjects(storageService.getSubjects());
         }
       });
     }
+
+    // 2. Real-Time WebSocket Channel: listens to INSERT/UPDATE/DELETE live from database
+    const cleanupRealtime = isSupabaseConfigured()
+      ? initSupabaseRealtime(() => {
+          storageService.pullFromSupabase().then(() => {
+            setSubjects(storageService.getSubjects());
+          });
+        })
+      : () => {};
+
+    // 3. Revalidate when tab becomes active / focused
+    const handleRevalidate = () => {
+      if (document.visibilityState === 'visible' && isSupabaseConfigured()) {
+        storageService.pullFromSupabase().then(() => {
+          setSubjects(storageService.getSubjects());
+        });
+      }
+    };
+    document.addEventListener('visibilitychange', handleRevalidate);
+    window.addEventListener('focus', handleRevalidate);
+
+    // 4. Instant Local Event Dispatcher (when user adds/edits anything locally)
+    const handleLocalDataChanged = () => {
+      setSubjects(storageService.getSubjects());
+    };
+    window.addEventListener('cequ_data_changed', handleLocalDataChanged);
+
+    return () => {
+      cleanupRealtime();
+      document.removeEventListener('visibilitychange', handleRevalidate);
+      window.removeEventListener('focus', handleRevalidate);
+      window.removeEventListener('cequ_data_changed', handleLocalDataChanged);
+    };
   }, []);
 
   // Global shortcut Ctrl+K / Cmd+K for Search

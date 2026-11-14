@@ -64,13 +64,18 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
   };
 
   useEffect(() => {
-    const handleQuizUpdated = () => {
+    const handleDataUpdated = () => {
       setQuizzes(storageService.getQuizzes(subject.id));
       setAttempts(storageService.getAttempts());
+      onRefreshStats();
     };
-    window.addEventListener('cequ_quiz_updated', handleQuizUpdated);
-    return () => window.removeEventListener('cequ_quiz_updated', handleQuizUpdated);
-  }, [subject.id]);
+    window.addEventListener('cequ_quiz_updated', handleDataUpdated);
+    window.addEventListener('cequ_data_changed', handleDataUpdated);
+    return () => {
+      window.removeEventListener('cequ_quiz_updated', handleDataUpdated);
+      window.removeEventListener('cequ_data_changed', handleDataUpdated);
+    };
+  }, [subject.id, onRefreshStats]);
 
   // Focus rename input when active
   useEffect(() => {

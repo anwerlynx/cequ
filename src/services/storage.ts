@@ -310,6 +310,9 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       upsertCourseInSupabase(newSubject).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'course', id: newSubject.id } }));
+    } catch {}
     return newSubject;
   },
 
@@ -326,6 +329,9 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       upsertCourseInSupabase(subjects[index]).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'course', id } }));
+    } catch {}
     return subjects[index];
   },
 
@@ -347,6 +353,9 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       deleteCourseFromSupabase(id).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'course_deleted', id } }));
+    } catch {}
   },
 
   getQuizzes(subjectId?: string): Quiz[] {
@@ -386,6 +395,10 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       upsertLectureInSupabase(newQuiz).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_quiz_updated', { detail: { quizId: newQuiz.id } }));
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'lecture', id: newQuiz.id } }));
+    } catch {}
     return newQuiz;
   },
 
@@ -401,6 +414,7 @@ export const storageService = {
     localStorage.setItem(QUIZZES_KEY, JSON.stringify(quizzes));
     try {
       window.dispatchEvent(new CustomEvent('cequ_quiz_updated', { detail: { quizId: id } }));
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'lecture', id } }));
     } catch {}
     if (isSupabaseConfigured()) {
       upsertLectureInSupabase(quizzes[index]).catch(console.warn);
@@ -467,6 +481,10 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       deleteLectureFromSupabase(id).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_quiz_updated', { detail: { quizId: id } }));
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'lecture_deleted', id } }));
+    } catch {}
   },
 
   getAttempts(quizId?: string): QuizAttempt[] {
@@ -500,6 +518,9 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       insertAttemptInSupabase(newAttempt).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'attempt', id: newAttempt.id } }));
+    } catch {}
     return newAttempt;
   },
 
@@ -551,6 +572,9 @@ export const storageService = {
     if (target && isSupabaseConfigured()) {
       upsertTaskInSupabase(target).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'task', id: taskId } }));
+    } catch {}
     return tasks;
   },
 
@@ -565,6 +589,9 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       upsertTaskInSupabase(newTask).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'task', id: newTask.id } }));
+    } catch {}
     return newTask;
   },
 
@@ -574,6 +601,9 @@ export const storageService = {
     if (isSupabaseConfigured()) {
       deleteTaskFromSupabase(taskId).catch(console.warn);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'task_deleted', id: taskId } }));
+    } catch {}
   },
 
   async syncAllToSupabase() {
@@ -611,25 +641,37 @@ export const storageService = {
       let attCount = 0;
       let taskCount = 0;
 
-      if (remoteCourses && remoteCourses.length > 0) {
-        localStorage.setItem(SUBJECTS_KEY, JSON.stringify(remoteCourses));
-        subCount = remoteCourses.length;
+      if (remoteCourses) {
+        if (remoteCourses.length > 0) {
+          localStorage.setItem(SUBJECTS_KEY, JSON.stringify(remoteCourses));
+          subCount = remoteCourses.length;
+        }
       }
 
-      if (remoteLectures && remoteLectures.length > 0) {
-        localStorage.setItem(QUIZZES_KEY, JSON.stringify(remoteLectures));
-        quizCount = remoteLectures.length;
+      if (remoteLectures) {
+        if (remoteLectures.length > 0) {
+          localStorage.setItem(QUIZZES_KEY, JSON.stringify(remoteLectures));
+          quizCount = remoteLectures.length;
+        }
       }
 
-      if (remoteAttempts && remoteAttempts.length > 0) {
-        localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(remoteAttempts));
-        attCount = remoteAttempts.length;
+      if (remoteAttempts) {
+        if (remoteAttempts.length > 0) {
+          localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(remoteAttempts));
+          attCount = remoteAttempts.length;
+        }
       }
 
-      if (remoteTasks && remoteTasks.length > 0) {
-        localStorage.setItem(TASKS_KEY, JSON.stringify(remoteTasks));
-        taskCount = remoteTasks.length;
+      if (remoteTasks) {
+        if (remoteTasks.length > 0) {
+          localStorage.setItem(TASKS_KEY, JSON.stringify(remoteTasks));
+          taskCount = remoteTasks.length;
+        }
       }
+
+      try {
+        window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { source: 'supabase_pull' } }));
+      } catch {}
 
       return {
         success: true,
@@ -671,6 +713,12 @@ export const storageService = {
     });
 
     localStorage.setItem(TASKS_KEY, JSON.stringify(newTasks));
+    if (isSupabaseConfigured()) {
+      newTasks.forEach(t => upsertTaskInSupabase(t).catch(console.warn));
+    }
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'tasks_plan_generated' } }));
+    } catch {}
     return newTasks;
   }
 };

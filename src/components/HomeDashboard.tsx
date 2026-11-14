@@ -62,6 +62,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     }
   }, [renamingSubjectId]);
 
+  // Live Sync listener for changes from database or local actions
+  useEffect(() => {
+    const handleDataChanged = () => {
+      onRefreshSubjects?.();
+    };
+    window.addEventListener('cequ_data_changed', handleDataChanged);
+    return () => window.removeEventListener('cequ_data_changed', handleDataChanged);
+  }, [onRefreshSubjects]);
+
   // Open Context Menu handler
   const handleOpenContextMenu = (subject: Subject, e: React.MouseEvent) => {
     e.preventDefault();

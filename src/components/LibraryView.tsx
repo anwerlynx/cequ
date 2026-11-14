@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BookOpen,
   Search,
@@ -41,6 +41,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const handleDataChanged = () => setTick(t => t + 1);
+    window.addEventListener('cequ_data_changed', handleDataChanged);
+    return () => window.removeEventListener('cequ_data_changed', handleDataChanged);
+  }, []);
 
   const allQuizzes = storageService.getQuizzes();
 

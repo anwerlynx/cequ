@@ -202,22 +202,48 @@ export async function upsertLectureInSupabase(quiz: Quiz): Promise<boolean> {
 
   try {
     const user = (await client.auth.getUser()).data.user;
+    const userId = user?.id || null;
+
+    // 1. Ensure parent course exists in Supabase to satisfy foreign key constraint
+    if (quiz.subjectId) {
+      const { data: cExists } = await client.from('courses').select('id').eq('id', quiz.subjectId).maybeSingle();
+      if (!cExists) {
+        const savedSubjects = localStorage.getItem('smartquiz_subjects_v1');
+        if (savedSubjects) {
+          try {
+            const list: Subject[] = JSON.parse(savedSubjects);
+            const foundCourse = list.find(s => s.id === quiz.subjectId);
+            if (foundCourse) {
+              await upsertCourseInSupabase(foundCourse);
+            }
+          } catch {}
+        }
+      }
+    }
+
+    // 2. Upsert the lecture with full notebook details
     const { error } = await client.from('lectures').upsert({
       id: quiz.id,
       course_id: quiz.subjectId,
       title: quiz.title,
-      lecture_summary: quiz.lecture_summary,
+      lecture_summary: quiz.lecture_summary || '',
       tldr_points: quiz.tldr_points || [],
       custom_notes: quiz.custom_notes || [],
       attachments: quiz.attachments || [],
       questions: quiz.questions || [],
-      difficulty: quiz.difficulty,
-      language: quiz.language,
-      user_id: user?.id || null,
+      difficulty: quiz.difficulty || 'medium',
+      language: quiz.language || 'ar',
+      user_id: userId,
       updated_at: new Date().toISOString(),
     });
-    return !error;
-  } catch {
+
+    if (error) {
+      console.warn('upsertLectureInSupabase warning:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('upsertLectureInSupabase exception:', err);
     return false;
   }
 }
@@ -240,7 +266,26 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    const { error } = await client.from('quiz_attempts').insert({
+    const userId = user?.id || null;
+
+    // Ensure parent quiz exists in Supabase
+    if (att.quizId) {
+      const { data: lExists } = await client.from('lectures').select('id').eq('id', att.quizId).maybeSingle();
+      if (!lExists) {
+        const savedQuizzes = localStorage.getItem('smartquiz_quizzes_v1');
+        if (savedQuizzes) {
+          try {
+            const list: Quiz[] = JSON.parse(savedQuizzes);
+            const foundQuiz = list.find(q => q.id === att.quizId);
+            if (foundQuiz) {
+              await upsertLectureInSupabase(foundQuiz);
+            }
+          } catch {}
+        }
+      }
+    }
+
+    const { error } = await client.from('quiz_attempts').upsert({
       id: att.id,
       quiz_id: att.quizId,
       timestamp: att.timestamp,
@@ -248,9 +293,9 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
       score: att.score,
       accuracy: att.accuracy,
       time_spent_seconds: att.timeSpentSeconds,
-      user_answers: att.userAnswers,
-      missed_question_ids: att.missedQuestionIds,
-      user_id: user?.id || null,
+      user_answers: att.userAnswers || [],
+      missed_question_ids: att.missedQuestionIds || [],
+      user_id: userId,
     });
     return !error;
   } catch {
@@ -462,5 +507,56 @@ export async function syncAllLocalDataToSupabase(data: {
       counts: { subjects: subCount, quizzes: quizCount, attempts: attCount, tasks: taskCount },
       error: msg,
     };
+  }
+}
+
+/**
+ * Initializes a live Supabase Realtime WebSocket subscription.
+ * When any row is added, updated, or removed in courses, lectures, quiz_attempts, or study_tasks,
+ * onSync is immediately triggered to keep the UI in 100% sync.
+ */
+let _activeRealtimeChannel: ReturnType<SupabaseClient['channel']> | null = null;
+
+export function initSupabaseRealtime(onSync: () => void): () => void {
+  const client = getSupabaseClient();
+  if (!client) return () => {};
+
+  try {
+    if (_activeRealtimeChannel) {
+      client.removeChannel(_activeRealtimeChannel);
+      _activeRealtimeChannel = null;
+    }
+
+    const channel = client
+      .channel('cequ_live_realtime_sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'courses' }, () => {
+        onSync();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'lectures' }, () => {
+        onSync();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_attempts' }, () => {
+        onSync();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'study_tasks' }, () => {
+        onSync();
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          console.log('⚡ Supabase Realtime active: live updates enabled.');
+        }
+      });
+
+    _activeRealtimeChannel = channel;
+
+    return () => {
+      if (_activeRealtimeChannel) {
+        client.removeChannel(_activeRealtimeChannel);
+        _activeRealtimeChannel = null;
+      }
+    };
+  } catch (err) {
+    console.warn('initSupabaseRealtime error:', err);
+    return () => {};
   }
 }

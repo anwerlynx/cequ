@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -45,6 +45,15 @@ export const StudyPlannerView: React.FC<StudyPlannerViewProps> = ({
   const [tasks, setTasks] = useState<StudyTask[]>(() => storageService.getStudyTasks());
   const [selectedDay, setSelectedDay] = useState<DayOfWeek | 'all'>('all');
   const [isGenerating, setIsGenerating] = useState(false);
+
+  // Sync tasks live when data changes locally or via Supabase Realtime
+  useEffect(() => {
+    const handleDataChanged = () => {
+      setTasks(storageService.getStudyTasks());
+    };
+    window.addEventListener('cequ_data_changed', handleDataChanged);
+    return () => window.removeEventListener('cequ_data_changed', handleDataChanged);
+  }, []);
 
   const quizzes = storageService.getQuizzes();
 
