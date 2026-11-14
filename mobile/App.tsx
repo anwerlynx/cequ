@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Updates from 'expo-updates';
 import { colors } from './src/theme/colors';
 import { Subject, Quiz, Question } from './src/types/quiz';
@@ -113,103 +114,113 @@ export default function App() {
   // Splash loading state while checking session
   if (authChecking) {
     return (
-      <View style={[styles.container, styles.loadingCenter]}>
-        <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#00bcff" />
-      </View>
+      <SafeAreaProvider style={styles.provider}>
+        <View style={[styles.container, styles.loadingCenter]}>
+          <StatusBar style="light" />
+          <ActivityIndicator size="large" color="#00bcff" />
+        </View>
+      </SafeAreaProvider>
     );
   }
 
   // If user is not authenticated and hasn't chosen guest mode -> Show AuthScreen
   if (!currentUser && !isGuest) {
     return (
-      <View style={styles.container}>
-        <StatusBar style="light" />
-        <AuthScreen
-          onSuccess={async user => {
-            setActiveUserId(user.id);
-            setCurrentUser(user);
-            await cleanAndSyncUserFromSupabase(user.id);
-          }}
-          onContinueAsGuest={() => {
-            setActiveUserId(null);
-            setIsGuest(true);
-          }}
-        />
-      </View>
+      <SafeAreaProvider style={styles.provider}>
+        <View style={styles.container}>
+          <StatusBar style="light" />
+          <AuthScreen
+            onSuccess={async user => {
+              setActiveUserId(user.id);
+              setCurrentUser(user);
+              await cleanAndSyncUserFromSupabase(user.id);
+            }}
+            onContinueAsGuest={() => {
+              setActiveUserId(null);
+              setIsGuest(true);
+            }}
+          />
+        </View>
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="light" />
+    <SafeAreaProvider style={styles.provider}>
+      <View style={styles.container}>
+        <StatusBar style="light" />
 
-      {currentView === 'home' && (
-        <HomeScreen
-          currentUser={currentUser}
-          onSelectCourse={handleSelectCourse}
-          onOpenMistakesGlobal={() => setCurrentView('mistakes_global')}
-          onOpenAuth={() => {
-            setIsGuest(false);
-          }}
-          onLoggedOut={() => {
-            setActiveUserId(null);
-            setCurrentUser(null);
-            setIsGuest(false);
-          }}
-        />
-      )}
+        {currentView === 'home' && (
+          <HomeScreen
+            currentUser={currentUser}
+            onSelectCourse={handleSelectCourse}
+            onOpenMistakesGlobal={() => setCurrentView('mistakes_global')}
+            onOpenAuth={() => {
+              setIsGuest(false);
+            }}
+            onLoggedOut={() => {
+              setActiveUserId(null);
+              setCurrentUser(null);
+              setIsGuest(false);
+            }}
+          />
+        )}
 
-      {currentView === 'course_workspace' && selectedCourse && (
-        <CourseWorkspaceScreen
-          course={selectedCourse}
-          onBack={() => setCurrentView('home')}
-          onSelectLecture={handleSelectLecture}
-          onStartQuiz={handleStartQuiz}
-          onCourseUpdated={updated => setSelectedCourse(updated)}
-          onCourseDeleted={() => {
-            setSelectedCourse(null);
-            setCurrentView('home');
-          }}
-        />
-      )}
+        {currentView === 'course_workspace' && selectedCourse && (
+          <CourseWorkspaceScreen
+            course={selectedCourse}
+            onBack={() => setCurrentView('home')}
+            onSelectLecture={handleSelectLecture}
+            onStartQuiz={handleStartQuiz}
+            onCourseUpdated={updated => setSelectedCourse(updated)}
+            onCourseDeleted={() => {
+              setSelectedCourse(null);
+              setCurrentView('home');
+            }}
+          />
+        )}
 
-      {currentView === 'lecture_detail' && selectedLecture && (
-        <LectureDetailScreen
-          lecture={selectedLecture}
-          courseTitle={selectedCourse?.title || 'المادة الدراسية'}
-          onBack={() => setCurrentView('course_workspace')}
-          onStartQuiz={handleStartQuiz}
-          onLectureDeleted={() => {
-            setSelectedLecture(null);
-            setCurrentView('course_workspace');
-          }}
-        />
-      )}
+        {currentView === 'lecture_detail' && selectedLecture && (
+          <LectureDetailScreen
+            lecture={selectedLecture}
+            courseTitle={selectedCourse?.title || 'المادة الدراسية'}
+            onBack={() => setCurrentView('course_workspace')}
+            onStartQuiz={handleStartQuiz}
+            onLectureDeleted={() => {
+              setSelectedLecture(null);
+              setCurrentView('course_workspace');
+            }}
+          />
+        )}
 
-      {currentView === 'quiz' && activeQuiz && (
-        <QuizScreen
-          quiz={activeQuiz}
-          customQuestions={activeQuizQuestions}
-          isMistakesMode={isMistakesQuiz}
-          onClose={handleCloseQuiz}
-          onRetestMistakes={mistakes => {
-            handleStartQuiz(activeQuiz, mistakes, true);
-          }}
-        />
-      )}
+        {currentView === 'quiz' && activeQuiz && (
+          <QuizScreen
+            quiz={activeQuiz}
+            customQuestions={activeQuizQuestions}
+            isMistakesMode={isMistakesQuiz}
+            onClose={handleCloseQuiz}
+            onRetestMistakes={mistakes => {
+              handleStartQuiz(activeQuiz, mistakes, true);
+            }}
+          />
+        )}
 
-      {currentView === 'mistakes_global' && (
-        <MistakesBankScreen
-          onBack={() => setCurrentView('home')}
-          onStartQuiz={handleStartQuiz}
-        />
-      )}
-    </View>
+        {currentView === 'mistakes_global' && (
+          <MistakesBankScreen
+            onBack={() => setCurrentView('home')}
+            onStartQuiz={handleStartQuiz}
+          />
+        )}
+      </View>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  provider: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

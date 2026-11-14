@@ -5,9 +5,11 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   Alert,
+  Platform,
+  StatusBar as RNStatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
 import { Quiz, Question } from '../types/quiz';
 import { MarkdownView } from '../components/MarkdownView';
@@ -64,8 +66,14 @@ export function LectureDetailScreen({
     );
   };
 
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0
+  );
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: topInset }]}>
       <View style={styles.container}>
         {/* Top Header */}
         <View style={styles.header}>
@@ -309,7 +317,7 @@ export function LectureDetailScreen({
           )}
         </ScrollView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -328,14 +336,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.screenPx,
     paddingTop: theme.spacing.screenPt,
-    paddingBottom: 10,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radii.sm,
+    width: 40,
+    height: 40,
+    borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -343,9 +351,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBtnDanger: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radii.sm,
+    width: 40,
+    height: 40,
+    borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -373,7 +381,7 @@ const styles = StyleSheet.create({
     marginHorizontal: theme.spacing.screenPx,
     marginTop: 10,
     marginBottom: 8,
-    padding: 3,
+    padding: 4,
     borderRadius: theme.radii.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -385,7 +393,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: theme.radii.md,
   },
   tabBtnActive: {
@@ -454,7 +462,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.primary,
-    height: theme.spacing.btnHeight,
+    height: 52,
     borderRadius: theme.radii.lg,
     gap: 8,
     borderWidth: 1,
@@ -462,7 +470,7 @@ const styles = StyleSheet.create({
   },
   startQuizCtaText: {
     color: '#ffffff',
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
   },
   questionsHeader: {
@@ -481,13 +489,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: theme.colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: theme.radii.sm,
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: theme.radii.md,
   },
   inlineStartText: {
     color: '#ffffff',
-    fontSize: theme.fontSize.xs,
+    fontSize: 12,
     fontWeight: '700',
   },
   questionItemsList: {

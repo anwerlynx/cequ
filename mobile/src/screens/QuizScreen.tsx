@@ -5,11 +5,13 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   StyleProp,
   ViewStyle,
   TextStyle,
+  Platform,
+  StatusBar as RNStatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
 import { Quiz, Question, UserAnswer, QuizAttempt } from '../types/quiz';
 import { saveAttemptLocalAndSync, removeMistakeFromBank } from '../services/storage';
@@ -51,6 +53,12 @@ export function QuizScreen({
   const [startTime] = useState<number>(Date.now());
   const [timeSpent, setTimeSpent] = useState(0);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect' | 'correct'>('all');
+
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0
+  );
 
   const currentQ = questions[currentIndex];
   const progressPercent = Math.round(((currentIndex + (hasAnswered ? 1 : 0)) / questions.length) * 100);
@@ -131,7 +139,7 @@ export function QuizScreen({
   // ----------------------------------------------------
   if (isCompleted) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <View style={[styles.safeArea, { paddingTop: topInset }]}>
         <View style={styles.container}>
           {/* Top Bar */}
           <View style={styles.topBar}>
@@ -378,7 +386,7 @@ export function QuizScreen({
             </View>
           </ScrollView>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -388,7 +396,7 @@ export function QuizScreen({
   const isCorrectChoice = selectedOption === currentQ.correct_index;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: topInset }]}>
       <View style={styles.container}>
         {/* Header with Exit & Progress */}
         <View style={styles.topBar}>
@@ -551,7 +559,7 @@ export function QuizScreen({
           </TouchableOpacity>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -569,14 +577,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.screenPx,
-    height: 52,
+    height: 56,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
     backgroundColor: theme.colors.canvas,
   },
   iconBtn: {
-    width: 32,
-    height: 32,
+    width: 38,
+    height: 38,
     borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
@@ -683,8 +691,10 @@ const styles = StyleSheet.create({
     borderRadius: theme.radii.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    padding: 12,
-    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    minHeight: 52,
+    gap: 12,
   },
   optionSelected: {
     borderColor: theme.colors.primary,
@@ -785,7 +795,7 @@ const styles = StyleSheet.create({
   },
   bottomBar: {
     paddingHorizontal: theme.spacing.screenPx,
-    paddingVertical: 12,
+    paddingVertical: 14,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     backgroundColor: theme.colors.canvas,
@@ -794,7 +804,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.primary,
-    height: theme.spacing.btnHeight,
+    height: 52,
     borderRadius: theme.radii.lg,
   },
   nextBtnDisabled: {
@@ -802,7 +812,7 @@ const styles = StyleSheet.create({
   },
   nextBtnText: {
     color: '#ffffff',
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
   },
   scrollContent: {
@@ -898,28 +908,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     backgroundColor: 'rgba(245, 158, 11, 0.1)',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.4)',
-    height: 42,
+    height: 48,
     borderRadius: theme.radii.lg,
   },
   retestBtnText: {
     color: '#f59e0b',
-    fontSize: theme.fontSize.xs,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   doneBtn: {
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.primary,
-    height: 42,
+    height: 48,
     borderRadius: theme.radii.lg,
   },
   doneBtnText: {
     color: '#ffffff',
-    fontSize: theme.fontSize.xs,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   reviewSection: {

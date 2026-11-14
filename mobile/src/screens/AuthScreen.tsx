@@ -6,11 +6,12 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  StatusBar as RNStatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { theme } from '../theme/theme';
 import { CequLogo } from '../components/CequLogo';
@@ -106,8 +107,14 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
     }
   };
 
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0
+  );
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: topInset }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}
@@ -387,7 +394,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -577,7 +584,7 @@ const styles = StyleSheet.create({
   },
   googleBtn: {
     width: '100%',
-    height: theme.spacing.btnHeight,
+    height: 50,
     borderRadius: theme.radii.lg,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
@@ -635,7 +642,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   submitBtn: {
-    height: theme.spacing.btnHeight,
+    height: 50,
     width: '100%',
     borderRadius: theme.radii.lg,
     backgroundColor: theme.colors.primary,

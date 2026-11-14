@@ -61,8 +61,9 @@ export const theme = {
     cardGap: 12,        // gap-3 (12px)
     cardPadding: 16,    // p-4 (16px)
     cardPaddingSm: 12,  // p-3 (12px)
-    inputHeight: 44,    // h-11 (44px)
-    btnHeight: 44,      // h-11 (44px)
+    inputHeight: 46,    // h-11.5 (46px)
+    btnHeight: 48,      // 48px - standard tactile button height
+    btnHeightLg: 52,    // 52px - prominent action button height
   },
 
   // Radii

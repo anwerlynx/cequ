@@ -539,12 +539,12 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   return (
     <div
       dir={quizIsArabic ? 'rtl' : 'ltr'}
-      className={`min-h-screen bg-[#FAFAFA] flex flex-col justify-between ${
+      className={`min-h-[100dvh] bg-[#FAFAFA] flex flex-col justify-between ${
         quizIsArabic ? 'font-arabic' : 'font-sans'
       }`}
     >
       {/* 1. Header Bar: Progress, Mode Pill, Shuffle Toggle, Timer */}
-      <header className="sticky top-0 bg-white/95 backdrop-blur-xs border-b border-zinc-200/80 py-2.5 px-4 sm:px-8 z-30">
+      <header className="sticky top-0 bg-white/95 backdrop-blur-xs border-b border-zinc-200/80 py-2 sm:py-2.5 px-3.5 sm:px-8 z-30">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           {/* Exit */}
           <button
@@ -643,11 +643,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       </header>
 
       {/* 2. Central Question Card */}
-      <main className="flex-1 max-w-3xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-8 flex flex-col justify-center animate-quiz-slide-in">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-3.5 sm:px-6 py-2.5 sm:py-6 flex flex-col justify-start sm:justify-center animate-quiz-slide-in">
         <div>
           {/* Question Title & Tag */}
-          <div className="mb-3.5 sm:mb-5 text-start">
-            <div className="flex items-center gap-2 mb-1.5 sm:mb-2">
+          <div className="mb-2.5 sm:mb-4 text-start">
+            <div className="flex items-center gap-2 mb-1 sm:mb-1.5">
               <span className="text-[10px] sm:text-[11px] font-medium text-zinc-500 px-2 py-0.5 rounded bg-zinc-100">
                 {quiz.title}
               </span>
@@ -739,9 +739,9 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             })}
           </div>
 
-          {/* 4. Explanation Box (Clean Callout) */}
+          {/* 4. Explanation Box & Immediate Mobile Action Button */}
           {feedbackMode === 'instant' && isAnswerSubmitted && (
-            <div className="mt-3.5 sm:mt-4 p-3.5 sm:p-4 rounded-xl bg-zinc-100/90 border border-zinc-200 text-zinc-800 text-xs sm:text-sm animate-slide-up-fade text-start space-y-1 sm:space-y-1.5">
+            <div className="mt-2.5 sm:mt-4 p-3 sm:p-4 rounded-xl bg-zinc-100/90 border border-zinc-200 text-zinc-800 text-xs sm:text-sm animate-slide-up-fade text-start space-y-2">
               <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900">
                 {selectedOption === currentQuestion.correct_index ? (
                   <>
@@ -758,13 +758,28 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               <p dir="auto" className="text-xs text-zinc-600 leading-relaxed m-0 font-normal">
                 {currentQuestion.explanation}
               </p>
+
+              {/* Elevated Action Button on Mobile: Sits directly under the explanation so it never drops off-screen */}
+              <div className="pt-1.5 sm:hidden">
+                <button
+                  onClick={handleNextInstantQuestion}
+                  className="btn-tactile-primary w-full inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg text-xs font-semibold cursor-pointer"
+                >
+                  <span>
+                    {isLastQuestion
+                      ? (quizIsArabic ? 'عرض النتيجة النهائية' : 'View Results')
+                      : (quizIsArabic ? 'السؤال التالي' : 'Next Question')}
+                  </span>
+                  <ArrowRight className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
             </div>
           )}
         </div>
       </main>
 
       {/* 5. Bottom Navigation Bar */}
-      <footer className="sticky bottom-0 bg-white/95 backdrop-blur-xs border-t border-zinc-200/80 py-2.5 sm:py-3 px-3 sm:px-8 z-20">
+      <footer className="sticky bottom-0 bg-white/95 backdrop-blur-xs border-t border-zinc-200/80 py-2 sm:py-2.5 px-3 sm:px-8 z-20 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 font-normal">
             {feedbackMode === 'end' ? (

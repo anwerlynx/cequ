@@ -5,11 +5,13 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   TextInput,
   RefreshControl,
   Alert,
+  Platform,
+  StatusBar as RNStatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
 import { Subject, Quiz, QuizAttempt } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
@@ -197,8 +199,14 @@ export function HomeScreen({
     );
   });
 
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0
+  );
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: topInset }]}>
       <View style={styles.container}>
         {/* Top Header matching web Navbar.tsx 1:1 */}
         <View style={styles.header}>
@@ -592,7 +600,7 @@ export function HomeScreen({
           onOpenAuth={onOpenAuth}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -606,7 +614,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.canvas,
   },
   header: {
-    height: 54,
+    height: 56,
     paddingHorizontal: theme.spacing.screenPx,
     flexDirection: 'row',
     alignItems: 'center',
@@ -663,8 +671,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: theme.radii.full,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
@@ -698,17 +706,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: theme.radii.lg,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
   avatarMini: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -725,22 +733,22 @@ const styles = StyleSheet.create({
     maxWidth: 75,
   },
   signOutBtn: {
-    padding: 6,
+    padding: 7,
     borderRadius: theme.radii.sm,
     backgroundColor: theme.colors.cardElevated,
   },
   signInBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     backgroundColor: theme.colors.primary,
-    paddingHorizontal: 12,
-    height: 32,
+    paddingHorizontal: 14,
+    height: 38,
     borderRadius: theme.radii.lg,
   },
   signInBtnText: {
     color: '#ffffff',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   content: {
@@ -770,17 +778,17 @@ const styles = StyleSheet.create({
   newSubjectBtn: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 5,
-    height: 36,
-    paddingHorizontal: 12,
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 14,
     borderRadius: theme.radii.lg,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
   newSubjectBtnText: {
-    fontSize: theme.fontSize.xs,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: theme.colors.textPrimary,
   },
   smartPromptTopBtn: {
@@ -788,14 +796,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: 12,
+    gap: 7,
+    height: 44,
+    paddingHorizontal: 16,
     borderRadius: theme.radii.lg,
     backgroundColor: theme.colors.primary,
   },
   smartPromptTopBtnText: {
-    fontSize: theme.fontSize.xs,
+    fontSize: 12,
     fontWeight: '700',
     color: '#ffffff',
   },
@@ -942,29 +950,29 @@ const styles = StyleSheet.create({
   cardAddQuizBtn: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 4,
-    height: 30,
-    paddingHorizontal: 10,
+    gap: 5,
+    height: 36,
+    paddingHorizontal: 12,
     borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
   cardAddQuizText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: theme.colors.textSecondary,
   },
   cardOpenBtn: {
-    height: 30,
-    paddingHorizontal: 12,
+    height: 36,
+    paddingHorizontal: 15,
     borderRadius: theme.radii.md,
     backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardOpenBtnText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: '#ffffff',
   },

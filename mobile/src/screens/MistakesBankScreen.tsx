@@ -5,8 +5,10 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
+  Platform,
+  StatusBar as RNStatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
 import { Subject, Quiz, Question } from '../types/quiz';
 import {
@@ -91,8 +93,14 @@ export function MistakesBankScreen({ onBack, onStartQuiz }: MistakesBankScreenPr
     onStartQuiz(dummyQuiz, dummyQuiz.questions, true);
   };
 
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0
+  );
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: topInset }]}>
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
@@ -200,7 +208,7 @@ export function MistakesBankScreen({ onBack, onStartQuiz }: MistakesBankScreenPr
           )}
         </ScrollView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -219,7 +227,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.screenPx,
     paddingTop: theme.spacing.screenPt,
-    paddingBottom: 10,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
@@ -234,9 +242,9 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radii.sm,
+    width: 38,
+    height: 38,
+    borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -303,7 +311,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.primary,
-    height: theme.spacing.btnHeight,
+    height: 50,
     borderRadius: theme.radii.lg,
     gap: 8,
     borderWidth: 1,
@@ -311,7 +319,7 @@ const styles = StyleSheet.create({
   },
   startBtnText: {
     color: '#ffffff',
-    fontSize: theme.fontSize.xs,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   list: {

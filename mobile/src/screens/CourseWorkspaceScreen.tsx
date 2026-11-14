@@ -5,10 +5,12 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   TextInput,
   Alert,
+  Platform,
+  StatusBar as RNStatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
 import { Subject, Quiz, QuizAttempt, Question } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
@@ -113,8 +115,14 @@ export function CourseWorkspaceScreen({
     return l.title.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0
+  );
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: topInset }]}>
       <View style={styles.container}>
         {/* Top Back Navigation Bar */}
         <View style={styles.topBar}>
@@ -515,7 +523,7 @@ export function CourseWorkspaceScreen({
           onClose={() => setShowEditCourseModal(false)}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -533,7 +541,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.screenPx,
-    height: 48,
+    height: 54,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
     backgroundColor: theme.colors.canvas,
@@ -541,16 +549,18 @@ const styles = StyleSheet.create({
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
   },
   backBtnText: {
-    fontSize: theme.fontSize.xs,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
     color: theme.colors.textPrimary,
   },
   iconBtn: {
-    width: 32,
-    height: 32,
+    width: 38,
+    height: 38,
     borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
@@ -666,13 +676,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 38,
+    gap: 7,
+    height: 44,
     borderRadius: theme.radii.lg,
     backgroundColor: theme.colors.primary,
   },
   smartPromptBannerBtnText: {
-    fontSize: theme.fontSize.xs,
+    fontSize: 12,
     fontWeight: '700',
     color: '#ffffff',
   },
@@ -813,31 +823,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 5,
-    height: 32,
-    paddingHorizontal: 10,
+    height: 36,
+    paddingHorizontal: 12,
     borderRadius: theme.radii.md,
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
   notebookBtnText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     color: theme.colors.textSecondary,
   },
   missedBtn: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 4,
-    height: 32,
-    paddingHorizontal: 10,
+    gap: 5,
+    height: 36,
+    paddingHorizontal: 12,
     borderRadius: theme.radii.md,
     backgroundColor: 'rgba(245, 158, 11, 0.1)',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.3)',
   },
   missedBtnText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: '#f59e0b',
   },
@@ -845,13 +855,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 5,
-    height: 32,
-    paddingHorizontal: 12,
+    height: 36,
+    paddingHorizontal: 14,
     borderRadius: theme.radii.md,
     backgroundColor: theme.colors.primary,
   },
   practiceBtnText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: '#ffffff',
   },
