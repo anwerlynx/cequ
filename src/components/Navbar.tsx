@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sparkles, Globe, Plus, Home, Search } from 'lucide-react';
+import { CequLogo } from './CequLogo';
 
 interface NavbarProps {
   currentView: string;
