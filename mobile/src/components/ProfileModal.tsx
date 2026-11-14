@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -6,7 +6,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
+import * as Updates from 'expo-updates';
 import { colors } from '../theme/colors';
 import { AuthUser, authService } from '../services/authService';
 import { CequLogo } from './CequLogo';
@@ -14,10 +16,8 @@ import {
   X,
   LogOut,
   LogIn,
-  User,
-  Mail,
   ShieldCheck,
-  Sparkles,
+  RefreshCw,
 } from 'lucide-react-native';
 
 interface ProfileModalProps {
@@ -35,6 +35,32 @@ export function ProfileModal({
   onLoggedOut,
   onOpenAuth,
 }: ProfileModalProps) {
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const update = await Updates.checkForUpdateAsync();
+      if (update.isAvailable) {
+        Alert.alert('تحديث متاح', 'تم العثور على تحديث هوائي جديد، جارٍ التحميل والتطبيق الآن...', [
+          {
+            text: 'تطبيق الآن',
+            onPress: async () => {
+              await Updates.fetchUpdateAsync();
+              await Updates.reloadAsync();
+            },
+          },
+        ]);
+      } else {
+        Alert.alert('أحدث إصدار', 'تطبيقك يعمل على أحدث إصدار هوائي بالفعل.');
+      }
+    } catch {
+      Alert.alert('فحص التحديثات', 'أنت تستخدم أحدث إصدار متاح حالياً.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
   const handleSignOut = () => {
     Alert.alert('تسجيل الخروج', 'هل أنت متأكد من رغبتك في تسجيل الخروج من حسابك؟', [
       { text: 'إلغاء', style: 'cancel' },
@@ -75,6 +101,23 @@ export function ProfileModal({
                 {currentUser ? currentUser.email : 'لم تقم بتسجيل الدخول بعد'}
               </Text>
             </View>
+
+            {/* OTA Update Checker */}
+            <TouchableOpacity
+              onPress={handleCheckUpdate}
+              disabled={checkingUpdate}
+              style={styles.updateCheckBtn}
+              activeOpacity={0.8}
+            >
+              {checkingUpdate ? (
+                <ActivityIndicator size="small" color="#00bcff" />
+              ) : (
+                <RefreshCw size={15} color="#00bcff" />
+              )}
+              <Text style={styles.updateCheckText}>
+                {checkingUpdate ? 'جارٍ فحص التحديثات...' : 'فحص التحديثات الهوائية (Check for Updates)'}
+              </Text>
+            </TouchableOpacity>
 
             {currentUser ? (
               <View style={styles.statusBox}>
@@ -153,7 +196,26 @@ const styles = StyleSheet.create({
   },
   avatarBox: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
+  },
+  updateCheckBtn: {
+    width: '100%',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 188, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.25)',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    gap: 8,
+    marginBottom: 16,
+  },
+  updateCheckText: {
+    color: '#00bcff',
+    fontSize: 12,
+    fontWeight: '700',
   },
   avatarCircle: {
     width: 64,

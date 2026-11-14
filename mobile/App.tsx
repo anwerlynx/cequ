@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import * as Updates from 'expo-updates';
 import { colors } from './src/theme/colors';
 import { Subject, Quiz, Question } from './src/types/quiz';
 import { AuthUser, authService } from './src/services/authService';
@@ -33,6 +34,18 @@ export default function App() {
   const [isMistakesQuiz, setIsMistakesQuiz] = useState(false);
 
   useEffect(() => {
+    // 0. Automatically check and apply Over-The-Air updates
+    async function checkOTA() {
+      try {
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch {}
+    }
+    checkOTA();
+
     // 1. Check initial Supabase authentication session
     authService.getCurrentUser().then(user => {
       setCurrentUser(user);

@@ -13,7 +13,7 @@
     "updates": {
       "url": "https://u.expo.dev/3e6b142d-9a4d-4270-8a43-7ab11e562527",
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 5000
     },
     "ios": {
       "supportsTablet": true,
