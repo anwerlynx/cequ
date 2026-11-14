@@ -70,6 +70,12 @@ export const authService = {
       });
 
       if (error) {
+        if (error.message?.toLowerCase().includes('email not confirmed')) {
+          return {
+            success: false,
+            error: 'البريد الإلكتروني لم يتم تأكيده بعد. تفقد صندوق الوارد في بريدك، أو يمكنك استخدام خيار "رابط سحري" للدخول فوراً.',
+          };
+        }
         return { success: false, error: error.message };
       }
 
@@ -113,7 +119,21 @@ export const authService = {
       });
 
       if (error) {
+        if (error.message?.toLowerCase().includes('rate limit')) {
+          return {
+            success: false,
+            error: 'تم استهلاك الحد المجاني لإرسال الإيميلات حالياً من Supabase. يمكنك تسجيل الدخول فوراً بالرابط السحري أو إيقاف "Confirm email" في لوحة Supabase.',
+          };
+        }
         return { success: false, error: error.message };
+      }
+
+      // Supabase anti-enumeration protection returns identities: [] when email already exists!
+      if (data.user && (!data.user.identities || data.user.identities.length === 0)) {
+        return {
+          success: false,
+          error: 'هذا البريد مسجل بالفعل في المنصة مسبقاً! يرجى الانتقال إلى تبويب تسجيل الدخول أو استخدام الرابط السحري.',
+        };
       }
 
       const hasSession = !!data.session;
@@ -122,6 +142,27 @@ export const authService = {
         user: mapSupabaseUser(data.user) || undefined,
         confirmationRequired: !hasSession,
       };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { success: false, error: msg };
+    }
+  },
+
+  /**
+   * Reset Password For Email
+   */
+  async resetPasswordForEmail(email: string): Promise<{ success: boolean; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { success: false, error: 'Supabase client is not configured' };
+    }
+
+    try {
+      const { error } = await client.auth.resetPasswordForEmail(email.trim());
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       return { success: false, error: msg };

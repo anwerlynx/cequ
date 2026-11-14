@@ -270,6 +270,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onChange={(e) => setPassword(e.target.value)}
                     className="input-shotbase"
                   />
+                  {tab === 'signin' && (
+                    <div className="flex justify-between items-center text-[11px] pt-1.5 px-1">
+                      <button
+                        type="button"
+                        onClick={() => { setTab('magic'); resetState(); }}
+                        className="text-[#00bcff] hover:underline cursor-pointer"
+                      >
+                        {isArabic ? 'نسيت كلمة المرور؟ الدخول برابط سحري ←' : 'Forgot password? Sign in with Magic Link →'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
