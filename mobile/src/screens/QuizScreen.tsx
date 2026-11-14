@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.errorBorder,
   },
   explanationHeader: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
@@ -905,7 +905,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   retestBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
@@ -945,7 +945,7 @@ const styles = StyleSheet.create({
     textAlign: 'auto',
   },
   reviewPills: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     backgroundColor: theme.colors.cardElevated,
     borderRadius: theme.radii.lg,
     borderWidth: 1,

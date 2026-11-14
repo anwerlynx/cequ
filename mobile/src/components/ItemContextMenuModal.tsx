@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   actionItem: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
     borderRadius: theme.radii.xl,
@@ -244,7 +244,6 @@ const styles = StyleSheet.create({
   },
   actionTextWrap: {
     flex: 1,
-    alignItems: 'flex-end',
   },
   actionLabel: {
     fontSize: theme.fontSize.sm,

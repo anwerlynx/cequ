@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     height: 10,
   },
   calloutBox: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'flex-start',
     backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   calloutIcon: {
     fontSize: 16,
-    marginLeft: 6,
+    marginEnd: 6,
   },
   calloutText: {
     flex: 1,
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   bulletRow: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'flex-start',
     marginBottom: 6,
     paddingHorizontal: 2,
@@ -264,14 +264,14 @@ const styles = StyleSheet.create({
   bulletDot: {
     fontSize: 15,
     color: theme.colors.primary,
-    marginLeft: 8,
+    marginEnd: 8,
     lineHeight: 22,
   },
   numPrefix: {
     fontSize: 12,
     fontWeight: '700',
     color: theme.colors.primary,
-    marginLeft: 6,
+    marginEnd: 6,
     lineHeight: 22,
   },
   bulletContent: {

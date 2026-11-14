@@ -77,8 +77,8 @@ export function LectureDetailScreen({
       <View style={styles.container}>
         {/* Top Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={handleDelete} style={styles.iconBtnDanger} activeOpacity={0.7}>
-            <Trash2 size={16} color={theme.colors.error} />
+          <TouchableOpacity onPress={onBack} style={styles.iconBtn} activeOpacity={0.7}>
+            <ArrowRight size={20} color={theme.colors.textPrimary} />
           </TouchableOpacity>
 
           <View style={styles.headerCenter}>
@@ -88,8 +88,8 @@ export function LectureDetailScreen({
             <Text style={styles.headerCourse}>{courseTitle}</Text>
           </View>
 
-          <TouchableOpacity onPress={onBack} style={styles.iconBtn} activeOpacity={0.7}>
-            <ArrowRight size={20} color={theme.colors.textPrimary} />
+          <TouchableOpacity onPress={handleDelete} style={styles.iconBtnDanger} activeOpacity={0.7}>
+            <Trash2 size={16} color={theme.colors.error} />
           </TouchableOpacity>
         </View>
 
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
     textAlign: 'auto',
   },
   tldrItem: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
     marginBottom: 6,
@@ -545,7 +545,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   optionPreviewRow: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: theme.colors.cardElevated,

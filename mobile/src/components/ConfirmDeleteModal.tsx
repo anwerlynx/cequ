@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   footer: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     height: theme.spacing.btnHeight,
     borderRadius: theme.radii.lg,
     backgroundColor: '#e11d48',
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,

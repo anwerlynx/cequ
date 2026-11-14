@@ -106,7 +106,12 @@ export function CourseModal({
   };
 
   return (
-    <Modal visible={visible} animationType="fade" transparent>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <View style={styles.sheetContainer}>
           {/* Header */}
@@ -261,11 +266,14 @@ const styles = StyleSheet.create({
     height: theme.spacing.inputHeight,
     fontSize: theme.fontSize.sm,
     textAlign: 'auto',
+    writingDirection: 'rtl',
   },
   textArea: {
     height: 70,
     paddingTop: 10,
     textAlignVertical: 'top',
+    textAlign: 'auto',
+    writingDirection: 'rtl',
   },
   colorRow: {
     flexDirection: 'row',
@@ -285,7 +293,7 @@ const styles = StyleSheet.create({
     borderColor: '#ffffff',
   },
   iconPreviewRow: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     backgroundColor: theme.colors.cardElevated,

@@ -88,6 +88,19 @@ export const theme = {
     xl: 20,
     xxl: 24,
   },
+
+  // Arabic Typography & RTL Helpers
+  typography: {
+    androidTextFix: {
+      includeFontPadding: false,
+      textAlignVertical: 'center' as const,
+    },
+    arabicText: {
+      includeFontPadding: false,
+      textAlign: 'auto' as const,
+      writingDirection: 'rtl' as const,
+    },
+  },
 };
 
 export type Theme = typeof theme;

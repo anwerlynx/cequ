@@ -1,6 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  ActivityIndicator,
+  I18nManager,
+  BackHandler,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Updates from 'expo-updates';
 import { colors } from './src/theme/colors';
@@ -19,21 +25,61 @@ import {
   setActiveUserId,
 } from './src/services/storage';
 
+// 1. Force global Arabic RTL architecture
+try {
+  I18nManager.allowRTL(true);
+  I18nManager.forceRTL(true);
+} catch (e) {
+  console.warn('Failed to configure I18nManager RTL:', e);
+}
+
 type ViewMode = 'home' | 'course_workspace' | 'lecture_detail' | 'quiz' | 'mistakes_global';
 
+interface NavEntry {
+  view: ViewMode;
+  course?: Subject | null;
+  lecture?: Quiz | null;
+  quiz?: Quiz | null;
+  questions?: Question[];
+  isMistakes?: boolean;
+}
+
 export default function App() {
-  const [currentView, setCurrentView] = useState<ViewMode>('home');
+  const [navStack, setNavStack] = useState<NavEntry[]>([{ view: 'home' }]);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
 
-  const [selectedCourse, setSelectedCourse] = useState<Subject | null>(null);
-  const [selectedLecture, setSelectedLecture] = useState<Quiz | null>(null);
+  const currentNav = navStack[navStack.length - 1] || { view: 'home' };
+  const currentView = currentNav.view;
+  const selectedCourse = currentNav.course ?? null;
+  const selectedLecture = currentNav.lecture ?? null;
+  const activeQuiz = currentNav.quiz ?? null;
+  const activeQuizQuestions = currentNav.questions;
+  const isMistakesQuiz = !!currentNav.isMistakes;
 
-  // Active quiz state
-  const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
-  const [activeQuizQuestions, setActiveQuizQuestions] = useState<Question[] | undefined>(undefined);
-  const [isMistakesQuiz, setIsMistakesQuiz] = useState(false);
+  // Nav stack operations
+  const navigateTo = useCallback((entry: NavEntry) => {
+    setNavStack(prev => [...prev, entry]);
+  }, []);
+
+  const goBack = useCallback(() => {
+    if (navStack.length > 1) {
+      setNavStack(prev => prev.slice(0, prev.length - 1));
+      return true;
+    }
+    return false; // At root home -> allow Android default exit
+  }, [navStack.length]);
+
+  // Handle hardware Android back button to navigate 1 step back instead of exiting
+  useEffect(() => {
+    const onHardwareBack = () => {
+      return goBack();
+    };
+
+    const sub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
+    return () => sub.remove();
+  }, [goBack]);
 
   useEffect(() => {
     // 0. Automatically check and apply Over-The-Air updates
@@ -80,35 +126,47 @@ export default function App() {
   }, []);
 
   const handleSelectCourse = (course: Subject) => {
-    setSelectedCourse(course);
-    setCurrentView('course_workspace');
+    navigateTo({ view: 'course_workspace', course });
   };
 
   const handleSelectLecture = (lecture: Quiz) => {
-    setSelectedLecture(lecture);
-    setCurrentView('lecture_detail');
+    navigateTo({ view: 'lecture_detail', course: selectedCourse, lecture });
   };
 
   const handleStartQuiz = (quiz: Quiz, customQuestions?: Question[], isMistakes = false) => {
-    setActiveQuiz(quiz);
-    setActiveQuizQuestions(customQuestions);
-    setIsMistakesQuiz(isMistakes);
-    setCurrentView('quiz');
+    navigateTo({
+      view: 'quiz',
+      course: selectedCourse,
+      lecture: selectedLecture,
+      quiz,
+      questions: customQuestions,
+      isMistakes,
+    });
   };
 
   const handleCloseQuiz = () => {
-    setActiveQuiz(null);
-    setActiveQuizQuestions(undefined);
-    setIsMistakesQuiz(false);
+    goBack();
+  };
 
-    // Return to where we came from
-    if (selectedLecture) {
-      setCurrentView('lecture_detail');
-    } else if (selectedCourse) {
-      setCurrentView('course_workspace');
-    } else {
-      setCurrentView('home');
-    }
+  const handleCourseUpdated = (updated: Subject) => {
+    setNavStack(prev =>
+      prev.map(item =>
+        item.course?.id === updated.id ? { ...item, course: updated } : item
+      )
+    );
+  };
+
+  const handleCourseDeleted = () => {
+    // Pop back to home
+    setNavStack([{ view: 'home' }]);
+  };
+
+  const handleLectureDeleted = () => {
+    // Pop back to course workspace or home
+    setNavStack(prev => {
+      const filtered = prev.filter(item => item.view !== 'lecture_detail' && item.view !== 'quiz');
+      return filtered.length > 0 ? filtered : [{ view: 'home' }];
+    });
   };
 
   // Splash loading state while checking session
@@ -154,7 +212,7 @@ export default function App() {
           <HomeScreen
             currentUser={currentUser}
             onSelectCourse={handleSelectCourse}
-            onOpenMistakesGlobal={() => setCurrentView('mistakes_global')}
+            onOpenMistakesGlobal={() => navigateTo({ view: 'mistakes_global' })}
             onOpenAuth={() => {
               setIsGuest(false);
             }}
@@ -162,6 +220,7 @@ export default function App() {
               setActiveUserId(null);
               setCurrentUser(null);
               setIsGuest(false);
+              setNavStack([{ view: 'home' }]);
             }}
           />
         )}
@@ -169,14 +228,11 @@ export default function App() {
         {currentView === 'course_workspace' && selectedCourse && (
           <CourseWorkspaceScreen
             course={selectedCourse}
-            onBack={() => setCurrentView('home')}
+            onBack={goBack}
             onSelectLecture={handleSelectLecture}
             onStartQuiz={handleStartQuiz}
-            onCourseUpdated={updated => setSelectedCourse(updated)}
-            onCourseDeleted={() => {
-              setSelectedCourse(null);
-              setCurrentView('home');
-            }}
+            onCourseUpdated={handleCourseUpdated}
+            onCourseDeleted={handleCourseDeleted}
           />
         )}
 
@@ -184,12 +240,9 @@ export default function App() {
           <LectureDetailScreen
             lecture={selectedLecture}
             courseTitle={selectedCourse?.title || 'المادة الدراسية'}
-            onBack={() => setCurrentView('course_workspace')}
+            onBack={goBack}
             onStartQuiz={handleStartQuiz}
-            onLectureDeleted={() => {
-              setSelectedLecture(null);
-              setCurrentView('course_workspace');
-            }}
+            onLectureDeleted={handleLectureDeleted}
           />
         )}
 
@@ -207,7 +260,7 @@ export default function App() {
 
         {currentView === 'mistakes_global' && (
           <MistakesBankScreen
-            onBack={() => setCurrentView('home')}
+            onBack={goBack}
             onStartQuiz={handleStartQuiz}
           />
         )}

@@ -104,14 +104,14 @@ export function MistakesBankScreen({ onBack, onStartQuiz }: MistakesBankScreenPr
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
+          <TouchableOpacity onPress={onBack} style={styles.iconBtn} activeOpacity={0.7}>
+            <ArrowRight size={20} color={theme.colors.textPrimary} />
+          </TouchableOpacity>
+
           <View style={styles.headerRight}>
             <Sparkles size={16} color={theme.colors.warning} />
             <Text style={styles.headerTitle}>بنك الأخطاء الذكي</Text>
           </View>
-
-          <TouchableOpacity onPress={onBack} style={styles.iconBtn} activeOpacity={0.7}>
-            <ArrowRight size={20} color={theme.colors.textPrimary} />
-          </TouchableOpacity>
         </View>
 
         <ScrollView
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   optionRow: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: theme.colors.cardElevated,

@@ -185,7 +185,12 @@ export function SmartPromptModal({
   };
 
   return (
-    <Modal visible={visible} animationType="fade" transparent>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <View style={styles.sheetContainer}>
           {/* Header */}
@@ -513,7 +518,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   optionsRow: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     gap: 8,
     marginBottom: 8,
     flexWrap: 'wrap',
@@ -553,7 +558,7 @@ const styles = StyleSheet.create({
     textAlign: 'auto',
   },
   actionBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.primary,
@@ -608,6 +613,8 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.fontSize.xs,
     textAlignVertical: 'top',
+    textAlign: 'left',
+    writingDirection: 'ltr',
   },
   errorAlert: {
     backgroundColor: theme.colors.errorBg,
@@ -632,6 +639,8 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.fontSize.sm,
     marginBottom: 6,
+    textAlign: 'auto',
+    writingDirection: 'rtl',
   },
   topicTextArea: {
     backgroundColor: theme.colors.cardElevated,
@@ -644,9 +653,10 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.sm,
     textAlignVertical: 'top',
     textAlign: 'auto',
+    writingDirection: 'rtl',
   },
   generatingBox: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.cardElevated,

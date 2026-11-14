@@ -776,7 +776,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   newSubjectBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     height: 44,
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
   },
   smartPromptTopBtn: {
     flex: 1,
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
@@ -838,7 +838,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   searchBar: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.cardElevated,
     borderRadius: theme.radii.lg,
@@ -853,6 +853,7 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.sm,
     paddingHorizontal: 6,
     textAlign: 'auto',
+    writingDirection: 'rtl',
   },
   sectionHeader: {
     alignItems: 'flex-end',
@@ -948,7 +949,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardAddQuizBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     height: 36,

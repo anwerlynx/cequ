@@ -127,21 +127,21 @@ export function CourseWorkspaceScreen({
         {/* Top Back Navigation Bar */}
         <View style={styles.topBar}>
           <TouchableOpacity
+            onPress={onBack}
+            style={styles.backBtn}
+            activeOpacity={0.7}
+          >
+            <ArrowRight size={16} color={theme.colors.textPrimary} />
+            <Text style={styles.backBtnText}>العودة لجميع المواد</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             onPress={() => setShowEditCourseModal(true)}
             style={styles.iconBtn}
             activeOpacity={0.7}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Settings size={16} color={theme.colors.textMuted} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={onBack}
-            style={styles.backBtn}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.backBtnText}>العودة لجميع المواد</Text>
-            <ArrowRight size={16} color={theme.colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   bannerTop: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
@@ -599,10 +599,9 @@ const styles = StyleSheet.create({
   },
   bannerInfo: {
     flex: 1,
-    alignItems: 'flex-end',
   },
   bannerMetaRow: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     marginBottom: 2,
@@ -673,7 +672,7 @@ const styles = StyleSheet.create({
   },
   smartPromptBannerBtn: {
     flex: 1,
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
@@ -687,7 +686,7 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   segmentedContainer: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     backgroundColor: theme.colors.cardElevated,
     borderRadius: theme.radii.lg,
     borderWidth: 1,
@@ -717,7 +716,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   searchBar: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.cardElevated,
     borderRadius: theme.radii.lg,
@@ -732,6 +731,7 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.sm,
     paddingHorizontal: 6,
     textAlign: 'auto',
+    writingDirection: 'rtl',
   },
   lecturesList: {
     gap: theme.spacing.cardGap,
@@ -750,7 +750,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   lectureMetaLeading: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 6,
@@ -820,7 +820,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   notebookBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     height: 36,
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   missedBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     height: 36,
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
     color: '#f59e0b',
   },
   practiceBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     height: 36,

@@ -287,7 +287,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
 
               <View style={styles.fieldWrap}>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { writingDirection: 'ltr' }]}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -300,7 +300,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
 
               <View style={styles.fieldWrap}>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { writingDirection: 'ltr' }]}
                   secureTextEntry
                   placeholder={
                     isArabic ? 'كلمة المرور (6 أحرف على الأقل)' : 'Password (min 6 characters)'
@@ -419,7 +419,7 @@ const styles = StyleSheet.create({
   ambientBottomGlow: {
     position: 'absolute',
     bottom: -100,
-    right: -40,
+    end: -40,
     width: 300,
     height: 240,
     borderRadius: 150,
@@ -640,6 +640,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.fontSize.base,
     paddingHorizontal: 14,
+    textAlign: 'auto',
   },
   submitBtn: {
     height: 50,

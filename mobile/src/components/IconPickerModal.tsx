@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
   },
   searchBar: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.cardElevated,
     borderRadius: theme.radii.lg,
@@ -225,6 +225,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     paddingHorizontal: 6,
     textAlign: 'auto',
+    writingDirection: 'rtl',
   },
   scrollArea: {
     maxHeight: 340,
@@ -258,7 +259,7 @@ const styles = StyleSheet.create({
   checkBadge: {
     position: 'absolute',
     top: -4,
-    right: -8,
+    end: -8,
     width: 14,
     height: 14,
     borderRadius: 7,
