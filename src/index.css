@@ -16,8 +16,8 @@
 
   body {
     font-family: var(--font-sans);
-    color: #0f172a;
-    background-color: #f8fafc;
+    color: #18181b;
+    background-color: #FAFAFA;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -126,10 +126,101 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #e4e4e7;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a1a1aa;
+}
+
+/* Tactile Primary Button (Crisp inner top highlight + subtle physical depth) */
+.btn-tactile-primary {
+  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  color: #ffffff;
+  border: 1px solid #09090b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-tactile-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3f3f46 0%, #27272a 100%);
+}
+.btn-tactile-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 0px 1px rgba(0, 0, 0, 0.1), inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.btn-tactile-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Tactile Secondary / Keycap Button (Crisp white surface with bottom lip) */
+.btn-tactile-secondary {
+  background: linear-gradient(180deg, #ffffff 0%, #fafafa 100%);
+  color: #18181b;
+  border: 1px solid rgba(212, 212, 216, 0.9);
+  border-bottom-color: #d4d4d8;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), inset 0 1px 0 #ffffff;
+  transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-tactile-secondary:hover:not(:disabled) {
+  background: #f4f4f5;
+  border-color: #a1a1aa;
+}
+.btn-tactile-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Segmented Pill Control (Raycast / Vercel style) */
+.segmented-control {
+  background-color: #f4f4f5;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.segmented-pill-active {
+  background-color: #ffffff;
+  color: #09090b;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  border-radius: 7px;
+}
+.segmented-pill-inactive {
+  color: #71717a;
+  font-weight: 500;
+  border-radius: 7px;
+}
+.segmented-pill-inactive:hover {
+  color: #27272a;
+}
+
+/* Physical Keyboard Keycap Badge */
+.kbd-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #52525b;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
+  border: 1px solid #d4d4d8;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  box-shadow: 0 1px 1px rgba(0,0,0,0.04);
+}
+
+/* Subtle Architectural Dot Canvas */
+.bg-canvas-subtle {
+  background-color: #fafafa;
+  background-image: radial-gradient(#e4e4e7 1px, transparent 1px);
+  background-size: 20px 20px;
 }

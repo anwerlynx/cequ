@@ -1,32 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
-  Sparkles,
-  Play,
-  RotateCcw,
   BookOpen,
-  Trash2,
-  Award,
-  History,
+  Shuffle,
+  Zap,
+  RotateCcw,
   FileQuestion,
-  Brain,
-  Cpu,
-  Layers,
-  Code,
-  Globe,
-  Database,
-  Terminal,
-  Target,
-  CheckCircle2
+  History,
+  MoreVertical,
+  Play
 } from 'lucide-react';
 import type { Subject, Quiz, QuizAttempt } from '../types/quiz';
 import { storageService } from '../services/storage';
+import { ContextMenu } from './ContextMenu';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { DynamicIcon } from '../services/iconService';
 
 interface SubjectWorkspaceProps {
   subject: Subject;
   onBack: () => void;
   onOpenSmartPrompt: () => void;
-  onStartQuiz: (quiz: Quiz, filterQuestionIds?: string[]) => void;
+  onStartQuiz: (quiz: Quiz, filterQuestionIds?: string[], shouldShuffle?: boolean) => void;
   onViewSummary: (quiz: Quiz) => void;
   onRefreshStats: () => void;
   isArabic: boolean;
@@ -43,7 +37,23 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 }) => {
   const [quizzes, setQuizzes] = useState<Quiz[]>(() => storageService.getQuizzes(subject.id));
   const [attempts, setAttempts] = useState<QuizAttempt[]>(() => storageService.getAttempts());
-  const [activeTab, setActiveTab] = useState<'quizzes' | 'history'>('quizzes');
+  const [activeTab, setActiveTab] = useState<'lectures' | 'history'>('lectures');
+
+  // Lecture Context Menu State
+  const [contextMenuState, setContextMenuState] = useState<{
+    isOpen: boolean;
+    x: number;
+    y: number;
+    quiz: Quiz | null;
+  }>({ isOpen: false, x: 0, y: 0, quiz: null });
+
+  // Lecture Inline Rename State
+  const [renamingQuizId, setRenamingQuizId] = useState<string | null>(null);
+  const [renamingText, setRenamingText] = useState('');
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  // Lecture Delete Confirm State
+  const [deletingQuiz, setDeletingQuiz] = useState<Quiz | null>(null);
 
   const stats = storageService.getSubjectStats(subject.id);
 
@@ -53,239 +63,310 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
     onRefreshStats();
   };
 
-  const handleDeleteQuiz = (quizId: string) => {
-    if (window.confirm(isArabic ? 'هل أنت متأكد من رغبتك في حذف هذا الاختبار؟' : 'Are you sure you want to delete this quiz?')) {
-      storageService.deleteQuiz(quizId);
-      reloadData();
+  useEffect(() => {
+    const handleQuizUpdated = () => {
+      setQuizzes(storageService.getQuizzes(subject.id));
+      setAttempts(storageService.getAttempts());
+    };
+    window.addEventListener('cequ_quiz_updated', handleQuizUpdated);
+    return () => window.removeEventListener('cequ_quiz_updated', handleQuizUpdated);
+  }, [subject.id]);
+
+  // Focus rename input when active
+  useEffect(() => {
+    if (renamingQuizId && renameInputRef.current) {
+      renameInputRef.current.focus();
+      renameInputRef.current.select();
     }
+  }, [renamingQuizId]);
+
+  // Context Menu Trigger
+  const handleOpenLectureContextMenu = (quiz: Quiz, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenuState({
+      isOpen: true,
+      x: e.clientX,
+      y: e.clientY,
+      quiz,
+    });
+  };
+
+  // Start Inline Rename
+  const handleStartRename = (quiz: Quiz) => {
+    setRenamingQuizId(quiz.id);
+    setRenamingText(quiz.title);
+  };
+
+  // Save Inline Rename
+  const handleSaveRename = (quizId: string) => {
+    if (!renamingText.trim()) {
+      setRenamingQuizId(null);
+      return;
+    }
+    storageService.updateQuiz(quizId, { title: renamingText.trim() });
+    setRenamingQuizId(null);
+    reloadData();
+  };
+
+  // Delete Quiz
+  const handleConfirmDelete = () => {
+    if (!deletingQuiz) return;
+    storageService.deleteQuiz(deletingQuiz.id);
+    setDeletingQuiz(null);
+    reloadData();
   };
 
   const getQuizAttempts = (quizId: string) => {
     return attempts.filter(a => a.quizId === quizId);
   };
 
-  const getSubjectIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'Brain': return <Brain className="w-6 h-6" />;
-      case 'Cpu': return <Cpu className="w-6 h-6" />;
-      case 'Layers': return <Layers className="w-6 h-6" />;
-      case 'Code': return <Code className="w-6 h-6" />;
-      case 'Globe': return <Globe className="w-6 h-6" />;
-      case 'Database': return <Database className="w-6 h-6" />;
-      default: return <Terminal className="w-6 h-6" />;
-    }
-  };
-
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
-      {/* Back to all subjects button */}
-      <div className="mb-6">
+    <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+      {/* Back button */}
+      <div>
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-500 hover:text-slate-900 transition-colors p-1 group"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900 transition-colors p-1 group cursor-pointer"
         >
-          <ArrowLeft className={`w-4 h-4 transition-transform group-hover:-translate-x-1 ${isArabic ? 'rotate-180 group-hover:translate-x-1' : ''}`} />
-          <span>{isArabic ? 'العودة لجميع المواد الدراسية' : 'Back to All Subjects'}</span>
+          <ArrowLeft className={`w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 ${isArabic ? 'rotate-180 group-hover:translate-x-0.5' : ''}`} />
+          <span>{isArabic ? 'العودة لجميع المواد' : 'Back to All Subjects'}</span>
         </button>
       </div>
 
       {/* Subject Header Banner */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-slate-200/90 shadow-sm mb-8 flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
-        <div
-          className="absolute top-0 right-0 w-72 h-72 rounded-full opacity-5 pointer-events-none -mr-16 -mt-16"
-          style={{ backgroundColor: subject.color }}
-        />
-
-        <div className="flex items-start gap-4 sm:gap-5 flex-1 relative z-10">
+      <div className="p-5 sm:p-6 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex items-center gap-3.5 flex-1">
           <div
-            className="w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-md flex-shrink-0"
-            style={{ backgroundColor: subject.color }}
+            className="w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 font-bold text-base shadow-xs"
+            style={{ backgroundColor: subject.color || '#18181b' }}
           >
-            {getSubjectIcon(subject.icon)}
+            <DynamicIcon name={subject.icon} className="w-5 h-5 text-white" />
           </div>
 
           <div>
-            <div className="flex items-center gap-2 flex-wrap mb-1.5">
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 uppercase tracking-wider">
-                {isArabic ? 'مادة دراسية' : 'Study Workspace'}
+            <div className="flex items-center gap-2 flex-wrap mb-0.5">
+              <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                {isArabic ? 'مادة دراسية' : 'Course Workspace'}
               </span>
-              <span className="text-xs text-slate-400">•</span>
-              <span className="text-xs font-semibold text-slate-500">
-                {stats.totalQuizzes} {isArabic ? 'اختبارات' : 'Quizzes'} ({stats.totalQuestions} {isArabic ? 'سؤالاً' : 'Questions'})
+              <span className="text-zinc-300">•</span>
+              <span className="text-xs text-zinc-500 font-medium">
+                {stats.totalQuizzes} {isArabic ? 'محاضرات' : 'lectures'} ({stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'})
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
+            <h1 dir="auto" className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
               {subject.title}
             </h1>
-            <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              {subject.description}
-            </p>
           </div>
         </div>
 
-        {/* Stats Pill & New Quiz Button */}
-        <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row items-stretch sm:items-center gap-3 relative z-10">
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-4 px-5">
-            <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                {isArabic ? 'متوسط الإتقان' : 'Mastery Level'}
+        {/* Header Right Actions */}
+        <div className="flex items-center gap-3">
+          {stats.avgMastery > 0 && (
+            <div className="px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-200/80 text-start">
+              <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
+                {isArabic ? 'الإتقان' : 'Mastery'}
               </span>
-              <span className="text-2xl font-black text-slate-900">
-                {stats.avgMastery > 0 ? `${stats.avgMastery}%` : '—'}
+              <span className="text-sm font-bold text-zinc-900">
+                {stats.avgMastery}%
               </span>
             </div>
-            <Award className="w-8 h-8 text-amber-500 flex-shrink-0" />
-          </div>
+          )}
 
           <button
             onClick={onOpenSmartPrompt}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-200 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="btn-tactile-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            <Sparkles className="w-4 h-4" />
-            <span>{isArabic ? 'اختبار جديد عبر البرومبت الذكي' : 'New Quiz via Smart Prompt'}</span>
+            <Zap className="w-3.5 h-3.5 text-zinc-300" />
+            <span>{isArabic ? 'اختبار ذكي عبر البرومبت' : 'Smart Prompt Quiz'}</span>
           </button>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-3 border-b border-slate-200 mb-6">
-        <button
-          onClick={() => setActiveTab('quizzes')}
-          className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
-            activeTab === 'quizzes'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <FileQuestion className="w-4 h-4" />
-          <span>{isArabic ? `الاختبارات المحفوظة (${quizzes.length})` : `Saved Quizzes (${quizzes.length})`}</span>
-        </button>
+      {/* Segmented Control Tabs */}
+      <div className="flex items-center justify-between">
+        <div className="segmented-control">
+          <button
+            onClick={() => setActiveTab('lectures')}
+            className={`px-3 py-1.5 text-xs cursor-pointer transition-all ${
+              activeTab === 'lectures' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+            }`}
+          >
+            <span>{isArabic ? `المحاضرات (${quizzes.length})` : `Lectures (${quizzes.length})`}</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab('history')}
-          className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
-            activeTab === 'history'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <History className="w-4 h-4" />
-          <span>{isArabic ? 'سجل المحاولات والأخطاء' : 'Attempt History & Mistakes'}</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('history')}
+            className={`px-3 py-1.5 text-xs cursor-pointer transition-all ${
+              activeTab === 'history' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+            }`}
+          >
+            <span>{isArabic ? 'سجل المحاولات' : 'Attempt History'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Quizzes List */}
-      {activeTab === 'quizzes' && (
-        <div className="space-y-4">
+      {/* Ordered Lectures View */}
+      {activeTab === 'lectures' && (
+        <div className="space-y-3">
           {quizzes.length === 0 ? (
-            <div className="p-12 text-center rounded-3xl bg-white border-2 border-dashed border-slate-200">
-              <FileQuestion className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-slate-800 mb-1">
-                {isArabic ? 'لا توجد اختبارات محفوظة بعد في هذه المادة' : 'No quizzes created yet in this subject'}
+            <div className="p-12 text-center rounded-xl bg-white border border-dashed border-zinc-300 space-y-3">
+              <FileQuestion className="w-10 h-10 text-zinc-300 mx-auto" />
+              <h3 className="text-sm font-semibold text-zinc-800">
+                {isArabic ? 'لا توجد محاضرات محفوظة بعد في هذه المادة' : 'No lectures or quizzes added yet'}
               </h3>
-              <p className="text-sm text-slate-500 max-w-md mx-auto mb-6">
-                {isArabic
-                  ? 'استخدم مولد البرومبت الذكي لإنشاء اختبار من مذكراتك أو محاضراتك بواسطة أي ذكاء اصطناعي في ثوانٍ.'
-                  : 'Use the Smart Prompt generator to create quizzes from your lectures with Gemini or ChatGPT in seconds.'}
-              </p>
               <button
                 onClick={onOpenSmartPrompt}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-200 transition-all hover:scale-105 cursor-pointer"
+                className="btn-tactile-primary px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-2"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>{isArabic ? 'إنشاء أول اختبار الآن' : 'Create First Quiz Now'}</span>
+                <Zap className="w-3.5 h-3.5" />
+                <span>{isArabic ? 'إنشاء أول محاضرة واختبار' : 'Create First Lecture Quiz'}</span>
               </button>
             </div>
           ) : (
-            quizzes.map(quiz => {
+            quizzes.map((quiz, index) => {
               const quizAttempts = getQuizAttempts(quiz.id);
               const latestAttempt = quizAttempts[0] || null;
               const hasMissed = latestAttempt && latestAttempt.missedQuestionIds.length > 0;
+              const bestScore = quizAttempts.length > 0
+                ? Math.max(...quizAttempts.map(a => a.accuracy))
+                : null;
+              const isRenaming = renamingQuizId === quiz.id;
 
               return (
                 <div
                   key={quiz.id}
-                  className="p-5 sm:p-6 rounded-2xl bg-white border-2 border-slate-200/90 shadow-sm hover:border-slate-300 hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group"
+                  onContextMenu={(e) => handleOpenLectureContextMenu(quiz, e)}
+                  className="group p-4 sm:p-5 rounded-xl bg-white border border-zinc-200/90 hover:border-zinc-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 flex-wrap mb-2">
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">
+                  <div className="flex-1 min-w-0">
+                    {/* Ordered Lecture Tag & Metadata */}
+                    <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-100 text-zinc-800">
+                        {isArabic ? `المحاضرة ${index + 1}` : `Lecture ${index + 1}`}
+                      </span>
+
+                      <span className="text-[11px] text-zinc-500 font-medium">
                         {quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'}
                       </span>
 
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase tracking-wider">
-                        {quiz.difficulty}
+                      <span className="text-zinc-300">•</span>
+
+                      {/* Attempts count */}
+                      <span className="text-[11px] text-zinc-500 font-medium">
+                        {quizAttempts.length === 0
+                          ? (isArabic ? 'لم يُختبر بعد' : 'Not tested yet')
+                          : (isArabic ? `تم الاختبار ${quizAttempts.length} مرات` : `Tested ${quizAttempts.length} times`)}
                       </span>
 
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase tracking-wider">
-                        {quiz.language.toUpperCase()}
-                      </span>
+                      {/* Best Score */}
+                      {bestScore !== null && (
+                        <>
+                          <span className="text-zinc-300">•</span>
+                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
+                            bestScore >= 80
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-zinc-100 text-zinc-700'
+                          }`}>
+                            {isArabic ? `أعلى نتيجة: ${bestScore}%` : `Best Score: ${bestScore}%`}
+                          </span>
+                        </>
+                      )}
 
-                      {latestAttempt && (
-                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                          latestAttempt.accuracy >= 80
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}>
-                          {isArabic ? `آخر نتيجة: ${latestAttempt.accuracy}%` : `Last Score: ${latestAttempt.accuracy}%`}
-                        </span>
+                      {/* Notebook Indicators: Custom Notes & Attachments */}
+                      {quiz.custom_notes && quiz.custom_notes.length > 0 && (
+                        <>
+                          <span className="text-zinc-300">•</span>
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70 inline-flex items-center gap-1">
+                            <span>💡</span>
+                            <span>{quiz.custom_notes.length} {isArabic ? 'ملاحظات' : 'notes'}</span>
+                          </span>
+                        </>
+                      )}
+
+                      {quiz.attachments && quiz.attachments.length > 0 && (
+                        <>
+                          <span className="text-zinc-300">•</span>
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200/70 inline-flex items-center gap-1">
+                            <span>🖼️</span>
+                            <span>{quiz.attachments.length} {isArabic ? 'مرفقات' : 'attachments'}</span>
+                          </span>
+                        </>
                       )}
                     </div>
 
-                    <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                      {quiz.title}
-                    </h3>
-
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-1">
-                      {quiz.lecture_summary.replace(/#/g, '').slice(0, 140)}...
-                    </p>
+                    {/* Lecture Title or Inline Rename */}
+                    {isRenaming ? (
+                      <div className="my-1.5">
+                        <input
+                          ref={renameInputRef}
+                          type="text"
+                          value={renamingText}
+                          onChange={(e) => setRenamingText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleSaveRename(quiz.id);
+                            if (e.key === 'Escape') setRenamingQuizId(null);
+                          }}
+                          onBlur={() => handleSaveRename(quiz.id)}
+                          className="w-full px-2.5 py-1 text-base font-bold text-zinc-900 bg-white border border-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
+                        />
+                        <p className="text-[10px] text-zinc-400 mt-1">
+                          {isArabic ? 'اضغط Enter للحفظ أو Esc للإلغاء' : 'Press Enter to save, Esc to cancel'}
+                        </p>
+                      </div>
+                    ) : (
+                      <h3 dir="auto" className="text-base font-bold text-zinc-900 text-start truncate">
+                        {quiz.title}
+                      </h3>
+                    )}
                   </div>
 
-                  {/* Actions */}
+                  {/* Actions Buttons with Tactile Classes */}
                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                    {/* View Summary Modal Button */}
+                    {/* Open Notebook */}
                     <button
                       onClick={() => onViewSummary(quiz)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
-                      title={isArabic ? 'عرض ملخص المحاضرة' : 'View Lecture Summary'}
+                      className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      title={isArabic ? 'فتح دفتر وملخص ومرفقات المحاضرة' : 'Open Lecture Notebook & Summary'}
                     >
-                      <BookOpen className="w-4 h-4 text-blue-600" />
-                      <span>{isArabic ? 'الملخص' : 'Summary'}</span>
+                      <BookOpen className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>{isArabic ? 'دفتر المحاضرة' : 'Notebook'}</span>
                     </button>
 
-                    {/* Retake Missed Only (Quizgecko mistakes selection) */}
+                    {/* Retake Missed Only if any */}
                     {hasMissed && (
                       <button
                         onClick={() => onStartQuiz(quiz, latestAttempt.missedQuestionIds)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer"
-                        title={isArabic ? 'إعادة الأسئلة الخاطئة فقط' : 'Retake Missed Questions Only'}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer flex items-center gap-1"
+                        title={isArabic ? 'إعادة الأسئلة الخاطئة فقط' : 'Retake Missed Only'}
                       >
-                        <RotateCcw className="w-4 h-4 text-amber-600" />
+                        <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
                         <span>{isArabic ? `الأخطاء (${latestAttempt.missedQuestionIds.length})` : `Missed (${latestAttempt.missedQuestionIds.length})`}</span>
                       </button>
                     )}
 
-                    {/* Start / Retake Quiz */}
+                    {/* Practice Again (Shuffle) Button */}
                     <button
-                      onClick={() => onStartQuiz(quiz)}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-200 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                      onClick={() => onStartQuiz(quiz, undefined, true)}
+                      className="btn-tactile-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      title={isArabic ? 'بدء الاختبار بترتيب عشوائي' : 'Practice with Shuffled Questions'}
                     >
-                      <Play className="w-4 h-4 fill-white" />
+                      <Shuffle className="w-3.5 h-3.5" />
                       <span>
                         {quizAttempts.length > 0
-                          ? (isArabic ? 'إعادة الاختبار' : 'Retake Quiz')
-                          : (isArabic ? 'بدء الاختبار' : 'Start Quiz')}
+                          ? (isArabic ? 'إعادة الاختبار' : 'Practice Again')
+                          : (isArabic ? 'بدء الاختبار' : 'Practice Quiz')}
                       </span>
                     </button>
 
-                    {/* Delete Quiz */}
+                    {/* Context Menu Trigger */}
                     <button
-                      onClick={() => handleDeleteQuiz(quiz.id)}
-                      className="p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                      title={isArabic ? 'حذف الاختبار' : 'Delete Quiz'}
+                      onClick={(e) => handleOpenLectureContextMenu(quiz, e)}
+                      className="opacity-70 group-hover:opacity-100 transition-opacity p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                      title={isArabic ? 'خيارات المحاضرة (كليك يمين)' : 'Lecture options (right-click)'}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <MoreVertical className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -295,13 +376,13 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
         </div>
       )}
 
-      {/* History & Mistake Review Tab */}
+      {/* History Tab */}
       {activeTab === 'history' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {attempts.length === 0 ? (
-            <div className="p-12 text-center rounded-3xl bg-white border border-slate-200 text-slate-500">
-              <History className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <p className="font-semibold">{isArabic ? 'لم يتم إجراء أي اختبارات بعد' : 'No quiz attempts recorded yet.'}</p>
+            <div className="p-8 text-center rounded-xl bg-white border border-zinc-200 text-zinc-500 text-xs">
+              <History className="w-8 h-8 text-zinc-300 mx-auto mb-2" />
+              <p className="font-medium">{isArabic ? 'لم يتم إجراء أي اختبارات بعد' : 'No quiz attempts recorded yet.'}</p>
             </div>
           ) : (
             attempts.map(att => {
@@ -316,33 +397,33 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
               return (
                 <div
                   key={att.id}
-                  className="p-5 rounded-2xl bg-white border-2 border-slate-200/90 shadow-sm flex items-center justify-between gap-4"
+                  className="p-4 rounded-xl bg-white border border-zinc-200/90 shadow-2xs flex items-center justify-between gap-4"
                 >
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs text-slate-400 font-mono">{dateStr}</span>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-xs font-semibold text-slate-500">
+                      <span className="text-xs text-zinc-400 font-mono">{dateStr}</span>
+                      <span className="text-zinc-300">•</span>
+                      <span className="text-xs font-medium text-zinc-500">
                         {Math.floor(att.timeSpentSeconds / 60)}m {att.timeSpentSeconds % 60}s
                       </span>
                     </div>
 
-                    <h4 className="text-base font-bold text-slate-900">
+                    <h4 dir="auto" className="text-sm font-semibold text-zinc-900">
                       {relatedQuiz ? relatedQuiz.title : 'Deleted Quiz'}
                     </h4>
 
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-zinc-500 mt-0.5">
                       {att.score} / {att.totalQuestions} {isArabic ? 'إجابات صحيحة' : 'correct answers'}
                       {att.missedQuestionIds.length > 0 && (
-                        <span className="text-rose-600 font-semibold ms-2">
+                        <span className="text-rose-600 font-medium ms-2">
                           ({att.missedQuestionIds.length} {isArabic ? 'خاطئة' : 'missed'})
                         </span>
                       )}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className={`text-lg font-black px-3.5 py-1 rounded-2xl ${
+                  <div>
+                    <span className={`text-sm font-bold px-2.5 py-1 rounded-md ${
                       att.accuracy >= 80
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : att.accuracy >= 50
@@ -351,16 +432,6 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                     }`}>
                       {att.accuracy}%
                     </span>
-
-                    {relatedQuiz && att.missedQuestionIds.length > 0 && (
-                      <button
-                        onClick={() => onStartQuiz(relatedQuiz, att.missedQuestionIds)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>{isArabic ? 'إعادة الأخطاء' : 'Retake Missed'}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               );
@@ -368,6 +439,52 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
           )}
         </div>
       )}
+
+      {/* Lecture Context Menu */}
+      <ContextMenu
+        isOpen={contextMenuState.isOpen}
+        x={contextMenuState.x}
+        y={contextMenuState.y}
+        title={contextMenuState.quiz?.title}
+        onClose={() => setContextMenuState(prev => ({ ...prev, isOpen: false }))}
+        onRename={() => {
+          if (contextMenuState.quiz) handleStartRename(contextMenuState.quiz);
+        }}
+        onDelete={() => {
+          if (contextMenuState.quiz) setDeletingQuiz(contextMenuState.quiz);
+        }}
+        customActions={
+          contextMenuState.quiz
+            ? [
+                {
+                  label: isArabic ? 'بدء الاختبار' : 'Practice Quiz',
+                  icon: <Play className="w-3.5 h-3.5 text-zinc-600" />,
+                  onClick: () => onStartQuiz(contextMenuState.quiz!, undefined, true),
+                },
+                {
+                  label: isArabic ? 'فتح الدفتر والملخص' : 'Open Notebook',
+                  icon: <BookOpen className="w-3.5 h-3.5 text-zinc-600" />,
+                  onClick: () => onViewSummary(contextMenuState.quiz!),
+                },
+              ]
+            : undefined
+        }
+        isArabic={isArabic}
+      />
+
+      {/* Confirm Delete Modal */}
+      <ConfirmDeleteModal
+        isOpen={!!deletingQuiz}
+        title={isArabic ? `حذف محاضرة "${deletingQuiz?.title}"` : `Delete lecture "${deletingQuiz?.title}"`}
+        description={
+          isArabic
+            ? 'هل أنت متأكد من حذف هذه المحاضرة وجميع أسئلتها وملاحظاتها؟ لن تتمكن من استعادتها.'
+            : 'Are you sure you want to permanently delete this lecture and all of its questions and notes?'
+        }
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeletingQuiz(null)}
+        isArabic={isArabic}
+      />
     </div>
   );
 };

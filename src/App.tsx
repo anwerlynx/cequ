@@ -5,23 +5,25 @@ import { Navbar } from './components/Navbar';
 import { Sidebar, MainNavTab } from './components/Sidebar';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LibraryView } from './components/LibraryView';
-import { StudyPlannerView } from './components/StudyPlannerView';
 import { SubjectWorkspace } from './components/SubjectWorkspace';
 import { QuizPlayer } from './components/QuizPlayer';
 import { SmartPromptModal } from './components/SmartPromptModal';
 import { CreateSubjectModal } from './components/CreateSubjectModal';
 import { LectureSummaryModal } from './components/LectureSummaryModal';
 import { SearchModal } from './components/SearchModal';
+import { SupabaseModal } from './components/SupabaseModal';
 
-export type AppView = 'home' | 'library' | 'planner' | 'subject' | 'quiz';
+export type AppView = 'home' | 'library' | 'subject' | 'quiz';
 
 export function App() {
   const [language, setLanguage] = useState<'ar' | 'en'>('ar');
   const [currentView, setCurrentView] = useState<AppView>('home');
+  const [libraryInitialFilter, setLibraryInitialFilter] = useState<'all' | 'mistakes'>('all');
   const [subjects, setSubjects] = useState<Subject[]>(() => storageService.getSubjects());
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [filterQuestionIds, setFilterQuestionIds] = useState<string[] | undefined>(undefined);
+  const [initialShuffle, setInitialShuffle] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [smartPromptSubject, setSmartPromptSubject] = useState<Subject | null>(null);
 
@@ -29,6 +31,7 @@ export function App() {
   const [isCreateSubjectOpen, setIsCreateSubjectOpen] = useState(false);
   const [isSmartPromptOpen, setIsSmartPromptOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const [summaryQuiz, setSummaryQuiz] = useState<Quiz | null>(null);
 
   // Update HTML dir and lang attributes on language change
@@ -59,18 +62,21 @@ export function App() {
 
   const handleSelectSubject = (subject: Subject) => {
     setSelectedSubject(subject);
+    setActiveQuiz(null);
     setCurrentView('subject');
   };
 
-  const handleStartQuiz = (quiz: Quiz, missedIds?: string[]) => {
+  const handleStartQuiz = (quiz: Quiz, missedIds?: string[], shouldShuffle?: boolean) => {
     setActiveQuiz(quiz);
     setFilterQuestionIds(missedIds);
+    setInitialShuffle(!!shouldShuffle);
     setCurrentView('quiz');
   };
 
   const handleExitQuiz = () => {
     setActiveQuiz(null);
     setFilterQuestionIds(undefined);
+    setInitialShuffle(false);
     if (selectedSubject) {
       setCurrentView('subject');
     } else {
@@ -82,6 +88,7 @@ export function App() {
     setActiveQuiz(null);
     setSelectedSubject(null);
     setFilterQuestionIds(undefined);
+    setInitialShuffle(false);
     setCurrentView('home');
     handleRefreshSubjects();
   };
@@ -104,24 +111,17 @@ export function App() {
     }
   };
 
-  const handleQuizCreated = (newQuiz: Quiz) => {
+  const handleQuizCreated = (_newQuiz: Quiz) => {
     handleRefreshSubjects();
   };
 
   const handleSelectNav = (tab: MainNavTab) => {
     if (tab === 'home') {
       handleNavigateHome();
-    } else if (tab === 'library') {
-      setActiveQuiz(null);
-      setSelectedSubject(null);
-      setCurrentView('library');
-    } else if (tab === 'planner') {
-      setActiveQuiz(null);
-      setSelectedSubject(null);
-      setCurrentView('planner');
     } else if (tab === 'mistakes') {
       setActiveQuiz(null);
       setSelectedSubject(null);
+      setLibraryInitialFilter('mistakes');
       setCurrentView('library');
     }
   };
@@ -129,21 +129,24 @@ export function App() {
   const isArabic = language === 'ar';
 
   const currentNav: MainNavTab =
-    currentView === 'planner'
-      ? 'planner'
-      : currentView === 'library'
-        ? 'library'
-        : 'home';
+    currentView === 'library' && libraryInitialFilter === 'mistakes'
+      ? 'mistakes'
+      : 'home';
 
   return (
-    <div className={`min-h-screen bg-slate-50 text-slate-900 ${isArabic ? 'font-arabic' : 'font-sans'}`}>
-      {/* Quizgecko Collapsible Sidebar (Desktop) */}
+    <div className={`min-h-screen bg-canvas-subtle text-zinc-900 ${isArabic ? 'font-arabic' : 'font-sans'}`}>
+      {/* Sleek Collapsible Sidebar (Desktop) */}
       {currentView !== 'quiz' && (
         <Sidebar
           currentNav={currentNav}
           onSelectNav={handleSelectNav}
+          subjects={subjects}
+          selectedSubjectId={selectedSubject?.id}
+          onSelectSubject={handleSelectSubject}
           onOpenCreateSubject={() => setIsCreateSubjectOpen(true)}
           onOpenSearch={() => setIsSearchOpen(true)}
+          onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+          onRefreshSubjects={handleRefreshSubjects}
           language={language}
           onToggleLanguage={toggleLanguage}
           isCollapsed={isSidebarCollapsed}
@@ -153,12 +156,13 @@ export function App() {
 
       {/* Main Layout Container with dynamic margin for sidebar */}
       <div
-        className={`min-h-screen transition-all duration-300 ${currentView !== 'quiz'
-          ? isArabic
-            ? isSidebarCollapsed ? 'md:mr-20' : 'md:mr-64'
-            : isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
-          : ''
-          }`}
+        className={`min-h-screen transition-all duration-300 ${
+          currentView !== 'quiz'
+            ? isArabic
+              ? isSidebarCollapsed ? 'md:mr-20' : 'md:mr-64'
+              : isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
+            : ''
+        }`}
       >
         {/* Top Navbar (Mobile only) */}
         {currentView !== 'quiz' && (
@@ -174,7 +178,7 @@ export function App() {
           </div>
         )}
 
-        {/* Main Content Router */}
+        {/* Main View Router */}
         <main>
           {currentView === 'home' && (
             <HomeDashboard
@@ -185,8 +189,7 @@ export function App() {
               onOpenSmartPrompt={handleOpenSmartPrompt}
               onStartQuiz={handleStartQuiz}
               onOpenSearch={() => setIsSearchOpen(true)}
-              onNavigateToPlanner={() => setCurrentView('planner')}
-              onNavigateToLibrary={() => setCurrentView('library')}
+              onRefreshSubjects={handleRefreshSubjects}
               isArabic={isArabic}
             />
           )}
@@ -194,22 +197,13 @@ export function App() {
           {currentView === 'library' && (
             <LibraryView
               subjects={subjects}
+              initialFilter={libraryInitialFilter}
               onSelectSubject={handleSelectSubject}
               onOpenCreateSubject={() => setIsCreateSubjectOpen(true)}
               onDeleteSubject={handleDeleteSubject}
               onOpenSmartPrompt={handleOpenSmartPrompt}
               onStartQuiz={handleStartQuiz}
               onViewSummary={(q) => setSummaryQuiz(q)}
-              isArabic={isArabic}
-            />
-          )}
-
-          {currentView === 'planner' && (
-            <StudyPlannerView
-              subjects={subjects}
-              onStartQuiz={handleStartQuiz}
-              onSelectSubject={handleSelectSubject}
-              onOpenSmartPrompt={handleOpenSmartPrompt}
               isArabic={isArabic}
             />
           )}
@@ -230,6 +224,7 @@ export function App() {
             <QuizPlayer
               quiz={activeQuiz}
               filterQuestionIds={filterQuestionIds}
+              initialShuffle={initialShuffle}
               onExit={handleExitQuiz}
               onViewSummary={(q) => setSummaryQuiz(q)}
               isArabic={isArabic}
@@ -275,6 +270,17 @@ export function App() {
         isOpen={!!summaryQuiz}
         onClose={() => setSummaryQuiz(null)}
         onStartQuiz={(q) => handleStartQuiz(q)}
+        onUpdateQuiz={(updated) => {
+          setSummaryQuiz(updated);
+          handleRefreshSubjects();
+        }}
+        isArabic={isArabic}
+      />
+
+      <SupabaseModal
+        isOpen={isSupabaseModalOpen}
+        onClose={() => setIsSupabaseModalOpen(false)}
+        onSyncComplete={handleRefreshSubjects}
         isArabic={isArabic}
       />
     </div>

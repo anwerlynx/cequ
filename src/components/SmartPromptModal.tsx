@@ -1,7 +1,31 @@
-import React, { useState, useEffect } from 'react';
-import { X, Sparkles, Copy, Check, ArrowRight, AlertCircle, FileText, CheckCircle2, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  X,
+  Sparkles,
+  Copy,
+  Check,
+  AlertCircle,
+  FileText,
+  CheckCircle2,
+  ClipboardPaste,
+  Zap,
+  Key,
+  ExternalLink,
+  Upload,
+  ChevronDown,
+  ChevronUp,
+  RefreshCw,
+  Cpu
+} from 'lucide-react';
 import type { PromptConfig, Quiz, Subject } from '../types/quiz';
 import { generateSmartPrompt, parseAIQuizResponse } from '../services/smartPrompt';
+import {
+  getAIConfig,
+  saveAIConfig,
+  analyzeLectureWithAI,
+  AIProvider,
+  AIAgentConfig
+} from '../services/aiAgent';
 import { storageService } from '../services/storage';
 
 interface SmartPromptModalProps {
@@ -19,46 +43,92 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   onQuizCreated,
   isArabic,
 }) => {
-  const [config, setConfig] = useState<PromptConfig>({
-    numQuestions: 10,
-    difficulty: 'medium',
-    language: isArabic ? 'ar' : 'en',
-    includeExplanations: true,
-  });
+  // Mode selection: 1 = Bridge (copy-paste), 2 = Direct AI Agent
+  const [studioMode, setStudioMode] = useState<'bridge' | 'agent'>('bridge');
 
-  const [promptText, setPromptText] = useState('');
+  // Shared Parameters
+  const [lectureTitle, setLectureTitle] = useState('');
+  const [numQuestions, setNumQuestions] = useState<5 | 10 | 15 | 20>(10);
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
+  const [language, setLanguage] = useState<'ar' | 'en'>(isArabic ? 'ar' : 'en');
+
+  // Mode 1: Bridge State
   const [copied, setCopied] = useState(false);
+  const [showPromptPreview, setShowPromptPreview] = useState(false);
   const [aiOutput, setAiOutput] = useState('');
-  const [parseError, setParseError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [activeStep, setActiveStep] = useState<1 | 2>(1);
+  const [bridgeError, setBridgeError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setPromptText(generateSmartPrompt(config, subject.title));
-  }, [config, subject.title]);
+  // Mode 2: AI Agent State
+  const [aiConfig, setAiConfig] = useState<AIAgentConfig>(() => getAIConfig());
+  const [isEditingKey, setIsEditingKey] = useState(!aiConfig.apiKey);
+  const [tempKey, setTempKey] = useState(aiConfig.apiKey);
+  const [tempProvider, setTempProvider] = useState<AIProvider>(aiConfig.provider);
+  const [lectureContent, setLectureContent] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [agentError, setAgentError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Re-generate Prompt string when config changes
+  const promptConfig: PromptConfig = useMemo(() => ({
+    numQuestions,
+    difficulty,
+    language,
+    includeExplanations: true,
+  }), [numQuestions, difficulty, language]);
+
+  const targetTitle = lectureTitle.trim() || subject.title;
+  const promptText = useMemo(() => {
+    return generateSmartPrompt(promptConfig, targetTitle);
+  }, [promptConfig, targetTitle]);
+
+  // Mode 1 Live Validation
+  const liveValidation = useMemo(() => {
+    const trimmed = aiOutput.trim();
+    if (!trimmed) return null;
+    const parsed = parseAIQuizResponse(trimmed);
+    if (parsed.success && parsed.data) {
+      return { valid: true, count: parsed.data.questions.length, error: null };
+    }
+    return { valid: false, count: 0, error: parsed.error };
+  }, [aiOutput]);
 
   if (!isOpen) return null;
 
-  const handleCopy = () => {
+  // Mode 1 Handlers
+  const handleCopyPrompt = () => {
     navigator.clipboard.writeText(promptText);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    setTimeout(() => setCopied(false), 3500);
+  };
+
+  const handlePasteClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        setAiOutput(text);
+        setBridgeError(null);
+      }
+    } catch {
+      const area = document.getElementById('bridge-output-textarea') as HTMLTextAreaElement;
+      area?.focus();
+    }
   };
 
   const handleLoadSample = () => {
-    const sample = isArabic
+    const sample = language === 'ar'
       ? `\`\`\`json
 {
-  "quiz_title": "مقدمة في ${subject.title} - اختبار تجريبي",
-  "lecture_summary": "ملخص شامل يغطي أهم الركائز والمبادئ الأساسية في ${subject.title}، بما في ذلك المفاهيم الأولية وأهم التطبيقات الحالية والتحديات المستقبلية.",
+  "quiz_title": "مقدمة في ${targetTitle}",
+  "lecture_summary": "ملخص شامل يغطي أهم الركائز والمفاهيم الأساسية في ${targetTitle}، مع التركيز على المبادئ المعمارية وحلول المشاكل العملية.",
   "questions": [
     {
-      "question_text": "ما هي الفائدة الأساسية من دراسة المفاهيم التأسيسية في ${subject.title}؟",
+      "question_text": "ما هي الفائدة الأساسية من دراسة المفاهيم الأساسية في ${targetTitle}؟",
       "options": [
         "بناء فهم عميق يتيح تطبيق الحلول العملية بكفاءة وموثوقية",
-        "تجنب استخدام الأدوات البرمجية الحديثة",
-        "تقليل عدد ساعات العمل دون فهم نظري",
-        "الاعتماد الكامل على الحلول الجاهزة دون تخصيص"
+        "تجنب استخدام الأدوات البرمجية الحديثة تماماً",
+        "تقليل الحاجة إلى الفهم المعماري للنظام",
+        "الاعتماد على الحلول الجاهزة دون مراعاة السياق"
       ],
       "correct_index": 0,
       "explanation": "الفهم التأسيسي الدقيق يمنح المهندس القدرة على اتخاذ قرارات معمارية صائبة وحل المشاكل المعقدة بكفاءة عالية."
@@ -66,7 +136,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
     {
       "question_text": "أي من الخيارات التالية يمثل أفضل ممارسة عند التعامل مع الأنظمة الحديثة؟",
       "options": [
-        "إهمال التوثيق واختبارات الأداء",
+        "إهمال التوثيق واختبارات الأداء التلقائية",
         "التصميم المعياري القابل للتوسع وإعادة الاستخدام (Modularity & Scalability)",
         "الاعتماد على مكونات أحادية غير قابلة للتجزئة",
         "تجاهل معايير الأمان والحماية"
@@ -79,11 +149,11 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 \`\`\``
       : `\`\`\`json
 {
-  "quiz_title": "Essentials of ${subject.title} - Diagnostic Quiz",
-  "lecture_summary": "A concise overview of the core principles of ${subject.title}, focusing on fundamental architectures, algorithmic considerations, and production trade-offs.",
+  "quiz_title": "Essentials of ${targetTitle} - Diagnostic Quiz",
+  "lecture_summary": "A concise overview of the core principles of ${targetTitle}, focusing on fundamental architectures, algorithmic considerations, and production trade-offs.",
   "questions": [
     {
-      "question_text": "What is the primary benefit of adopting a modular architecture in ${subject.title}?",
+      "question_text": "What is the primary benefit of adopting a modular architecture in ${targetTitle}?",
       "options": [
         "It minimizes decoupled scaling across independent services",
         "It enhances maintainability, testability, and isolated fault containment",
@@ -108,307 +178,580 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 }
 \`\`\``;
     setAiOutput(sample);
-    setParseError(null);
+    setBridgeError(null);
   };
 
-  const handleCreateQuiz = () => {
-    setParseError(null);
-    setIsSubmitting(true);
-
-    const result = parseAIQuizResponse(aiOutput);
-
-    if (!result.success || !result.data) {
-      setParseError(result.error || 'Invalid quiz JSON structure.');
-      setIsSubmitting(false);
+  const handleSaveBridgeQuiz = () => {
+    setBridgeError(null);
+    const parsed = parseAIQuizResponse(aiOutput);
+    if (!parsed.success || !parsed.data) {
+      setBridgeError(parsed.error || (isArabic ? 'صيغة JSON غير صالحة.' : 'Invalid JSON format.'));
       return;
     }
 
     try {
+      const finalTitle = lectureTitle.trim() || parsed.data.title;
       const saved = storageService.saveQuiz({
         subjectId: subject.id,
-        title: result.data.title,
-        lecture_summary: result.data.lecture_summary,
-        questions: result.data.questions,
-        difficulty: config.difficulty,
-        language: config.language,
+        title: finalTitle,
+        lecture_summary: parsed.data.lecture_summary,
+        questions: parsed.data.questions,
+        difficulty,
+        language,
       });
 
-      setIsSubmitting(false);
       onQuizCreated(saved);
       onClose();
     } catch (err: any) {
-      setParseError('Failed to save quiz to local storage: ' + err.message);
-      setIsSubmitting(false);
+      setBridgeError(err.message || 'Error saving quiz');
+    }
+  };
+
+  // Mode 2 Handlers
+  const handleSaveAPIKey = () => {
+    if (!tempKey.trim()) return;
+    const newConf: AIAgentConfig = {
+      provider: tempProvider,
+      apiKey: tempKey.trim(),
+    };
+    saveAIConfig(newConf);
+    setAiConfig(newConf);
+    setIsEditingKey(false);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result;
+      if (typeof text === 'string') {
+        setLectureContent(text);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleAgentGenerate = async () => {
+    setAgentError(null);
+    if (!lectureContent.trim()) {
+      setAgentError(isArabic ? 'يرجى لصق نص أو مذكرات المحاضرة أولاً.' : 'Please paste lecture notes or content first.');
+      return;
+    }
+    if (!aiConfig.apiKey) {
+      setIsEditingKey(true);
+      setAgentError(isArabic ? 'يرجى حفظ مفتاح API أولاً.' : 'Please configure your API key first.');
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const result = await analyzeLectureWithAI(
+        lectureContent,
+        promptConfig,
+        subject.title,
+        lectureTitle.trim() || undefined
+      );
+
+      const saved = storageService.saveQuiz({
+        subjectId: subject.id,
+        title: lectureTitle.trim() || result.title,
+        lecture_summary: result.lecture_summary,
+        questions: result.questions,
+        difficulty,
+        language,
+      });
+
+      setIsGenerating(false);
+      onQuizCreated(saved);
+      onClose();
+    } catch (err: any) {
+      setIsGenerating(false);
+      setAgentError(err.message || (isArabic ? 'حدث خطأ أثناء تحليل المحاضرة.' : 'Failed to analyze lecture.'));
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in">
-      <div className="relative bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border-2 border-slate-100 overflow-hidden">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-200">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">
-                  {subject.title}
-                </span>
-                <span className="text-slate-300">•</span>
-                <span className="text-xs text-slate-500">
-                  {isArabic ? 'جسر الذكاء الاصطناعي الذكي' : 'AI Bridge Workflow'}
-                </span>
-              </div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                {isArabic ? 'توليد واستيراد اختبار ذكي عبر البرومبت' : 'New Quiz via Smart Prompt'}
-              </h2>
-            </div>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-fade-in">
+      <div className="relative bg-white rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
+        {/* A. Header & Mode Switcher */}
+        <div className="px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50 flex-shrink-0">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+              style={{ backgroundColor: subject.color || '#18181b' }}
+            />
+            <h2 dir="auto" className="text-sm font-bold text-zinc-900 truncate">
+              {subject.title}
+            </h2>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Mode Switcher Segmented Control */}
+            <div className="segmented-control">
+              <button
+                type="button"
+                onClick={() => setStudioMode('bridge')}
+                className={`px-3 py-1 text-xs cursor-pointer transition-all ${
+                  studioMode === 'bridge' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                }`}
+              >
+                <span>{isArabic ? '🔗 البرومبت الذكي' : '🔗 Smart Prompt'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStudioMode('agent')}
+                className={`px-3 py-1 text-xs cursor-pointer transition-all ${
+                  studioMode === 'agent' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                }`}
+              >
+                <span>{isArabic ? '⚡ تحليل تلقائي (AI Agent)' : '⚡ AI Agent'}</span>
+              </button>
+            </div>
+
+            <button
+              onClick={onClose}
+              className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Workflow Step Indicators */}
-        <div className="grid grid-cols-2 border-b border-slate-100 bg-white">
-          <button
-            onClick={() => setActiveStep(1)}
-            className={`py-3 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition-all cursor-pointer ${activeStep === 1
-              ? 'border-blue-600 text-blue-600 bg-blue-50/40'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-              }`}
-          >
-            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs ${activeStep === 1 ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'
-              }`}>
-              1
-            </span>
-            <span>{isArabic ? 'الخطوة 1: تخصيص ونسخ البرومبت' : 'Step 1: Configure & Copy Prompt'}</span>
-          </button>
+        {/* B. Compact Shared Configuration Bar */}
+        <div className="p-4 bg-zinc-50/80 border-b border-zinc-200/80 space-y-3 flex-shrink-0">
+          {/* Row 1: Full-width Title Input */}
+          <div>
+            <input
+              type="text"
+              dir="auto"
+              value={lectureTitle}
+              onChange={e => setLectureTitle(e.target.value)}
+              placeholder={isArabic ? 'عنوان المحاضرة (مثال: المحاضرة 1 - مقدمة في أنظمة التشغيل) — اختياري' : 'Lecture Title (e.g. Lecture 1 - Introduction) — optional'}
+              className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-zinc-200 bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 shadow-2xs font-medium"
+            />
+          </div>
 
-          <button
-            onClick={() => setActiveStep(2)}
-            className={`py-3 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition-all cursor-pointer ${activeStep === 2
-              ? 'border-blue-600 text-blue-600 bg-blue-50/40'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-              }`}
-          >
-            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs ${activeStep === 2 ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'
-              }`}>
-              2
-            </span>
-            <span>{isArabic ? 'الخطوة 2: لصق واستيراد الاختبار' : 'Step 2: Paste & Create Quiz'}</span>
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <div className="p-6 overflow-y-auto flex-1 space-y-6">
-          {activeStep === 1 ? (
-            <div className="space-y-5 animate-fade-in">
-              {/* Parameters Bar */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {/* Count */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                    {isArabic ? 'عدد الأسئلة' : 'Number of MCQs'}
-                  </label>
-                  <select
-                    value={config.numQuestions}
-                    onChange={e => setConfig({ ...config, numQuestions: Number(e.target.value) as any })}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value={5}>5 {isArabic ? 'أسئلة' : 'Questions'}</option>
-                    <option value={10}>10 {isArabic ? 'أسئلة' : 'Questions'}</option>
-                    <option value={15}>15 {isArabic ? 'سؤالاً' : 'Questions'}</option>
-                    <option value={20}>20 {isArabic ? 'سؤالاً' : 'Questions'}</option>
-                  </select>
-                </div>
-
-                {/* Difficulty */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                    {isArabic ? 'مستوى الصعوبة' : 'Difficulty Level'}
-                  </label>
-                  <select
-                    value={config.difficulty}
-                    onChange={e => setConfig({ ...config, difficulty: e.target.value as any })}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="easy">{isArabic ? 'سهل (أساسي)' : 'Easy (Foundational)'}</option>
-                    <option value="medium">{isArabic ? 'متوسط (معياري)' : 'Medium (Standard)'}</option>
-                    <option value="hard">{isArabic ? 'صعب (متقدم)' : 'Hard (Advanced)'}</option>
-                  </select>
-                </div>
-
-                {/* Language */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                    {isArabic ? 'لغة الاختبار' : 'Language'}
-                  </label>
-                  <select
-                    value={config.language}
-                    onChange={e => setConfig({ ...config, language: e.target.value as any })}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="ar">العربية (Arabic)</option>
-                    <option value="en">English (الإنجليزية)</option>
-                  </select>
-                </div>
-
-                {/* Explanations */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                    {isArabic ? 'تضمين الشرح والتعليل' : 'Include Explanations'}
-                  </label>
-                  <select
-                    value={config.includeExplanations ? 'yes' : 'no'}
-                    onChange={e => setConfig({ ...config, includeExplanations: e.target.value === 'yes' })}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="yes">{isArabic ? 'نعم (موصى به)' : 'Yes (Recommended)'}</option>
-                    <option value="no">{isArabic ? 'لا (موجز فقط)' : 'No (Concise)'}</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Instructions banner */}
-              <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/60 flex items-start gap-3 text-xs sm:text-sm text-blue-950">
-                <Sparkles className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                <p className="m-0 leading-relaxed">
-                  {isArabic ? (
-                    <>
-                      <strong>كيف يعمل هذا؟</strong> انسخ هذا البرومبت وألصقه في <strong>ChatGPT</strong> أو <strong>Google Gemini</strong> أو <strong>Claude</strong> مع ملف المحاضرة أو نص الدرس، وسينشئ لك الذكاء الاصطناعي ملخصاً دقيقاً واختباراً منسقاً.
-                    </>
-                  ) : (
-                    <>
-                      <strong>How it works:</strong> Copy this prompt and paste it into <strong>ChatGPT</strong>, <strong>Gemini</strong>, or <strong>Claude</strong> along with your lecture notes or PDF text. The AI will output a structured summary & quiz.
-                    </>
-                  )}
-                </p>
-              </div>
-
-              {/* Prompt Textbox */}
-              <div className="relative">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    {isArabic ? 'نص البرومبت الذكي الجاهز للنسخ' : 'Generated Smart Prompt (Ready to Copy)'}
-                  </span>
+          {/* Row 2: Segmented Pill Selectors */}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            {/* Question Count */}
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 font-medium">
+                {isArabic ? 'الأسئلة:' : 'MCQs:'}
+              </span>
+              <div className="segmented-control">
+                {([5, 10, 15, 20] as const).map(n => (
                   <button
-                    onClick={handleCopy}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer ${copied
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-blue-600 hover:bg-blue-700 text-white hover:scale-[1.02]'
-                      }`}
+                    key={n}
+                    type="button"
+                    onClick={() => setNumQuestions(n)}
+                    className={`px-2 py-0.5 text-xs font-semibold cursor-pointer transition-all ${
+                      numQuestions === n ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                    }`}
                   >
-                    {copied ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>{isArabic ? 'تم النسخ بنجاح!' : 'Copied to Clipboard!'}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{isArabic ? 'نسخ البرومبت الذكي' : 'Copy Smart Prompt'}</span>
-                      </>
-                    )}
+                    {n}
                   </button>
-                </div>
-                <textarea
-                  readOnly
-                  value={promptText}
-                  rows={8}
-                  className="w-full p-4 rounded-2xl bg-slate-900 text-slate-100 font-mono text-xs leading-relaxed border border-slate-800 resize-none focus:outline-none selection:bg-blue-500"
-                />
-              </div>
-
-              {/* Move to Step 2 CTA */}
-              <div className="pt-2 flex justify-end">
-                <button
-                  onClick={() => setActiveStep(2)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white transition-all hover:scale-[1.02] cursor-pointer"
-                >
-                  <span>{isArabic ? 'الانتقال إلى لصق النتيجة' : 'Proceed to Paste AI Response'}</span>
-                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-                </button>
+                ))}
               </div>
             </div>
-          ) : (
+
+            {/* Difficulty */}
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 font-medium">
+                {isArabic ? 'الصعوبة:' : 'Level:'}
+              </span>
+              <div className="segmented-control">
+                {(['easy', 'medium', 'hard'] as const).map(lvl => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setDifficulty(lvl)}
+                    className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer transition-all ${
+                      difficulty === lvl ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                    }`}
+                  >
+                    {lvl === 'easy' ? (isArabic ? 'سهل' : 'Easy') : lvl === 'medium' ? (isArabic ? 'متوسط' : 'Med') : (isArabic ? 'صعب' : 'Hard')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Language */}
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 font-medium">
+                {isArabic ? 'اللغة:' : 'Lang:'}
+              </span>
+              <div className="segmented-control">
+                {(['ar', 'en'] as const).map(l => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setLanguage(l)}
+                    className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer transition-all uppercase ${
+                      language === l ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Scrollable Body */}
+        <div className="p-5 overflow-y-auto flex-1 space-y-4">
+          {studioMode === 'bridge' ? (
+            /* ==================================================== */
+            /* C. MODE 1 VIEW: Smart Prompt Bridge (NO Black Box!)   */
+            /* ==================================================== */
             <div className="space-y-4 animate-fade-in">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800">
-                    {isArabic ? 'ألصق مخرجات الذكاء الاصطناعي (JSON)' : 'Paste AI Output (JSON)'}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {isArabic
-                      ? 'يقوم النظام تلقائياً باستخراج كود الـ JSON حتى لو كان محاطاً بكلام ترحيبي من الذكاء الاصطناعي.'
-                      : 'Robust parser automatically extracts the JSON code block even if surrounded by conversational AI text.'}
-                  </p>
+              {/* Step 1 Card: 1-Click Copy Action */}
+              <div className="p-4 rounded-xl bg-white border border-zinc-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-md bg-zinc-900 text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                    1
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-zinc-900">
+                      {isArabic ? 'انسخ البرومبت الذكي وأرسله لـ Gemini' : 'Copy Smart Prompt for ChatGPT / Gemini'}
+                    </h3>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-xs text-zinc-500">
+                        {isArabic ? 'مجهز لطلب ملخص شامل وعدد الأسئلة المحدد بدقة' : 'Formatted for structured summary + clean JSON MCQs'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPromptPreview(!showPromptPreview)}
+                        className="text-[11px] font-semibold text-zinc-600 hover:text-zinc-900 underline flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <span>{showPromptPreview ? (isArabic ? 'إخفاء النص' : 'Hide') : (isArabic ? 'معاينة النص' : 'Preview')}</span>
+                        {showPromptPreview ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={handleLoadSample}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
+                  onClick={handleCopyPrompt}
+                  className="btn-tactile-primary px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 shrink-0 cursor-pointer"
                 >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>{isArabic ? 'تجربة نموذج اختباري' : 'Load Demo Sample'}</span>
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? '📋 نسخ البرومبت الذكي' : '📋 Copy Smart Prompt')}</span>
                 </button>
               </div>
 
-              {parseError && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-xs sm:text-sm animate-fade-in">
-                  <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-                  <div className="flex-1">
-                    <p className="font-bold m-0">{isArabic ? 'تنبيه في تحليل البيانات:' : 'Parsing Error:'}</p>
-                    <p className="m-0 mt-0.5">{parseError}</p>
-                  </div>
+              {/* Toast confirmation */}
+              {copied && (
+                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <span>
+                    {isArabic
+                      ? '✓ تم النسخ بنجاح! الصق هذا البرومبت في محادثة Google Gemini أو ChatGPT مع ملف المحاضرة.'
+                      : '✓ Copied! Paste this prompt into Gemini or ChatGPT alongside your lecture text.'}
+                  </span>
                 </div>
               )}
 
-              <textarea
-                value={aiOutput}
-                onChange={e => {
-                  setAiOutput(e.target.value);
-                  if (parseError) setParseError(null);
-                }}
-                placeholder={isArabic ? '```json\n{\n  "quiz_title": "...",\n  "lecture_summary": "...",\n  "questions": [...]\n}\n```' : 'Paste ChatGPT or Gemini response here...'}
-                rows={11}
-                className="w-full p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-900 font-mono text-xs sm:text-sm leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+              {/* Optional Collapsible Prompt Preview */}
+              {showPromptPreview && (
+                <div className="p-3 rounded-lg bg-zinc-900 text-zinc-200 font-mono text-[11px] leading-relaxed max-h-36 overflow-y-auto animate-fade-in border border-zinc-800">
+                  <pre className="whitespace-pre-wrap">{promptText}</pre>
+                </div>
+              )}
 
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  onClick={() => setActiveStep(1)}
-                  className="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-                >
-                  {isArabic ? '← العودة لتعديل البرومبت' : '← Back to Prompt'}
-                </button>
+              {/* Step 2 Card: Dropzone with Instant Auto-Validation */}
+              <div className="p-4 rounded-xl bg-white border border-zinc-200/90 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-md bg-zinc-100 text-zinc-700 text-xs font-bold flex items-center justify-center flex-shrink-0">
+                      2
+                    </span>
+                    <h3 className="text-sm font-bold text-zinc-900">
+                      {isArabic ? 'ألصق رد الذكاء الاصطناعي (JSON)' : 'Paste AI Output (JSON)'}
+                    </h3>
+                  </div>
 
-                <button
-                  onClick={handleCreateQuiz}
-                  disabled={!aiOutput.trim() || isSubmitting}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-md shadow-blue-200 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>{isArabic ? 'جاري التحقق والحفظ...' : 'Saving Quiz...'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isArabic ? 'حفظ وإنشاء الاختبار فوراً' : 'Save & Create Quiz'}</span>
-                    </>
-                  )}
-                </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handlePasteClipboard}
+                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      title="Paste from clipboard"
+                    >
+                      <ClipboardPaste className="w-3.5 h-3.5 text-zinc-600" />
+                      <span>{isArabic ? '📋 لصق سريع من الحافظة' : '📋 Paste from Clipboard'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleLoadSample}
+                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-600"
+                    >
+                      <FileText className="w-3 h-3 text-zinc-400" />
+                      <span>{isArabic ? 'تجربة نموذج' : 'Demo Sample'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  id="bridge-output-textarea"
+                  value={aiOutput}
+                  onChange={e => {
+                    setAiOutput(e.target.value);
+                    if (bridgeError) setBridgeError(null);
+                  }}
+                  rows={6}
+                  placeholder={
+                    isArabic
+                      ? 'ألصق رد الذكاء الاصطناعي كاملاً هنا (يقوم النظام تلقائياً باستخراج كود الـ JSON والتحقق منه فورياً)...'
+                      : 'Paste raw Gemini or ChatGPT response here (JSON block is automatically extracted and validated)...'
+                  }
+                  className="w-full p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/90 text-xs font-mono text-zinc-800 leading-relaxed focus:bg-white focus:outline-none focus:border-zinc-900 shadow-2xs"
+                />
+
+                {/* Instant Validation Feedback Bar */}
+                {liveValidation && (
+                  <div
+                    className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${
+                      liveValidation.valid
+                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    {liveValidation.valid ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                        <span className="font-medium">
+                          {isArabic
+                            ? `✓ جاهز للحفظ: تم استخراج الملخص بنجاح مع ${liveValidation.count} أسئلة تفاعلية.`
+                            : `✓ Ready to save: Extracted summary and ${liveValidation.count} interactive MCQs.`}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                        <span>{liveValidation.error || (isArabic ? 'صيغة غير صالحة' : 'Invalid JSON structure')}</span>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {bridgeError && (
+                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                    <span>{bridgeError}</span>
+                  </div>
+                )}
               </div>
             </div>
+          ) : (
+            /* ==================================================== */
+            /* D. MODE 2 VIEW: Direct Free AI Agent                 */
+            /* ==================================================== */
+            <div className="space-y-4 animate-fade-in">
+              {/* API Key Strip */}
+              <div className="p-3.5 rounded-xl bg-white border border-zinc-200/90 shadow-2xs space-y-2.5">
+                {!isEditingKey && aiConfig.apiKey ? (
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="font-semibold text-zinc-900">
+                        {aiConfig.provider === 'gemini'
+                          ? (isArabic ? 'متصل بـ Google Gemini 2.5 Flash (مجاني)' : 'Connected to Google Gemini 2.5 Flash (Free)')
+                          : (isArabic ? 'متصل بـ Groq Llama 3.3 70B (فائق السرعة)' : 'Connected to Groq Llama 3.3 70B (Fast)')}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTempKey(aiConfig.apiKey);
+                        setTempProvider(aiConfig.provider);
+                        setIsEditingKey(true);
+                      }}
+                      className="text-xs font-semibold text-zinc-600 hover:text-zinc-900 underline cursor-pointer"
+                    >
+                      {isArabic ? 'تغيير المفتاح' : 'Change Key'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-zinc-500" />
+                        <span>{isArabic ? 'إعداد مفتاح API المجاني' : 'Configure Free API Key'}</span>
+                      </span>
+
+                      <div className="segmented-control">
+                        <button
+                          type="button"
+                          onClick={() => setTempProvider('gemini')}
+                          className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${
+                            tempProvider === 'gemini' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                          }`}
+                        >
+                          Gemini Free
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTempProvider('groq')}
+                          className={`px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${
+                            tempProvider === 'groq' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                          }`}
+                        >
+                          Groq Free
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="password"
+                        value={tempKey}
+                        onChange={e => setTempKey(e.target.value)}
+                        placeholder={
+                          tempProvider === 'gemini'
+                            ? (isArabic ? 'ألصق Gemini API Key هنا (AIza...)' : 'Paste Gemini API Key here (AIza...)')
+                            : (isArabic ? 'ألصق Groq API Key هنا (gsk_...)' : 'Paste Groq API Key here (gsk_...)')
+                        }
+                        className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-zinc-200 bg-zinc-50 font-mono text-zinc-900 focus:outline-none focus:bg-white focus:border-zinc-900"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={handleSaveAPIKey}
+                        disabled={!tempKey.trim()}
+                        className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40"
+                      >
+                        {isArabic ? 'حفظ المفتاح' : 'Save Key'}
+                      </button>
+                    </div>
+
+                    <div className="text-[11px] text-zinc-500 flex items-center justify-between">
+                      <span>
+                        {isArabic
+                          ? 'يُحفظ المفتاح بأمان داخل متصفحك (LocalStorage) ولا يُرسل لأي سيرفر وسيط.'
+                          : 'Your API key is stored locally in your browser and used directly with the provider.'}
+                      </span>
+                      <a
+                        href={tempProvider === 'gemini' ? 'https://aistudio.google.com/app/apikey' : 'https://console.groq.com/keys'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-zinc-700 hover:text-zinc-950 font-semibold inline-flex items-center gap-1 underline shrink-0 ms-2"
+                      >
+                        <span>{isArabic ? 'احصل على مفتاح مجاني' : 'Get Free Key'}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Lecture Content Input Box */}
+              <div className="p-4 rounded-xl bg-white border border-zinc-200/90 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-zinc-900">
+                    {isArabic ? 'نص المحاضرة أو الملاحظات' : 'Lecture Content or Slides Text'}
+                  </h3>
+
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleFileUpload}
+                      accept=".txt,.md"
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-700"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>{isArabic ? 'رفع ملف (txt/md)' : 'Upload File'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const text = await navigator.clipboard.readText();
+                          if (text) setLectureContent(text);
+                        } catch {}
+                      }}
+                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <ClipboardPaste className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>{isArabic ? '📋 لصق النص' : 'Paste Text'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  value={lectureContent}
+                  onChange={e => {
+                    setLectureContent(e.target.value);
+                    if (agentError) setAgentError(null);
+                  }}
+                  rows={7}
+                  placeholder={
+                    isArabic
+                      ? 'ألصق شرح المحاضرة، محتوى السلايدز، أو ملخص نقاشك هنا ليقوم الـ Agent بتحليله وبناء الاختبار فوراً...'
+                      : 'Paste lecture slides text, transcript, or study notes here for 1-click AI synthesis...'
+                  }
+                  className="w-full p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/90 text-xs sm:text-sm text-zinc-900 leading-relaxed focus:bg-white focus:outline-none focus:border-zinc-900 shadow-2xs font-normal"
+                />
+
+                {agentError && (
+                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                    <span>{agentError}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer Actions */}
+        <div className="px-5 py-3 border-t border-zinc-100 bg-zinc-50/50 flex items-center justify-between flex-shrink-0">
+          <button
+            onClick={onClose}
+            className="btn-tactile-secondary px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
+          >
+            {isArabic ? 'إلغاء' : 'Cancel'}
+          </button>
+
+          {studioMode === 'bridge' ? (
+            <button
+              onClick={handleSaveBridgeQuiz}
+              disabled={!liveValidation?.valid}
+              className="btn-tactile-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            >
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <span>{isArabic ? 'حفظ وبدء الاختبار فوراً' : 'Save & Start Quiz'}</span>
+            </button>
+          ) : (
+            <button
+              onClick={handleAgentGenerate}
+              disabled={isGenerating || !lectureContent.trim()}
+              className="btn-tactile-primary px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-40"
+            >
+              {isGenerating ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin text-zinc-300" />
+                  <span>{isArabic ? 'جاري تحليل المحاضرة وبناء الأسئلة...' : 'Synthesizing with AI Agent...'}</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <span>{isArabic ? '✨ تحليل المحاضرة وإنشاء الاختبار فوراً' : '✨ Generate Quiz with AI'}</span>
+                </>
+              )}
+            </button>
           )}
         </div>
       </div>

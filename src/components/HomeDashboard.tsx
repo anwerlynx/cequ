@@ -1,30 +1,16 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  BookOpen,
-  Sparkles,
-  ChevronRight,
-  Award,
-  Layers,
-  Brain,
-  Cpu,
-  Code,
-  Globe,
-  Database,
-  Terminal,
-  Trash2,
   Plus,
-  Play,
-  RotateCcw,
-  CheckCircle2,
-  Calendar,
-  Search,
-  Check,
-  Circle
+  BookOpen,
+  Zap,
+  MoreVertical
 } from 'lucide-react';
-import type { Subject, Quiz, StudyTask } from '../types/quiz';
+import type { Subject, Quiz } from '../types/quiz';
 import { storageService } from '../services/storage';
-import { QuickCreateBanner } from './QuickCreateBanner';
-import { ActivityStatsCard } from './ActivityStatsCard';
+import { ContextMenu } from './ContextMenu';
+import { IconPickerModal } from './IconPickerModal';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { DynamicIcon } from '../services/iconService';
 
 interface HomeDashboardProps {
   subjects: Subject[];
@@ -34,8 +20,9 @@ interface HomeDashboardProps {
   onOpenSmartPrompt: (subject?: Subject) => void;
   onStartQuiz: (quiz: Quiz, missedIds?: string[]) => void;
   onOpenSearch: () => void;
-  onNavigateToPlanner: () => void;
-  onNavigateToLibrary: () => void;
+  onNavigateToPlanner?: () => void;
+  onNavigateToLibrary?: () => void;
+  onRefreshSubjects?: () => void;
   isArabic: boolean;
 }
 
@@ -45,264 +32,283 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onOpenCreateSubject,
   onDeleteSubject,
   onOpenSmartPrompt,
-  onStartQuiz,
-  onOpenSearch,
-  onNavigateToPlanner,
-  onNavigateToLibrary,
+  onRefreshSubjects,
   isArabic,
 }) => {
-  const attempts = storageService.getAttempts();
-  const allQuizzes = storageService.getQuizzes();
-  const tasks = storageService.getStudyTasks();
-  const totalQuestions = subjects.reduce((sum, s) => sum + storageService.getSubjectStats(s.id).totalQuestions, 0);
+  // Context Menu State
+  const [contextMenuState, setContextMenuState] = useState<{
+    isOpen: boolean;
+    x: number;
+    y: number;
+    subject: Subject | null;
+  }>({ isOpen: false, x: 0, y: 0, subject: null });
 
-  const getSubjectIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'Brain': return <Brain className="w-6 h-6" />;
-      case 'Cpu': return <Cpu className="w-6 h-6" />;
-      case 'Layers': return <Layers className="w-6 h-6" />;
-      case 'Code': return <Code className="w-6 h-6" />;
-      case 'Globe': return <Globe className="w-6 h-6" />;
-      case 'Database': return <Database className="w-6 h-6" />;
-      default: return <Terminal className="w-6 h-6" />;
+  // Inline Rename State
+  const [renamingSubjectId, setRenamingSubjectId] = useState<string | null>(null);
+  const [renamingText, setRenamingText] = useState('');
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  // Icon Picker State
+  const [iconPickerSubject, setIconPickerSubject] = useState<Subject | null>(null);
+
+  // Delete Confirm Modal State
+  const [deletingSubject, setDeletingSubject] = useState<Subject | null>(null);
+
+  // Auto focus input when renaming starts
+  useEffect(() => {
+    if (renamingSubjectId && renameInputRef.current) {
+      renameInputRef.current.focus();
+      renameInputRef.current.select();
     }
+  }, [renamingSubjectId]);
+
+  // Open Context Menu handler
+  const handleOpenContextMenu = (subject: Subject, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenuState({
+      isOpen: true,
+      x: e.clientX,
+      y: e.clientY,
+      subject,
+    });
   };
 
-  // Find quizzes with mistakes
-  const quizzesWithMistakes = allQuizzes.filter(q => {
-    const atts = storageService.getAttempts(q.id);
-    return atts.length > 0 && atts[0].missedQuestionIds.length > 0;
-  });
-
-  const handleReviewFirstMistake = () => {
-    if (quizzesWithMistakes.length > 0) {
-      const q = quizzesWithMistakes[0];
-      const atts = storageService.getAttempts(q.id);
-      onStartQuiz(q, atts[0].missedQuestionIds);
-    } else {
-      alert(isArabic ? 'رائع! لا توجد أسئلة خاطئة بحاجة لمراجعة حالياً.' : 'Great! No missed questions currently need review.');
-    }
+  // Start Inline Rename
+  const handleStartRename = (subject: Subject) => {
+    setRenamingSubjectId(subject.id);
+    setRenamingText(subject.title);
   };
 
-  // Pending daily tasks
-  const pendingTasks = tasks.filter(t => !t.completed).slice(0, 3);
+  // Save Inline Rename
+  const handleSaveRename = (subjectId: string) => {
+    if (!renamingText.trim()) {
+      setRenamingSubjectId(null);
+      return;
+    }
+    storageService.updateSubject(subjectId, { title: renamingText.trim() });
+    setRenamingSubjectId(null);
+    onRefreshSubjects?.();
+  };
+
+  // Auto-Match Icon
+  const handleAutoMatchIcon = (subject: Subject) => {
+    storageService.autoAssignSubjectIcon(subject.id);
+    onRefreshSubjects?.();
+  };
+
+  // Select New Icon
+  const handleSelectIcon = (iconName: string) => {
+    if (!iconPickerSubject) return;
+    storageService.updateSubject(iconPickerSubject.id, { icon: iconName });
+    setIconPickerSubject(null);
+    onRefreshSubjects?.();
+  };
+
+  // Confirm Delete
+  const handleConfirmDelete = () => {
+    if (!deletingSubject) return;
+    onDeleteSubject(deletingSubject.id);
+    setDeletingSubject(null);
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in space-y-8">
-      {/* 1. Quick Search Trigger Bar */}
-      <div className="flex items-center justify-between gap-4">
-        <button
-          onClick={onOpenSearch}
-          className="flex-1 max-w-xl flex items-center justify-between px-4 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 hover:border-blue-400 text-slate-400 hover:text-slate-600 shadow-sm transition-all text-xs sm:text-sm cursor-pointer"
-        >
-          <div className="flex items-center gap-2.5">
-            <Search className="w-4 h-4 text-slate-400" />
-            <span>{isArabic ? 'بحث سريع في المواد والاختبارات والأسئلة...' : 'Quick search subjects, quizzes, notes...'}</span>
-          </div>
-          <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-500">
-            Ctrl + K
-          </kbd>
-        </button>
+    <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+      {/* Clean, Compact Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200/80">
+        <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+          {isArabic ? 'المواد والمحاضرات الدراسية' : 'My Courses & Lectures'}
+        </h1>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={onOpenCreateSubject}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-200 transition-all hover:scale-[1.02] cursor-pointer"
+            className="btn-tactile-secondary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-zinc-500" />
             <span>{isArabic ? 'مادة جديدة' : 'New Subject'}</span>
+          </button>
+
+          <button
+            onClick={() => onOpenSmartPrompt(subjects[0])}
+            className="btn-tactile-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5 text-zinc-300" />
+            <span>{isArabic ? 'اختبار ذكي عبر البرومبت' : 'Smart Prompt Quiz'}</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Quick Create Hero Banner (Quizgecko Home Header) */}
-      <QuickCreateBanner
-        onOpenSmartPrompt={() => onOpenSmartPrompt(subjects[0])}
-        onOpenCreateSubject={onOpenCreateSubject}
-        isArabic={isArabic}
-      />
+      {/* 3-Column Subject Cards Grid */}
+      {subjects.length === 0 ? (
+        <div className="p-12 text-center rounded-xl bg-white border border-dashed border-zinc-300 space-y-3">
+          <BookOpen className="w-10 h-10 text-zinc-300 mx-auto" />
+          <h3 className="text-sm font-semibold text-zinc-800">
+            {isArabic ? 'لا توجد مواد دراسية بعد' : 'No courses created yet'}
+          </h3>
+          <button
+            onClick={onOpenCreateSubject}
+            className="btn-tactile-primary px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-2"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{isArabic ? 'إنشاء مادة الآن' : 'Create Subject Now'}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {subjects.map(subject => {
+            const stats = storageService.getSubjectStats(subject.id);
+            const isRenaming = renamingSubjectId === subject.id;
 
-      {/* 3. Main Dashboard Grid (2 Columns on Desktop) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column: Subjects & Today's Plan */}
-        <div className="lg:col-span-2 space-y-8">
-          {/* Active Study Sets */}
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-900">
-                {isArabic ? 'المواد الدراسية النشطة' : 'Active Study Sets'} ({subjects.length})
-              </h3>
-              <button
-                onClick={onNavigateToLibrary}
-                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700"
+            return (
+              <div
+                key={subject.id}
+                onClick={() => {
+                  if (!isRenaming) {
+                    onSelectSubject(subject);
+                  }
+                }}
+                onContextMenu={(e) => handleOpenContextMenu(subject, e)}
+                className="group relative bg-white rounded-xl border border-zinc-200/90 p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
               >
-                <span>{isArabic ? 'عرض كل المواد' : 'View all'}</span>
-                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {subjects.map(subject => {
-                const stats = storageService.getSubjectStats(subject.id);
-
-                return (
-                  <div
-                    key={subject.id}
-                    className="group relative rounded-2xl bg-white border-2 border-slate-200/90 shadow-sm hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden cursor-pointer"
-                    onClick={() => onSelectSubject(subject)}
-                  >
-                    <div
-                      className="h-2 w-full transition-all group-hover:h-2.5"
-                      style={{ backgroundColor: subject.color }}
-                    />
-
-                    <div className="p-6 flex-1 flex flex-col">
-                      <div className="flex items-center justify-between mb-4">
-                        <div
-                          className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105"
-                          style={{ backgroundColor: subject.color }}
-                        >
-                          {getSubjectIcon(subject.icon)}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {stats.avgMastery > 0 ? (
-                            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700">
-                              <Award className="w-3.5 h-3.5 text-amber-500" />
-                              <span>{stats.avgMastery}% {isArabic ? 'إتقان' : 'Mastery'}</span>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] font-semibold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-100">
-                              {isArabic ? 'جديد' : 'New'}
-                            </span>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (window.confirm(isArabic ? `حذف مادة "${subject.title}"؟` : `Delete subject "${subject.title}"?`)) {
-                                onDeleteSubject(subject.id);
-                              }
-                            }}
-                            className="p-1.5 rounded-xl text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                <div>
+                  {/* Card Header */}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-2xs"
+                        style={{ backgroundColor: subject.color || '#18181b' }}
+                      >
+                        <DynamicIcon name={subject.icon} className="w-3.5 h-3.5 text-white" />
                       </div>
-
-                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-2">
-                        {subject.title}
-                      </h3>
-
-                      <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 mb-6 leading-relaxed flex-1">
-                        {subject.description}
-                      </p>
-
-                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-500">
-                        <div className="flex items-center gap-3">
-                          <span>{stats.totalQuizzes} {isArabic ? 'اختبارات' : 'Quizzes'}</span>
-                          <span>•</span>
-                          <span>{stats.totalQuestions} {isArabic ? 'أسئلة' : 'Questions'}</span>
-                        </div>
-
-                        <div className="flex items-center gap-1 text-blue-600 font-bold group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform">
-                          <span>{isArabic ? 'فتح المادة' : 'Open'}</span>
-                          <ChevronRight className="w-4 h-4 rtl:rotate-180" />
-                        </div>
-                      </div>
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600">
+                        {stats.totalQuizzes} {isArabic ? 'محاضرات' : 'lectures'}
+                      </span>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
 
-          {/* Today's Recommended Plan Tasks */}
-          {pendingTasks.length > 0 && (
-            <div className="p-6 rounded-3xl bg-white border-2 border-slate-200/90 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center">
-                    <Calendar className="w-5 h-5" />
+                    {/* Subtle Context Menu Trigger Button */}
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenContextMenu(subject, e)}
+                      className="opacity-60 group-hover:opacity-100 transition-opacity p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                      title={isArabic ? 'خيارات المادة (كليك يمين)' : 'Course options (right-click)'}
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
                   </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      {isArabic ? 'مهام المذاكرة المقترحة اليوم' : "Today's Study Plan Tasks"}
-                    </h4>
-                    <span className="text-xs text-slate-400">
-                      {isArabic ? 'إكمال مهام اليوم يحافظ على استمرارية شعلة التعلم 🔥' : 'Complete to maintain your study streak!'}
+
+                  {/* Subject Title or Inline Rename Input */}
+                  {isRenaming ? (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="my-2.5"
+                    >
+                      <input
+                        ref={renameInputRef}
+                        type="text"
+                        value={renamingText}
+                        onChange={(e) => setRenamingText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSaveRename(subject.id);
+                          if (e.key === 'Escape') setRenamingSubjectId(null);
+                        }}
+                        onBlur={() => handleSaveRename(subject.id)}
+                        className="w-full px-2.5 py-1 text-base font-bold text-zinc-900 bg-white border border-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
+                      />
+                      <p className="text-[10px] text-zinc-400 mt-1">
+                        {isArabic ? 'اضغط Enter للحفظ أو Esc للإلغاء' : 'Press Enter to save, Esc to cancel'}
+                      </p>
+                    </div>
+                  ) : (
+                    <h3
+                      dir="auto"
+                      className="text-base font-bold text-zinc-900 tracking-tight my-3 text-start line-clamp-2"
+                    >
+                      {subject.title}
+                    </h3>
+                  )}
+                </div>
+
+                {/* Footer Controls with Tactile Buttons */}
+                <div className="pt-3.5 border-t border-zinc-100 flex items-center justify-between text-xs">
+                  <span className="text-zinc-500 font-medium">
+                    {stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'}
+                    {stats.avgMastery > 0 && (
+                      <span className="text-zinc-400 ms-1.5">
+                        • {isArabic ? `دقة ${stats.avgMastery}%` : `${stats.avgMastery}% mastery`}
+                      </span>
+                    )}
+                  </span>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenSmartPrompt(subject);
+                      }}
+                      className="btn-tactile-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      title={isArabic ? 'إضافة اختبار ذكي لهذه المادة' : 'Add Smart Quiz'}
+                    >
+                      <span>⚡ {isArabic ? 'إضافة اختبار' : 'Add Quiz'}</span>
+                    </button>
+
+                    <span className="btn-tactile-primary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1">
+                      <span>{isArabic ? 'فتح' : 'Open'}</span>
                     </span>
                   </div>
                 </div>
-
-                <button
-                  onClick={onNavigateToPlanner}
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700"
-                >
-                  {isArabic ? 'عرض الخطة الكاملة' : 'View schedule'}
-                </button>
               </div>
-
-              <div className="space-y-2.5">
-                {pendingTasks.map(t => {
-                  const linkedQuiz = t.quizId ? allQuizzes.find(q => q.id === t.quizId) : undefined;
-                  const subj = subjects.find(s => s.id === t.subjectId);
-
-                  return (
-                    <div
-                      key={t.id}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Circle className="w-5 h-5 text-slate-400 flex-shrink-0" />
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs sm:text-sm font-bold text-slate-800">{t.title}</span>
-                            {subj && (
-                              <span
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                style={{ backgroundColor: `${subj.color}15`, color: subj.color }}
-                              >
-                                {subj.title}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[11px] text-slate-400">
-                            {t.targetQuestions} {isArabic ? 'أسئلة تفاعلية' : 'questions'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {linkedQuiz && (
-                        <button
-                          onClick={() => onStartQuiz(linkedQuiz)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all"
-                        >
-                          <Play className="w-3 h-3 fill-white" />
-                          <span>{isArabic ? 'تدريب' : 'Start'}</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+            );
+          })}
         </div>
+      )}
 
-        {/* Right Sidebar: Activity Stats & Mistakes Tracker */}
-        <div className="lg:col-span-1">
-          <ActivityStatsCard
-            attempts={attempts}
-            totalQuizzes={allQuizzes.length}
-            totalQuestions={totalQuestions}
-            onReviewMistakes={handleReviewFirstMistake}
-            isArabic={isArabic}
-          />
-        </div>
-      </div>
+      {/* Context Menu */}
+      <ContextMenu
+        isOpen={contextMenuState.isOpen}
+        x={contextMenuState.x}
+        y={contextMenuState.y}
+        title={contextMenuState.subject?.title}
+        onClose={() => setContextMenuState(prev => ({ ...prev, isOpen: false }))}
+        onRename={() => {
+          if (contextMenuState.subject) handleStartRename(contextMenuState.subject);
+        }}
+        onChangeIcon={() => {
+          if (contextMenuState.subject) setIconPickerSubject(contextMenuState.subject);
+        }}
+        onAutoMatchIcon={() => {
+          if (contextMenuState.subject) handleAutoMatchIcon(contextMenuState.subject);
+        }}
+        onDelete={() => {
+          if (contextMenuState.subject) setDeletingSubject(contextMenuState.subject);
+        }}
+        isArabic={isArabic}
+      />
+
+      {/* Icon Picker Modal */}
+      <IconPickerModal
+        isOpen={!!iconPickerSubject}
+        currentIcon={iconPickerSubject?.icon}
+        itemTitle={iconPickerSubject?.title}
+        onSelectIcon={handleSelectIcon}
+        onClose={() => setIconPickerSubject(null)}
+        isArabic={isArabic}
+      />
+
+      {/* Confirm Delete Modal */}
+      <ConfirmDeleteModal
+        isOpen={!!deletingSubject}
+        title={isArabic ? `حذف مادة "${deletingSubject?.title}"` : `Delete course "${deletingSubject?.title}"`}
+        description={
+          isArabic
+            ? 'سيتم حذف المادة وجميع المحاضرات والاختبارات والملاحظات وسجل المحاولات التابعة لها نهائياً.'
+            : 'This will permanently delete this course along with all lectures, quizzes, and note attachments.'
+        }
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeletingSubject(null)}
+        isArabic={isArabic}
+      />
     </div>
   );
 };

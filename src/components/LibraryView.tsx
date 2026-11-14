@@ -3,21 +3,19 @@ import {
   BookOpen,
   Search,
   Plus,
-  Sparkles,
+  Zap,
   ChevronRight,
-  Award,
   Trash2,
   Play,
   RotateCcw,
-  CheckCircle2,
-  FileQuestion,
-  Filter
+  CheckCircle2
 } from 'lucide-react';
 import { Subject, Quiz } from '../types/quiz';
 import { storageService } from '../services/storage';
 
 interface LibraryViewProps {
   subjects: Subject[];
+  initialFilter?: 'all' | 'subjects' | 'quizzes' | 'mistakes';
   onSelectSubject: (subject: Subject) => void;
   onOpenCreateSubject: () => void;
   onDeleteSubject: (subjectId: string) => void;
@@ -29,6 +27,7 @@ interface LibraryViewProps {
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
   subjects,
+  initialFilter = 'all',
   onSelectSubject,
   onOpenCreateSubject,
   onDeleteSubject,
@@ -37,12 +36,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onViewSummary,
   isArabic,
 }) => {
-  const [filterType, setFilterType] = useState<'all' | 'subjects' | 'quizzes' | 'mistakes'>('all');
+  const [filterType, setFilterType] = useState<'all' | 'mistakes'>(
+    initialFilter === 'mistakes' ? 'mistakes' : 'all'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
 
   const allQuizzes = storageService.getQuizzes();
-  const attempts = storageService.getAttempts();
 
   // Filter logic
   const filteredSubjects = subjects.filter(s => {
@@ -70,56 +70,46 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
-      {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">
-              {isArabic ? 'المكتبة الشاملة' : 'Study Library'}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            {isArabic ? 'المكتبة والمواد الدراسية' : 'Study Sets & Library'}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            {isArabic
-              ? 'تصفح جميع المواد، بنوك الأسئلة، وملخصات المحاضرات التفاعلية في مكان واحد.'
-              : 'Browse all study sets, AI-generated quiz banks, and lecture summaries.'}
-          </p>
-        </div>
+    <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+      {/* 1. Header - Clean without redundant subtitles */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200/80">
+        <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+          {filterType === 'mistakes'
+            ? (isArabic ? 'بنك الأخطاء والأسئلة المتعثرة' : 'Mistakes Bank & Review')
+            : (isArabic ? 'المكتبة والمواد الدراسية' : 'Study Sets & Library')}
+        </h1>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => onOpenSmartPrompt(subjects[0])}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-200 transition-all hover:scale-[1.02] cursor-pointer"
+            className="btn-tactile-primary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            <Sparkles className="w-4 h-4" />
-            <span>{isArabic ? 'اختبار ببرومبت ذكي' : 'Smart Prompt Quiz'}</span>
+            <Zap className="w-3.5 h-3.5 text-zinc-300" />
+            <span>{isArabic ? 'اختبار ذكي عبر البرومبت' : 'Smart Prompt Quiz'}</span>
           </button>
 
           <button
             onClick={onOpenCreateSubject}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border-2 border-slate-200/90 hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer"
+            className="btn-tactile-secondary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-blue-600" />
+            <Plus className="w-4 h-4 text-zinc-500" />
             <span>{isArabic ? 'مادة جديدة' : 'New Subject'}</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Search & Filter Bar */}
-      <div className="p-4 rounded-3xl bg-white border-2 border-slate-200/90 shadow-sm mb-8 space-y-4">
-        <div className="flex flex-col sm:flex-row items-center gap-3">
+      {/* 2. Sleek Filter & Search Bar with Segmented Control */}
+      <div className="p-3.5 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+        <div className="flex flex-col sm:flex-row items-center gap-2.5">
           {/* Search Input */}
           <div className="relative flex-1 w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute top-3.5 right-4 rtl:right-4 rtl:left-auto ltr:left-4 ltr:right-auto" />
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-3 right-3 rtl:right-3 rtl:left-auto ltr:left-3 ltr:right-auto" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder={isArabic ? 'ابحث في المواد، عناوين الاختبارات، أو المفاهيم...' : 'Search subjects, quizzes, or topics...'}
-              className="w-full py-2.5 px-10 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+              placeholder={isArabic ? 'ابحث في المواد، عناوين المحاضرات، أو المفاهيم...' : 'Search courses, lectures, or topics...'}
+              className="w-full py-1.5 px-8 rounded-lg border border-zinc-200 bg-zinc-50 text-xs sm:text-sm text-zinc-900 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors"
             />
           </div>
 
@@ -127,137 +117,89 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <select
             value={selectedSubjectFilter}
             onChange={e => setSelectedSubjectFilter(e.target.value)}
-            className="w-full sm:w-56 py-2.5 px-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full sm:w-52 py-1.5 px-3 rounded-lg border border-zinc-200 bg-zinc-50 text-xs sm:text-sm font-medium text-zinc-700 focus:outline-none focus:border-zinc-900"
           >
-            <option value="all">{isArabic ? 'جميع المواد الدراسية' : 'All Subjects'}</option>
+            <option value="all">{isArabic ? 'جميع المواد' : 'All Courses'}</option>
             {subjects.map(s => (
               <option key={s.id} value={s.id}>{s.title}</option>
             ))}
           </select>
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-slate-100 scrollbar-none">
-          <button
-            onClick={() => setFilterType('all')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              filterType === 'all'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {isArabic ? 'الكل' : 'All'} ({filteredSubjects.length + filteredQuizzes.length})
-          </button>
+        {/* Clean Segmented Control (Raycast / Linear Style) */}
+        <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
+          <div className="segmented-control">
+            <button
+              onClick={() => setFilterType('all')}
+              className={`px-3 py-1.5 text-xs cursor-pointer transition-all ${
+                filterType === 'all' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+              }`}
+            >
+              <span>{isArabic ? `جميع المحاضرات (${filteredQuizzes.length})` : `All Lectures (${filteredQuizzes.length})`}</span>
+            </button>
 
-          <button
-            onClick={() => setFilterType('subjects')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              filterType === 'subjects'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {isArabic ? 'المواد الدراسية' : 'Subjects'} ({filteredSubjects.length})
-          </button>
-
-          <button
-            onClick={() => setFilterType('quizzes')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              filterType === 'quizzes'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {isArabic ? 'الاختبارات الجاهزة' : 'Quizzes'} ({filteredQuizzes.length})
-          </button>
-
-          <button
-            onClick={() => setFilterType('mistakes')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              filterType === 'mistakes'
-                ? 'bg-amber-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {isArabic ? 'وضع الأخطاء' : 'Mistakes Mode'} ({quizzesWithMistakes.length})
-          </button>
+            <button
+              onClick={() => setFilterType('mistakes')}
+              className={`px-3 py-1.5 text-xs cursor-pointer transition-all ${
+                filterType === 'mistakes' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+              }`}
+            >
+              <span>{isArabic ? `بنك الأخطاء (${quizzesWithMistakes.length})` : `Mistakes Bank (${quizzesWithMistakes.length})`}</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* 3. Subjects Section (if tab is all or subjects) */}
-      {(filterType === 'all' || filterType === 'subjects') && (
-        <div className="mb-10">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-slate-900">
-              {isArabic ? 'المواد والمقررات' : 'Study Subjects'} ({filteredSubjects.length})
-            </h3>
-          </div>
+      {/* 3. Subjects Overview (Only when viewing all and no specific subject filter) */}
+      {filterType === 'all' && selectedSubjectFilter === 'all' && !searchQuery.trim() && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-bold text-zinc-900">
+            {isArabic ? 'المواد والمقررات' : 'Study Courses'} ({filteredSubjects.length})
+          </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredSubjects.map(subject => {
               const stats = storageService.getSubjectStats(subject.id);
 
               return (
                 <div
                   key={subject.id}
-                  className="group relative rounded-2xl bg-white border-2 border-slate-200/90 shadow-sm hover:border-blue-400 hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden cursor-pointer"
                   onClick={() => onSelectSubject(subject)}
+                  className="group relative bg-white rounded-xl border border-zinc-200/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
                 >
-                  <div
-                    className="h-2 w-full transition-all group-hover:h-2.5"
-                    style={{ backgroundColor: subject.color }}
-                  />
-
-                  <div className="p-6 flex-1 flex flex-col">
-                    <div className="flex items-center justify-between mb-4">
-                      <div
-                        className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm"
-                        style={{ backgroundColor: subject.color }}
-                      >
-                        <BookOpen className="w-5 h-5" />
-                      </div>
-
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
-                        {stats.avgMastery > 0 ? (
-                          <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700">
-                            <Award className="w-3.5 h-3.5 text-amber-500" />
-                            {stats.avgMastery}%
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-semibold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-xl">
-                            {isArabic ? 'جديد' : 'New'}
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (window.confirm(isArabic ? `حذف مادة "${subject.title}"؟` : `Delete subject "${subject.title}"?`)) {
-                              onDeleteSubject(subject.id);
-                            }
-                          }}
-                          className="p-1.5 rounded-xl text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subject.color || '#18181b' }} />
+                        <span className="text-xs text-zinc-500 font-medium">
+                          {stats.totalQuizzes} {isArabic ? 'محاضرات' : 'lectures'}
+                        </span>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (window.confirm(isArabic ? `حذف مادة "${subject.title}"؟` : `Delete subject "${subject.title}"?`)) {
+                            onDeleteSubject(subject.id);
+                          }
+                        }}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
 
-                    <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-2">
+                    <h3 dir="auto" className="text-sm font-bold text-zinc-900 mb-1 text-start">
                       {subject.title}
-                    </h4>
+                    </h3>
+                  </div>
 
-                    <p className="text-xs text-slate-600 line-clamp-2 mb-4 flex-1">
-                      {subject.description}
-                    </p>
-
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-500">
-                      <span>{stats.totalQuizzes} {isArabic ? 'اختبارات' : 'quizzes'}</span>
-                      <div className="flex items-center gap-1 text-blue-600 font-bold group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform">
-                        <span>{isArabic ? 'فتح' : 'Open'}</span>
-                        <ChevronRight className="w-4 h-4 rtl:rotate-180" />
-                      </div>
+                  <div className="pt-2.5 border-t border-zinc-100 flex items-center justify-between text-xs font-medium text-zinc-500">
+                    <span>{stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'}</span>
+                    <div className="flex items-center gap-1 text-zinc-900 font-semibold">
+                      <span>{isArabic ? 'فتح' : 'Open'}</span>
+                      <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
                     </div>
                   </div>
                 </div>
@@ -267,120 +209,103 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      {/* 4. Quizzes Section (if tab is all, quizzes, or mistakes) */}
-      {(filterType === 'all' || filterType === 'quizzes' || filterType === 'mistakes') && (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-slate-900">
+      {/* 4. Quizzes / Mistakes Section */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-bold text-zinc-900">
+          {filterType === 'mistakes'
+            ? (isArabic ? 'محاضرات بها أخطاء بحاجة للمراجعة' : 'Lectures with Missed Questions')
+            : (isArabic ? 'المحاضرات والاختبارات' : 'Lecture Quizzes')}
+          ({(filterType === 'mistakes' ? quizzesWithMistakes : filteredQuizzes).length})
+        </h2>
+
+        {(filterType === 'mistakes' ? quizzesWithMistakes : filteredQuizzes).length === 0 ? (
+          <div className="p-8 text-center rounded-xl bg-white border border-zinc-200 text-xs text-zinc-500">
+            <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
+            <p className="font-medium">
               {filterType === 'mistakes'
-                ? (isArabic ? 'اختبارات بها أخطاء بحاجة للمراجعة' : 'Quizzes with Mistakes')
-                : (isArabic ? 'قائمة الاختبارات' : 'Quizzes')}
-              ({filterType === 'mistakes' ? quizzesWithMistakes.length : filteredQuizzes.length})
-            </h3>
+                ? (isArabic ? 'رائع! لا توجد أسئلة متعثرة بحاجة للمراجعة حالياً.' : 'All clear! No missed questions currently need review.')
+                : (isArabic ? 'لا توجد محاضرات تطابق معايير البحث.' : 'No quizzes found matching criteria.')}
+            </p>
           </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {(filterType === 'mistakes' ? quizzesWithMistakes : filteredQuizzes).map(quiz => {
+              const parentSubj = subjects.find(s => s.id === quiz.subjectId);
+              const qAttempts = storageService.getAttempts(quiz.id);
+              const lastAttempt = qAttempts[0];
+              const missedIds = lastAttempt?.missedQuestionIds || [];
 
-          {(filterType === 'mistakes' ? quizzesWithMistakes : filteredQuizzes).length === 0 ? (
-            <div className="p-12 text-center rounded-3xl bg-white border border-slate-200">
-              <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2" />
-              <h4 className="text-base font-bold text-slate-800">
-                {filterType === 'mistakes'
-                  ? (isArabic ? 'ممتاز! لا توجد أسئلة خاطئة بحاجة لمراجعة' : 'All clear! No mistakes to review.')
-                  : (isArabic ? 'لا توجد اختبارات تطابق معايير البحث' : 'No quizzes found')}
-              </h4>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(filterType === 'mistakes' ? quizzesWithMistakes : filteredQuizzes).map(quiz => {
-                const parentSubj = subjects.find(s => s.id === quiz.subjectId);
-                const qAttempts = storageService.getAttempts(quiz.id);
-                const lastAttempt = qAttempts[0];
-                const missedIds = lastAttempt?.missedQuestionIds || [];
+              return (
+                <div
+                  key={quiz.id}
+                  className="p-4 rounded-xl bg-white border border-zinc-200/90 hover:border-zinc-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      {parentSubj && (
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-700">
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: parentSubj.color || '#18181b' }} />
+                          <span>{parentSubj.title}</span>
+                        </div>
+                      )}
 
-                return (
-                  <div
-                    key={quiz.id}
-                    className="p-5 rounded-2xl bg-white border-2 border-slate-200/90 shadow-sm hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        {parentSubj && (
-                          <button
-                            onClick={() => onSelectSubject(parentSubj)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-opacity hover:opacity-80"
-                            style={{ backgroundColor: `${parentSubj.color}15`, color: parentSubj.color }}
-                          >
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: parentSubj.color }} />
-                            <span>{parentSubj.title}</span>
-                          </button>
-                        )}
-
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                            quiz.difficulty === 'hard'
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                              : quiz.difficulty === 'medium'
-                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          }`}
-                        >
-                          {quiz.difficulty}
-                        </span>
-                      </div>
-
-                      <h4 className="text-base font-bold text-slate-900 mb-2 line-clamp-2">
-                        {quiz.title}
-                      </h4>
-
-                      <div className="flex items-center gap-3 text-xs font-semibold text-slate-500 mb-4">
-                        <span>{quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'}</span>
-                        <span>•</span>
-                        {lastAttempt ? (
-                          <span className="text-emerald-600 font-bold">
-                            {isArabic ? `آخر نتيجة: ${lastAttempt.score}/${lastAttempt.totalQuestions}` : `Last: ${lastAttempt.score}/${lastAttempt.totalQuestions}`}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">{isArabic ? 'لم يُختبر بعد' : 'Unattempted'}</span>
-                        )}
-                      </div>
+                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 text-zinc-600 capitalize">
+                        {quiz.difficulty}
+                      </span>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                      <button
-                        onClick={() => onViewSummary(quiz)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <BookOpen className="w-3.5 h-3.5 text-blue-600" />
-                        <span>{isArabic ? 'الملخص' : 'Summary'}</span>
-                      </button>
+                    <h3 dir="auto" className="text-sm font-bold text-zinc-900 mb-1 line-clamp-1 text-start">
+                      {quiz.title}
+                    </h3>
 
-                      <div className="flex items-center gap-2">
-                        {missedIds.length > 0 && (
-                          <button
-                            onClick={() => onStartQuiz(quiz, missedIds)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-all cursor-pointer"
-                            title={isArabic ? 'إعادة الأسئلة الخاطئة فقط' : 'Retake missed only'}
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>{isArabic ? `الأخطاء (${missedIds.length})` : `Missed (${missedIds.length})`}</span>
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() => onStartQuiz(quiz)}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-200 transition-all hover:scale-[1.02] cursor-pointer"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-white" />
-                          <span>{isArabic ? 'بدء الاختبار' : 'Start'}</span>
-                        </button>
-                      </div>
+                    <div className="flex items-center gap-2 text-xs text-zinc-500 mb-3">
+                      <span>{quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'}</span>
+                      <span>•</span>
+                      {lastAttempt ? (
+                        <span className="text-zinc-700 font-medium">
+                          {isArabic ? `آخر نتيجة: ${lastAttempt.score}/${lastAttempt.totalQuestions}` : `Score: ${lastAttempt.score}/${lastAttempt.totalQuestions}`}
+                        </span>
+                      ) : (
+                        <span className="text-zinc-400">{isArabic ? 'لم يُختبر بعد' : 'Unattempted'}</span>
+                      )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+
+                  <div className="pt-2.5 border-t border-zinc-100 flex items-center justify-between gap-2">
+                    <button
+                      onClick={() => onViewSummary(quiz)}
+                      className="btn-tactile-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>{isArabic ? 'الملخص' : 'Summary'}</span>
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      {missedIds.length > 0 && (
+                        <button
+                          onClick={() => onStartQuiz(quiz, missedIds)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer flex items-center gap-1"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
+                          <span>{isArabic ? `الأخطاء (${missedIds.length})` : `Missed (${missedIds.length})`}</span>
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => onStartQuiz(quiz)}
+                        className="btn-tactile-primary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Play className="w-3 h-3 fill-white" />
+                        <span>{isArabic ? 'بدء' : 'Practice'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

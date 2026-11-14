@@ -1,0 +1,279 @@
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { Subject, Quiz, QuizAttempt } from '../types/quiz';
+
+const SUPABASE_CONFIG_KEY = 'cequ_supabase_config';
+
+export interface SupabaseConfig {
+  url: string;
+  anonKey: string;
+}
+
+export function getSupabaseConfig(): SupabaseConfig {
+  const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
+
+  if (envUrl && envKey) {
+    return { url: envUrl, anonKey: envKey };
+  }
+
+  try {
+    const saved = localStorage.getItem(SUPABASE_CONFIG_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.url && parsed.anonKey) {
+        return { url: parsed.url.trim(), anonKey: parsed.anonKey.trim() };
+      }
+    }
+  } catch {}
+
+  return { url: '', anonKey: '' };
+}
+
+export function saveSupabaseConfig(url: string, anonKey: string): void {
+  localStorage.setItem(
+    SUPABASE_CONFIG_KEY,
+    JSON.stringify({ url: url.trim(), anonKey: anonKey.trim() })
+  );
+  // Re-initialize client
+  _cachedClient = null;
+}
+
+export function clearSupabaseConfig(): void {
+  localStorage.removeItem(SUPABASE_CONFIG_KEY);
+  _cachedClient = null;
+}
+
+export function isSupabaseConfigured(): boolean {
+  const cfg = getSupabaseConfig();
+  return !!(cfg.url && cfg.anonKey && cfg.url.startsWith('https://'));
+}
+
+let _cachedClient: SupabaseClient | null = null;
+
+export function getSupabaseClient(): SupabaseClient | null {
+  if (_cachedClient) return _cachedClient;
+
+  const cfg = getSupabaseConfig();
+  if (!cfg.url || !cfg.anonKey || !cfg.url.startsWith('https://')) {
+    return null;
+  }
+
+  try {
+    _cachedClient = createClient(cfg.url, cfg.anonKey, {
+      auth: {
+        persistSession: false,
+      },
+    });
+    return _cachedClient;
+  } catch (err) {
+    console.warn('Failed to initialize Supabase client:', err);
+    return null;
+  }
+}
+
+/**
+ * Tests connection to Supabase database
+ */
+export async function testSupabaseConnection(): Promise<{ ok: boolean; message: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { ok: false, message: 'Supabase credentials are not configured.' };
+  }
+
+  try {
+    const { error } = await client.from('courses').select('id').limit(1);
+    if (error) {
+      return { ok: false, message: `Database error: ${error.message}` };
+    }
+    return { ok: true, message: 'Connected to Supabase successfully!' };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { ok: false, message: `Network error: ${msg}` };
+  }
+}
+
+// ==========================================
+// DATA MAPPING & ASYNC OPERATIONS
+// ==========================================
+
+export async function fetchCoursesFromSupabase(): Promise<Subject[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from('courses')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error || !data) {
+      console.warn('Failed to fetch courses from Supabase:', error);
+      return null;
+    }
+
+    return data.map(row => ({
+      id: row.id,
+      title: row.title,
+      description: row.description || '',
+      color: row.color || '#4F46E5',
+      icon: row.icon_name || 'BookOpen',
+      createdAt: new Date(row.created_at).getTime(),
+      updatedAt: new Date(row.updated_at || row.created_at).getTime(),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertCourseInSupabase(subject: Subject): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('courses').upsert({
+      id: subject.id,
+      title: subject.title,
+      description: subject.description,
+      color: subject.color,
+      icon_name: subject.icon,
+      updated_at: new Date().toISOString(),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteCourseFromSupabase(id: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('courses').delete().eq('id', id);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    let query = client.from('lectures').select('*').order('created_at', { ascending: false });
+    if (courseId) {
+      query = query.eq('course_id', courseId);
+    }
+
+    const { data, error } = await query;
+    if (error || !data) {
+      console.warn('Failed to fetch lectures from Supabase:', error);
+      return null;
+    }
+
+    return data.map(row => ({
+      id: row.id,
+      subjectId: row.course_id,
+      title: row.title,
+      lecture_summary: row.lecture_summary || '',
+      tldr_points: row.tldr_points || [],
+      custom_notes: row.custom_notes || [],
+      attachments: row.attachments || [],
+      questions: row.questions || [],
+      difficulty: row.difficulty || 'medium',
+      language: row.language || 'ar',
+      createdAt: new Date(row.created_at).getTime(),
+      updatedAt: new Date(row.updated_at || row.created_at).getTime(),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertLectureInSupabase(quiz: Quiz): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('lectures').upsert({
+      id: quiz.id,
+      course_id: quiz.subjectId,
+      title: quiz.title,
+      lecture_summary: quiz.lecture_summary,
+      tldr_points: quiz.tldr_points || [],
+      custom_notes: quiz.custom_notes || [],
+      attachments: quiz.attachments || [],
+      questions: quiz.questions || [],
+      difficulty: quiz.difficulty,
+      language: quiz.language,
+      updated_at: new Date().toISOString(),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteLectureFromSupabase(id: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('lectures').delete().eq('id', id);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('quiz_attempts').insert({
+      id: att.id,
+      quiz_id: att.quizId,
+      timestamp: att.timestamp,
+      total_questions: att.totalQuestions,
+      score: att.score,
+      accuracy: att.accuracy,
+      time_spent_seconds: att.timeSpentSeconds,
+      user_answers: att.userAnswers,
+      missed_question_ids: att.missedQuestionIds,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchAttemptsFromSupabase(quizId?: string): Promise<QuizAttempt[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    let query = client.from('quiz_attempts').select('*').order('timestamp', { ascending: false });
+    if (quizId) {
+      query = query.eq('quiz_id', quizId);
+    }
+
+    const { data, error } = await query;
+    if (error || !data) return null;
+
+    return data.map(row => ({
+      id: row.id,
+      quizId: row.quiz_id,
+      timestamp: Number(row.timestamp),
+      totalQuestions: row.total_questions,
+      score: row.score,
+      accuracy: row.accuracy,
+      timeSpentSeconds: row.time_spent_seconds,
+      userAnswers: row.user_answers || [],
+      missedQuestionIds: row.missed_question_ids || [],
+    }));
+  } catch {
+    return null;
+  }
+}

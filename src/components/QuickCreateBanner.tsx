@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Sparkles, ArrowRight, FileText, Zap, Copy } from 'lucide-react';
+import { CequLogo } from './CequLogo';
 
 interface QuickCreateBannerProps {
   onOpenSmartPrompt: () => void;
@@ -30,8 +31,8 @@ export const QuickCreateBanner: React.FC<QuickCreateBannerProps> = ({
       <div className="relative z-10 max-w-3xl">
         {/* Badge */}
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-blue-200 mb-4">
-          <Zap className="w-3.5 h-3.5 text-blue-400 fill-blue-400" />
-          <span>{isArabic ? 'مولد الاختبارات والملخصات الفوري' : 'Instant AI Study Deck Generator'}</span>
+          <CequLogo className="w-3.5 h-3.5 text-blue-400" />
+          <span>{isArabic ? 'منصة cequ للاختبارات والملخصات الذكية' : 'cequ Intelligent Study & Quiz Engine'}</span>
         </div>
 
         {/* Title */}

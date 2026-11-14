@@ -1,4 +1,13 @@
-import { Subject, Quiz, QuizAttempt, StudyTask } from '../types/quiz';
+import { Subject, Quiz, QuizAttempt, StudyTask, LectureNoteItem, LectureAttachment } from '../types/quiz';
+import {
+  upsertCourseInSupabase,
+  deleteCourseFromSupabase,
+  upsertLectureInSupabase,
+  deleteLectureFromSupabase,
+  insertAttemptInSupabase,
+  isSupabaseConfigured,
+} from './supabaseClient';
+import { matchIconFromTitle } from './iconService';
 
 const SUBJECTS_KEY = 'smartquiz_subjects_v1';
 const QUIZZES_KEY = 'smartquiz_quizzes_v1';
@@ -291,6 +300,9 @@ export const storageService = {
     };
     subjects.push(newSubject);
     localStorage.setItem(SUBJECTS_KEY, JSON.stringify(subjects));
+    if (isSupabaseConfigured()) {
+      upsertCourseInSupabase(newSubject).catch(console.warn);
+    }
     return newSubject;
   },
 
@@ -304,7 +316,17 @@ export const storageService = {
       updatedAt: Date.now(),
     };
     localStorage.setItem(SUBJECTS_KEY, JSON.stringify(subjects));
+    if (isSupabaseConfigured()) {
+      upsertCourseInSupabase(subjects[index]).catch(console.warn);
+    }
     return subjects[index];
+  },
+
+  autoAssignSubjectIcon(id: string): Subject | null {
+    const subject = this.getSubjects().find(s => s.id === id);
+    if (!subject) return null;
+    const newIcon = matchIconFromTitle(subject.title);
+    return this.updateSubject(id, { icon: newIcon });
   },
 
   deleteSubject(id: string): void {
@@ -314,6 +336,10 @@ export const storageService = {
     // Also cascade delete quizzes and attempts
     const quizzes = this.getQuizzes().filter(q => q.subjectId !== id);
     localStorage.setItem(QUIZZES_KEY, JSON.stringify(quizzes));
+
+    if (isSupabaseConfigured()) {
+      deleteCourseFromSupabase(id).catch(console.warn);
+    }
   },
 
   getQuizzes(subjectId?: string): Quiz[] {
@@ -350,7 +376,77 @@ export const storageService = {
     };
     quizzes.unshift(newQuiz);
     localStorage.setItem(QUIZZES_KEY, JSON.stringify(quizzes));
+    if (isSupabaseConfigured()) {
+      upsertLectureInSupabase(newQuiz).catch(console.warn);
+    }
     return newQuiz;
+  },
+
+  updateQuiz(id: string, updates: Partial<Quiz>): Quiz | null {
+    const quizzes = this.getQuizzes();
+    const index = quizzes.findIndex(q => q.id === id);
+    if (index === -1) return null;
+    quizzes[index] = {
+      ...quizzes[index],
+      ...updates,
+      updatedAt: Date.now(),
+    };
+    localStorage.setItem(QUIZZES_KEY, JSON.stringify(quizzes));
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_quiz_updated', { detail: { quizId: id } }));
+    } catch {}
+    if (isSupabaseConfigured()) {
+      upsertLectureInSupabase(quizzes[index]).catch(console.warn);
+    }
+    return quizzes[index];
+  },
+
+  addLectureNote(quizId: string, note: Omit<LectureNoteItem, 'id' | 'createdAt'>): Quiz | null {
+    const quiz = this.getQuiz(quizId);
+    if (!quiz) return null;
+    const custom_notes = quiz.custom_notes ? [...quiz.custom_notes] : [];
+    const newNote: LectureNoteItem = {
+      ...note,
+      id: 'note-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 6),
+      createdAt: new Date().toISOString(),
+    };
+    custom_notes.unshift(newNote);
+    return this.updateQuiz(quizId, { custom_notes });
+  },
+
+  deleteLectureNote(quizId: string, noteId: string): Quiz | null {
+    const quiz = this.getQuiz(quizId);
+    if (!quiz || !quiz.custom_notes) return null;
+    const custom_notes = quiz.custom_notes.filter(n => n.id !== noteId);
+    return this.updateQuiz(quizId, { custom_notes });
+  },
+
+  addLectureAttachment(quizId: string, attachment: Omit<LectureAttachment, 'id' | 'createdAt'>): Quiz | null {
+    const quiz = this.getQuiz(quizId);
+    if (!quiz) return null;
+    const attachments = quiz.attachments ? [...quiz.attachments] : [];
+    const newAttachment: LectureAttachment = {
+      ...attachment,
+      id: 'attch-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 6),
+      createdAt: new Date().toISOString(),
+    };
+    attachments.unshift(newAttachment);
+    return this.updateQuiz(quizId, { attachments });
+  },
+
+  deleteLectureAttachment(quizId: string, attachmentId: string): Quiz | null {
+    const quiz = this.getQuiz(quizId);
+    if (!quiz || !quiz.attachments) return null;
+    const attachments = quiz.attachments.filter(a => a.id !== attachmentId);
+    return this.updateQuiz(quizId, { attachments });
+  },
+
+  updateLectureSummary(quizId: string, summary: string, tldr_points?: string[]): Quiz | null {
+    const updates: Partial<Quiz> = { lecture_summary: summary };
+    if (tldr_points !== undefined) {
+      updates.tldr_points = tldr_points;
+    }
+    return this.updateQuiz(quizId, updates);
   },
 
   deleteQuiz(id: string): void {
@@ -360,6 +456,10 @@ export const storageService = {
     // Cascade delete attempts for this quiz
     const attempts = this.getAttempts().filter(a => a.quizId !== id);
     localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
+
+    if (isSupabaseConfigured()) {
+      deleteLectureFromSupabase(id).catch(console.warn);
+    }
   },
 
   getAttempts(quizId?: string): QuizAttempt[] {
@@ -390,6 +490,9 @@ export const storageService = {
     };
     attempts.unshift(newAttempt);
     localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
+    if (isSupabaseConfigured()) {
+      insertAttemptInSupabase(newAttempt).catch(console.warn);
+    }
     return newAttempt;
   },
 

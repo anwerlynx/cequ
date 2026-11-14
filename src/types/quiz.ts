@@ -1,6 +1,22 @@
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type Language = 'ar' | 'en';
 
+export type LectureNoteTag = 'important' | 'tip' | 'formula';
+
+export interface LectureNoteItem {
+  id: string;
+  tag: LectureNoteTag; // 'important' = 🔥 هام للامتحان | 'tip' = 💡 فكرة / ملاحظة | 'formula' = 📐 قانون / قاعدة
+  text: string;
+  createdAt: string;
+}
+
+export interface LectureAttachment {
+  id: string;
+  dataUrl: string; // Compressed WebP/JPEG data URL (canvas compressed)
+  caption: string;
+  createdAt: string;
+}
+
 export interface Question {
   id: string;
   question_text: string;
@@ -14,6 +30,9 @@ export interface Quiz {
   subjectId: string;
   title: string;
   lecture_summary: string;
+  tldr_points?: string[]; // Quick bullet takeaways
+  custom_notes?: LectureNoteItem[];
+  attachments?: LectureAttachment[];
   questions: Question[];
   difficulty: Difficulty;
   language: Language;
