@@ -68,12 +68,19 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   const clampedY = Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
 
   return (
-    <div
-      ref={menuRef}
-      dir={isArabic ? 'rtl' : 'ltr'}
-      style={{ top: `${clampedY}px`, left: `${clampedX}px` }}
-      className="fixed z-60 w-56 rounded-xl bg-white border border-zinc-200/90 shadow-lg shadow-zinc-950/5 py-1.5 text-xs text-zinc-800 animate-slide-up-fade font-sans select-none"
-    >
+    <>
+      {/* Mobile Touch Backdrop */}
+      <div
+        className="fixed inset-0 z-59 md:hidden bg-zinc-950/20 backdrop-blur-2xs"
+        onClick={onClose}
+      />
+
+      <div
+        ref={menuRef}
+        dir={isArabic ? 'rtl' : 'ltr'}
+        style={{ top: `${clampedY}px`, left: `${clampedX}px` }}
+        className="fixed z-60 w-56 rounded-xl bg-white border border-zinc-200/90 shadow-lg shadow-zinc-950/5 py-1.5 text-xs text-zinc-800 animate-slide-up-fade font-sans select-none"
+      >
       {title && (
         <div className="px-3 py-1.5 border-b border-zinc-100 text-[11px] font-semibold text-zinc-400 truncate max-w-full">
           {title}
@@ -158,5 +165,6 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         </button>
       </div>
     </div>
+  </>
   );
 };

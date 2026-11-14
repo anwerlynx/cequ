@@ -47,11 +47,11 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-70 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-70 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
     >
       <div
         dir={isArabic ? 'rtl' : 'ltr'}
-        className="relative bg-white rounded-xl max-w-md w-full border border-zinc-200/90 shadow-xl overflow-hidden flex flex-col"
+        className="relative bg-white rounded-xl max-w-md w-full max-h-[85dvh] border border-zinc-200/90 shadow-xl overflow-hidden flex flex-col"
       >
         {/* Header */}
         <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50">

@@ -351,20 +351,20 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           </div>
         </header>
 
-        <main className="max-w-3xl mx-auto px-4 py-8 sm:py-10 w-full space-y-6">
+        <main className="max-w-3xl mx-auto px-3.5 py-6 sm:px-4 sm:py-10 w-full space-y-4 sm:space-y-6">
           {/* Score Header Card */}
-          <div className="p-6 sm:p-8 rounded-xl bg-white border border-zinc-200/80 shadow-xs text-center space-y-4">
+          <div className="p-4 sm:p-8 rounded-xl bg-white border border-zinc-200/80 shadow-xs text-center space-y-3 sm:space-y-4">
             <div>
-              <span className="text-5xl sm:text-6xl font-bold tracking-tight text-zinc-900">
+              <span className="text-4xl sm:text-6xl font-bold tracking-tight text-zinc-900">
                 {completedAttempt.accuracy}%
               </span>
-              <p className="text-xs text-zinc-500 font-medium uppercase tracking-wider mt-1">
+              <p className="text-[11px] sm:text-xs text-zinc-500 font-medium uppercase tracking-wider mt-1">
                 {completedAttempt.score} / {completedAttempt.totalQuestions} {appIsArabic ? 'إجابات صحيحة' : 'correct answers'}
               </p>
             </div>
 
             <div className="max-w-md mx-auto">
-              <h2 className="text-lg sm:text-xl font-semibold text-zinc-900">
+              <h2 className="text-base sm:text-xl font-semibold text-zinc-900">
                 {completedAttempt.accuracy >= 80
                   ? (appIsArabic ? 'أداء ممتاز ومتقن! 🏆' : 'Excellent Mastery! 🏆')
                   : completedAttempt.accuracy >= 50
@@ -379,32 +379,32 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-3 gap-3 max-w-sm mx-auto pt-2 border-t border-zinc-100 text-center">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-sm mx-auto pt-2 border-t border-zinc-100 text-center">
               <div>
-                <span className="text-[11px] text-zinc-400 block">{appIsArabic ? 'الصحيحة' : 'Correct'}</span>
-                <span className="text-base font-semibold text-emerald-700">{completedAttempt.score}</span>
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 block">{appIsArabic ? 'الصحيحة' : 'Correct'}</span>
+                <span className="text-sm sm:text-base font-semibold text-emerald-700">{completedAttempt.score}</span>
               </div>
               <div>
-                <span className="text-[11px] text-zinc-400 block">{appIsArabic ? 'الخاطئة' : 'Incorrect'}</span>
-                <span className="text-base font-semibold text-rose-700">{completedAttempt.totalQuestions - completedAttempt.score}</span>
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 block">{appIsArabic ? 'الخاطئة' : 'Incorrect'}</span>
+                <span className="text-sm sm:text-base font-semibold text-rose-700">{completedAttempt.totalQuestions - completedAttempt.score}</span>
               </div>
               <div>
-                <span className="text-[11px] text-zinc-400 block">{appIsArabic ? 'الوقت' : 'Time'}</span>
-                <span className="text-base font-semibold text-zinc-800">{formatTime(completedAttempt.timeSpentSeconds)}</span>
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 block">{appIsArabic ? 'الوقت' : 'Time'}</span>
+                <span className="text-sm sm:text-base font-semibold text-zinc-800">{formatTime(completedAttempt.timeSpentSeconds)}</span>
               </div>
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-3">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 pt-2 sm:pt-3">
               {hasMissed && (
                 <button
                   onClick={handleRetakeMissed}
-                  className="btn-tactile-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-amber-900 border-amber-300/80 bg-amber-50/70 hover:bg-amber-100/70 cursor-pointer"
+                  className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-4 rounded-lg text-xs font-medium text-amber-900 border-amber-300/80 bg-amber-50/70 hover:bg-amber-100/70 cursor-pointer flex-1 sm:flex-none"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
                   <span>
                     {appIsArabic
-                      ? `إعادة الخاطئة فقط (${completedAttempt.missedQuestionIds.length})`
+                      ? `إعادة الخاطئة (${completedAttempt.missedQuestionIds.length})`
                       : `Retake Missed (${completedAttempt.missedQuestionIds.length})`}
                   </span>
                 </button>
@@ -412,18 +412,18 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
               <button
                 onClick={() => handleRetakeFull(true)}
-                className="btn-tactile-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium cursor-pointer"
+                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4 rounded-lg text-xs font-medium cursor-pointer flex-1 sm:flex-none"
               >
                 <Shuffle className="w-3.5 h-3.5" />
-                <span>{appIsArabic ? 'إعادة الاختبار (عشوائي)' : 'Retake (Shuffle)'}</span>
+                <span>{appIsArabic ? 'إعادة (عشوائي)' : 'Retake (Shuffle)'}</span>
               </button>
 
               <button
                 onClick={() => onViewSummary(quiz)}
-                className="btn-tactile-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer"
+                className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg text-xs font-medium cursor-pointer flex-1 sm:flex-none"
               >
                 <BookOpen className="w-3.5 h-3.5 text-zinc-500" />
-                <span>{appIsArabic ? 'ملخص المحاضرة' : 'Lecture Notes'}</span>
+                <span>{appIsArabic ? 'الملخص' : 'Notes'}</span>
               </button>
             </div>
           </div>
@@ -646,28 +646,28 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       </header>
 
       {/* 2. Central Question Card */}
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-center animate-quiz-slide-in">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-8 flex flex-col justify-center animate-quiz-slide-in">
         <div>
           {/* Question Title & Tag */}
-          <div className="mb-5 text-start">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-[11px] font-medium text-zinc-500 px-2 py-0.5 rounded bg-zinc-100">
+          <div className="mb-3.5 sm:mb-5 text-start">
+            <div className="flex items-center gap-2 mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-[11px] font-medium text-zinc-500 px-2 py-0.5 rounded bg-zinc-100">
                 {quiz.title}
               </span>
-              <span className="text-[11px] text-zinc-400">
+              <span className="text-[10px] sm:text-[11px] text-zinc-400">
                 {feedbackMode === 'end'
                   ? (quizIsArabic ? 'وضع الاختبار' : 'Exam Mode')
                   : (quizIsArabic ? 'وضع التدريب الفوري' : 'Instant Practice')}
               </span>
             </div>
 
-            <h1 dir="auto" className="text-lg sm:text-xl font-semibold text-zinc-900 leading-relaxed">
+            <h1 dir="auto" className="text-base sm:text-xl font-semibold text-zinc-900 leading-snug sm:leading-relaxed">
               {currentQuestion.question_text}
             </h1>
           </div>
 
           {/* 3. Tactile Option Rows */}
-          <div className="space-y-2.5 sm:space-y-3">
+          <div className="space-y-2 sm:space-y-3">
             {currentQuestion.options.map((optionText, optIndex) => {
               const letter = optionLetters[optIndex] || `${optIndex + 1}`;
               const isSelected = selectedOption === optIndex;
@@ -711,20 +711,20 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                   key={optIndex}
                   disabled={feedbackMode === 'instant' && isAnswerSubmitted}
                   onClick={() => handleSelectOption(optIndex)}
-                  className={`w-full text-start px-4 py-3.5 rounded-xl transition-all text-sm sm:text-base flex items-center justify-between group focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900 cursor-pointer ${cardClasses} ${animationClass}`}
+                  className={`w-full text-start px-3 py-2.5 sm:px-4 sm:py-3.5 rounded-lg sm:rounded-xl transition-all text-xs sm:text-base flex items-center justify-between group focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900 cursor-pointer ${cardClasses} ${animationClass}`}
                 >
-                  <div className="flex items-center gap-3.5 flex-1">
-                    <span className={`kbd-keycap flex-shrink-0 ${badgeClasses}`}>
+                  <div className="flex items-center gap-2.5 sm:gap-3.5 flex-1">
+                    <span className={`kbd-keycap flex-shrink-0 text-[10px] sm:text-xs min-w-5 h-5 sm:min-w-5.5 sm:h-5.5 ${badgeClasses}`}>
                       {letter}
                     </span>
 
-                    <span dir="auto" className={`text-sm sm:text-base leading-relaxed ${textClasses}`}>
+                    <span dir="auto" className={`text-xs sm:text-base leading-relaxed ${textClasses}`}>
                       {optionText}
                     </span>
                   </div>
 
                   {/* Status Indicator Icon */}
-                  <div className="flex items-center gap-2 flex-shrink-0 ms-3">
+                  <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 ms-2 sm:ms-3">
                     {feedbackMode === 'instant' && isAnswerSubmitted ? (
                       isCorrectAnswer ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
@@ -744,7 +744,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
           {/* 4. Explanation Box (Clean Callout) */}
           {feedbackMode === 'instant' && isAnswerSubmitted && (
-            <div className="mt-4 p-4 rounded-xl bg-zinc-100/90 border border-zinc-200 text-zinc-800 text-sm animate-slide-up-fade text-start space-y-1.5">
+            <div className="mt-3.5 sm:mt-4 p-3.5 sm:p-4 rounded-xl bg-zinc-100/90 border border-zinc-200 text-zinc-800 text-xs sm:text-sm animate-slide-up-fade text-start space-y-1 sm:space-y-1.5">
               <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900">
                 {selectedOption === currentQuestion.correct_index ? (
                   <>
@@ -767,7 +767,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       </main>
 
       {/* 5. Bottom Navigation Bar */}
-      <footer className="sticky bottom-0 bg-white/95 backdrop-blur-xs border-t border-zinc-200/80 py-3 px-4 sm:px-8 z-20">
+      <footer className="sticky bottom-0 bg-white/95 backdrop-blur-xs border-t border-zinc-200/80 py-2.5 sm:py-3 px-3 sm:px-8 z-20">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 font-normal">
             {feedbackMode === 'end' ? (
@@ -795,7 +795,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               <button
                 onClick={handleExamNext}
                 disabled={selectedOption === null}
-                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 px-6 py-2 rounded-lg text-xs sm:text-sm font-medium cursor-pointer"
+                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none"
               >
                 <span>
                   {isLastQuestion
@@ -808,14 +808,14 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               <button
                 onClick={handleSubmitInstantAnswer}
                 disabled={selectedOption === null}
-                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 px-6 py-2 rounded-lg text-xs sm:text-sm font-medium cursor-pointer"
+                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none"
               >
                 <span>{quizIsArabic ? 'تأكيد الإجابة' : 'Submit Answer'}</span>
               </button>
             ) : (
               <button
                 onClick={handleNextInstantQuestion}
-                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 px-6 py-2 rounded-lg text-xs sm:text-sm font-medium cursor-pointer"
+                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none"
               >
                 <span>
                   {isLastQuestion

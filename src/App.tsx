@@ -25,6 +25,7 @@ export function App() {
   const [filterQuestionIds, setFilterQuestionIds] = useState<string[] | undefined>(undefined);
   const [initialShuffle, setInitialShuffle] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [smartPromptSubject, setSmartPromptSubject] = useState<Subject | null>(null);
 
   // Modals state
@@ -135,7 +136,7 @@ export function App() {
 
   return (
     <div className={`min-h-screen bg-canvas-subtle text-zinc-900 ${isArabic ? 'font-arabic' : 'font-sans'}`}>
-      {/* Sleek Collapsible Sidebar (Desktop) */}
+      {/* Sleek Collapsible Sidebar (Desktop) & Slide-Over Drawer (Mobile) */}
       {currentView !== 'quiz' && (
         <Sidebar
           currentNav={currentNav}
@@ -151,6 +152,8 @@ export function App() {
           onToggleLanguage={toggleLanguage}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapsed={() => setIsSidebarCollapsed(prev => !prev)}
+          isMobileOpen={isMobileDrawerOpen}
+          onCloseMobile={() => setIsMobileDrawerOpen(false)}
         />
       )}
 
@@ -172,6 +175,7 @@ export function App() {
               onNavigateHome={handleNavigateHome}
               onOpenCreateSubject={() => setIsCreateSubjectOpen(true)}
               onOpenSearch={() => setIsSearchOpen(true)}
+              onToggleMobileMenu={() => setIsMobileDrawerOpen(prev => !prev)}
               language={language}
               onToggleLanguage={toggleLanguage}
             />

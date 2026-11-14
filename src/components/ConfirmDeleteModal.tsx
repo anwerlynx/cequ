@@ -34,11 +34,11 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-70 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-70 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
     >
       <div
         dir={isArabic ? 'rtl' : 'ltr'}
-        className="relative bg-white rounded-xl max-w-sm w-full border border-zinc-200/90 shadow-xl overflow-hidden p-5 space-y-4"
+        className="relative bg-white rounded-xl max-w-sm w-full border border-zinc-200/90 shadow-xl overflow-hidden p-4 sm:p-5 space-y-3.5 sm:space-y-4"
       >
         <div className="flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center flex-shrink-0">

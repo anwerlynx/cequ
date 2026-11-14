@@ -93,6 +93,18 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
     return { valid: false, count: 0, error: parsed.error };
   }, [aiOutput]);
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   // Mode 1 Handlers
@@ -272,41 +284,48 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-fade-in">
-      <div className="relative bg-white rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-5 animate-fade-in"
+    >
+      <div className="relative bg-white rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[90dvh] sm:max-h-[90vh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
         {/* A. Header & Mode Switcher */}
-        <div className="px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50 flex-shrink-0">
-          <div className="flex items-center gap-2.5">
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50 flex-shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <span
               className="w-2.5 h-2.5 rounded-full flex-shrink-0"
               style={{ backgroundColor: subject.color || '#18181b' }}
             />
-            <h2 dir="auto" className="text-sm font-bold text-zinc-900 truncate">
+            <h2 dir="auto" className="text-xs sm:text-sm font-bold text-zinc-900 truncate">
               {subject.title}
             </h2>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             {/* Mode Switcher Segmented Control */}
             <div className="segmented-control">
               <button
                 type="button"
                 onClick={() => setStudioMode('bridge')}
-                className={`px-3 py-1 text-xs cursor-pointer transition-all ${
+                className={`px-2.5 sm:px-3 py-1 text-xs cursor-pointer transition-all ${
                   studioMode === 'bridge' ? 'segmented-pill-active' : 'segmented-pill-inactive'
                 }`}
               >
-                <span>{isArabic ? '🔗 البرومبت الذكي' : '🔗 Smart Prompt'}</span>
+                <span>{isArabic ? '🔗 البرومبت' : '🔗 Prompt'}</span>
+                <span className="hidden sm:inline">{isArabic ? ' الذكي' : ' Smart'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setStudioMode('agent')}
-                className={`px-3 py-1 text-xs cursor-pointer transition-all ${
+                className={`px-2.5 sm:px-3 py-1 text-xs cursor-pointer transition-all ${
                   studioMode === 'agent' ? 'segmented-pill-active' : 'segmented-pill-inactive'
                 }`}
               >
-                <span>{isArabic ? '⚡ تحليل تلقائي (AI Agent)' : '⚡ AI Agent'}</span>
+                <span>{isArabic ? '⚡ تلقائي' : '⚡ AI Agent'}</span>
+                <span className="hidden sm:inline">{isArabic ? ' (AI)' : ''}</span>
               </button>
             </div>
 
@@ -320,7 +339,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         </div>
 
         {/* B. Compact Shared Configuration Bar */}
-        <div className="p-4 bg-zinc-50/80 border-b border-zinc-200/80 space-y-3 flex-shrink-0">
+        <div className="p-3 sm:p-4 bg-zinc-50/80 border-b border-zinc-200/80 space-y-2.5 sm:space-y-3 flex-shrink-0">
           {/* Row 1: Full-width Title Input */}
           <div>
             <input

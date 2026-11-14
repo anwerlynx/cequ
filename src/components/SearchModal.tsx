@@ -84,8 +84,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-start justify-center pt-20 sm:pt-28 px-4 animate-fade-in">
-      <div className="relative bg-white rounded-xl max-w-2xl w-full border border-zinc-200/90 shadow-xs overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-24 px-3 sm:px-4 animate-fade-in">
+      <div className="relative bg-white rounded-xl max-w-2xl w-full max-h-[85dvh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
         {/* Search Input Bar */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-zinc-100">
           <Search className="w-4 h-4 text-zinc-400 flex-shrink-0" />

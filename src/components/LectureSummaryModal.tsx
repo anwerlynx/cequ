@@ -315,6 +315,18 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
     return () => window.removeEventListener('paste', handlePaste);
   }, [isOpen, currentQuiz, activeTab, handleProcessImageFile]);
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   // ALL HOOKS FINISHED: Early return if modal is closed or quiz is null
   if (!isOpen || !currentQuiz) return null;
   const quiz = currentQuiz;
@@ -409,38 +421,41 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
 
   return (
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fade-in"
     >
-      <div className="relative bg-white rounded-xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
+      <div className="relative bg-white rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[90dvh] sm:max-h-[90vh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
         {/* Top Header Bar */}
         <div
           dir={appIsArabic ? 'rtl' : 'ltr'}
-          className="px-5 py-3.5 border-b border-zinc-200/80 flex items-center justify-between bg-zinc-50/60 flex-shrink-0"
+          className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-zinc-200/80 flex items-center justify-between bg-zinc-50/60 flex-shrink-0"
         >
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shadow-2xs flex-shrink-0">
               📓
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
-                  {appIsArabic ? 'دفتر ومفاهيم المحاضرة' : 'Lecture Notebook & Summary'}
+                <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                  {appIsArabic ? 'دفتر المحاضرة' : 'Lecture Notebook'}
                 </span>
                 <span className="text-zinc-300">•</span>
-                <span className="text-xs text-zinc-500 font-medium">
+                <span className="text-[11px] sm:text-xs text-zinc-500 font-medium">
                   {quiz.questions.length} {appIsArabic ? 'أسئلة' : 'Questions'}
                 </span>
               </div>
-              <h3 dir="auto" className="text-sm sm:text-base font-bold text-zinc-900 line-clamp-1">
+              <h3 dir="auto" className="text-xs sm:text-base font-bold text-zinc-900 truncate">
                 {quiz.title}
               </h3>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
             {activeTab === 'summary' && !isEditingSummary && (
               <button
                 onClick={handleCopySummary}
@@ -463,50 +478,51 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
         {/* Tab Navigation Strip (Segmented Control) */}
         <div
           dir={appIsArabic ? 'rtl' : 'ltr'}
-          className="px-5 py-2.5 bg-zinc-50/30 border-b border-zinc-200/70 flex items-center justify-between gap-3 flex-wrap flex-shrink-0"
+          className="px-3.5 sm:px-5 py-2 bg-zinc-50/30 border-b border-zinc-200/70 flex items-center justify-between gap-2 flex-wrap flex-shrink-0"
         >
           <div className="segmented-control">
             <button
               type="button"
               onClick={() => setActiveTab('summary')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 text-xs cursor-pointer ${
                 activeTab === 'summary' ? 'segmented-pill-active' : 'segmented-pill-inactive'
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>{appIsArabic ? 'الملخص والمفاهيم' : 'Summary & Notes'}</span>
+              <span>{appIsArabic ? 'الملخص' : 'Summary'}</span>
+              <span className="hidden sm:inline">{appIsArabic ? ' والمفاهيم' : ' & Notes'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('notes')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 text-xs cursor-pointer ${
                 activeTab === 'notes' ? 'segmented-pill-active' : 'segmented-pill-inactive'
               }`}
             >
               <Flame className="w-3.5 h-3.5 text-amber-500" />
               <span>
-                {appIsArabic ? `ملاحظات الامتحان (${notesCount})` : `Exam Notes (${notesCount})`}
+                {appIsArabic ? `ملاحظات (${notesCount})` : `Notes (${notesCount})`}
               </span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('attachments')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 text-xs cursor-pointer ${
                 activeTab === 'attachments' ? 'segmented-pill-active' : 'segmented-pill-inactive'
               }`}
             >
               <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
               <span>
-                {appIsArabic ? `المرفقات والصور (${attachmentsCount})` : `Attachments (${attachmentsCount})`}
+                {appIsArabic ? `مرفقات (${attachmentsCount})` : `Media (${attachmentsCount})`}
               </span>
             </button>
           </div>
 
           {/* Quick Notice Banner if recently compressed */}
           {lastCompressedNotice && (
-            <div className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 animate-slide-up-fade">
+            <div className="text-[10px] sm:text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 animate-slide-up-fade">
               {lastCompressedNotice}
             </div>
           )}

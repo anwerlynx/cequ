@@ -70,19 +70,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   });
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-3.5 py-4 sm:px-6 sm:py-6 md:px-8 space-y-4 sm:space-y-6">
       {/* 1. Header - Clean without redundant subtitles */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200/80">
-        <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-zinc-200/80">
+        <h1 className="text-lg sm:text-2xl font-bold text-zinc-900 tracking-tight">
           {filterType === 'mistakes'
             ? (isArabic ? 'بنك الأخطاء والأسئلة المتعثرة' : 'Mistakes Bank & Review')
             : (isArabic ? 'المكتبة والمواد الدراسية' : 'Study Sets & Library')}
         </h1>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             onClick={() => onOpenSmartPrompt(subjects[0])}
-            className="btn-tactile-primary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="btn-tactile-primary h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
           >
             <Zap className="w-3.5 h-3.5 text-zinc-300" />
             <span>{isArabic ? 'اختبار ذكي عبر البرومبت' : 'Smart Prompt Quiz'}</span>
@@ -90,7 +90,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           <button
             onClick={onOpenCreateSubject}
-            className="btn-tactile-secondary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="btn-tactile-secondary h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
           >
             <Plus className="w-4 h-4 text-zinc-500" />
             <span>{isArabic ? 'مادة جديدة' : 'New Subject'}</span>
@@ -99,11 +99,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       </div>
 
       {/* 2. Sleek Filter & Search Bar with Segmented Control */}
-      <div className="p-3.5 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
-        <div className="flex flex-col sm:flex-row items-center gap-2.5">
+      <div className="p-3 sm:p-3.5 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5 sm:space-y-3">
+        <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-2.5">
           {/* Search Input */}
           <div className="relative flex-1 w-full">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-3 right-3 rtl:right-3 rtl:left-auto ltr:left-3 ltr:right-auto" />
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-2.5 sm:top-3 right-3 rtl:right-3 rtl:left-auto ltr:left-3 ltr:right-auto" />
             <input
               type="text"
               value={searchQuery}

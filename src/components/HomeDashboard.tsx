@@ -113,25 +113,25 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-3.5 py-4 sm:px-6 sm:py-6 md:px-8 space-y-4 sm:space-y-6">
       {/* Clean, Compact Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200/80">
-        <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-zinc-200/80">
+        <h1 className="text-lg sm:text-2xl font-bold text-zinc-900 tracking-tight">
           {isArabic ? 'المواد والمحاضرات الدراسية' : 'My Courses & Lectures'}
         </h1>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             onClick={onOpenCreateSubject}
-            className="btn-tactile-secondary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="btn-tactile-secondary h-9 sm:h-10 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
           >
-            <Plus className="w-4 h-4 text-zinc-500" />
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-500" />
             <span>{isArabic ? 'مادة جديدة' : 'New Subject'}</span>
           </button>
 
           <button
             onClick={() => onOpenSmartPrompt(subjects[0])}
-            className="btn-tactile-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="btn-tactile-primary h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
           >
             <Zap className="w-3.5 h-3.5 text-zinc-300" />
             <span>{isArabic ? 'اختبار ذكي عبر البرومبت' : 'Smart Prompt Quiz'}</span>
@@ -141,21 +141,21 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
       {/* 3-Column Subject Cards Grid */}
       {subjects.length === 0 ? (
-        <div className="p-12 text-center rounded-xl bg-white border border-dashed border-zinc-300 space-y-3">
-          <BookOpen className="w-10 h-10 text-zinc-300 mx-auto" />
+        <div className="p-8 sm:p-12 text-center rounded-xl bg-white border border-dashed border-zinc-300 space-y-3">
+          <BookOpen className="w-9 h-9 sm:w-10 sm:h-10 text-zinc-300 mx-auto" />
           <h3 className="text-sm font-semibold text-zinc-800">
             {isArabic ? 'لا توجد مواد دراسية بعد' : 'No courses created yet'}
           </h3>
           <button
             onClick={onOpenCreateSubject}
-            className="btn-tactile-primary px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-2"
+            className="btn-tactile-primary h-9 px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-2"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{isArabic ? 'إنشاء مادة الآن' : 'Create Subject Now'}</span>
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {subjects.map(subject => {
             const stats = storageService.getSubjectStats(subject.id);
             const isRenaming = renamingSubjectId === subject.id;
@@ -169,7 +169,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   }
                 }}
                 onContextMenu={(e) => handleOpenContextMenu(subject, e)}
-                className="group relative bg-white rounded-xl border border-zinc-200/90 p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
+                className="group relative bg-white rounded-xl border border-zinc-200/90 p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
               >
                 <div>
                   {/* Card Header */}
@@ -181,7 +181,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       >
                         <DynamicIcon name={subject.icon} className="w-3.5 h-3.5 text-white" />
                       </div>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600">
+                      <span className="text-[11px] sm:text-xs font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600">
                         {stats.totalQuizzes} {isArabic ? 'محاضرات' : 'lectures'}
                       </span>
                     </div>
@@ -190,7 +190,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     <button
                       type="button"
                       onClick={(e) => handleOpenContextMenu(subject, e)}
-                      className="opacity-60 group-hover:opacity-100 transition-opacity p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                      className="opacity-70 group-hover:opacity-100 transition-opacity p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
                       title={isArabic ? 'خيارات المادة (كليك يمين)' : 'Course options (right-click)'}
                     >
                       <MoreVertical className="w-4 h-4" />
@@ -201,7 +201,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   {isRenaming ? (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="my-2.5"
+                      className="my-2"
                     >
                       <input
                         ref={renameInputRef}
@@ -213,7 +213,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           if (e.key === 'Escape') setRenamingSubjectId(null);
                         }}
                         onBlur={() => handleSaveRename(subject.id)}
-                        className="w-full px-2.5 py-1 text-base font-bold text-zinc-900 bg-white border border-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
+                        className="w-full px-2.5 py-1 text-sm sm:text-base font-bold text-zinc-900 bg-white border border-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
                       />
                       <p className="text-[10px] text-zinc-400 mt-1">
                         {isArabic ? 'اضغط Enter للحفظ أو Esc للإلغاء' : 'Press Enter to save, Esc to cancel'}
@@ -222,7 +222,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   ) : (
                     <h3
                       dir="auto"
-                      className="text-base font-bold text-zinc-900 tracking-tight my-3 text-start line-clamp-2"
+                      className="text-sm sm:text-base font-bold text-zinc-900 tracking-tight my-2 sm:my-3 text-start line-clamp-2"
                     >
                       {subject.title}
                     </h3>
@@ -230,12 +230,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 </div>
 
                 {/* Footer Controls with Tactile Buttons */}
-                <div className="pt-3.5 border-t border-zinc-100 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500 font-medium">
+                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-xs">
+                  <span className="text-zinc-500 font-medium text-[11px] sm:text-xs">
                     {stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'}
                     {stats.avgMastery > 0 && (
-                      <span className="text-zinc-400 ms-1.5">
-                        • {isArabic ? `دقة ${stats.avgMastery}%` : `${stats.avgMastery}% mastery`}
+                      <span className="text-zinc-400 ms-1 sm:ms-1.5">
+                        • {isArabic ? `${stats.avgMastery}%` : `${stats.avgMastery}%`}
                       </span>
                     )}
                   </span>
@@ -247,13 +247,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                         e.stopPropagation();
                         onOpenSmartPrompt(subject);
                       }}
-                      className="btn-tactile-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      className="btn-tactile-secondary h-8 sm:h-8.5 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       title={isArabic ? 'إضافة اختبار ذكي لهذه المادة' : 'Add Smart Quiz'}
                     >
-                      <span>⚡ {isArabic ? 'إضافة اختبار' : 'Add Quiz'}</span>
+                      <span>⚡ {isArabic ? 'اختبار' : 'Add'}</span>
                     </button>
 
-                    <span className="btn-tactile-primary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1">
+                    <span className="btn-tactile-primary h-8 sm:h-8.5 px-3 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center">
                       <span>{isArabic ? 'فتح' : 'Open'}</span>
                     </span>
                   </div>

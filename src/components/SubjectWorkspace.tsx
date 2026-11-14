@@ -122,7 +122,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-3.5 py-4 sm:px-6 sm:py-6 md:px-8 space-y-4 sm:space-y-6">
       {/* Back button */}
       <div>
         <button
@@ -135,40 +135,40 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
       </div>
 
       {/* Subject Header Banner */}
-      <div className="p-5 sm:p-6 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="flex items-center gap-3.5 flex-1">
+      <div className="p-4 sm:p-6 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5">
+        <div className="flex items-center gap-3 sm:gap-3.5 flex-1">
           <div
-            className="w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 font-bold text-base shadow-xs"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 font-bold text-base shadow-xs"
             style={{ backgroundColor: subject.color || '#18181b' }}
           >
-            <DynamicIcon name={subject.icon} className="w-5 h-5 text-white" />
+            <DynamicIcon name={subject.icon} className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-white" />
           </div>
 
           <div>
-            <div className="flex items-center gap-2 flex-wrap mb-0.5">
-              <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-0.5">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
                 {isArabic ? 'مادة دراسية' : 'Course Workspace'}
               </span>
               <span className="text-zinc-300">•</span>
-              <span className="text-xs text-zinc-500 font-medium">
+              <span className="text-[11px] sm:text-xs text-zinc-500 font-medium">
                 {stats.totalQuizzes} {isArabic ? 'محاضرات' : 'lectures'} ({stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'})
               </span>
             </div>
 
-            <h1 dir="auto" className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+            <h1 dir="auto" className="text-lg sm:text-2xl font-bold text-zinc-900 tracking-tight">
               {subject.title}
             </h1>
           </div>
         </div>
 
         {/* Header Right Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto">
           {stats.avgMastery > 0 && (
-            <div className="px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-200/80 text-start">
-              <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
+            <div className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-zinc-50 border border-zinc-200/80 text-start">
+              <span className="text-[9px] sm:text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
                 {isArabic ? 'الإتقان' : 'Mastery'}
               </span>
-              <span className="text-sm font-bold text-zinc-900">
+              <span className="text-xs sm:text-sm font-bold text-zinc-900">
                 {stats.avgMastery}%
               </span>
             </div>
@@ -176,7 +176,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
           <button
             onClick={onOpenSmartPrompt}
-            className="btn-tactile-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="btn-tactile-primary h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 md:flex-none"
           >
             <Zap className="w-3.5 h-3.5 text-zinc-300" />
             <span>{isArabic ? 'اختبار ذكي عبر البرومبت' : 'Smart Prompt Quiz'}</span>
@@ -211,14 +211,14 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
       {activeTab === 'lectures' && (
         <div className="space-y-3">
           {quizzes.length === 0 ? (
-            <div className="p-12 text-center rounded-xl bg-white border border-dashed border-zinc-300 space-y-3">
-              <FileQuestion className="w-10 h-10 text-zinc-300 mx-auto" />
+            <div className="p-8 sm:p-12 text-center rounded-xl bg-white border border-dashed border-zinc-300 space-y-3">
+              <FileQuestion className="w-9 h-9 sm:w-10 sm:h-10 text-zinc-300 mx-auto" />
               <h3 className="text-sm font-semibold text-zinc-800">
                 {isArabic ? 'لا توجد محاضرات محفوظة بعد في هذه المادة' : 'No lectures or quizzes added yet'}
               </h3>
               <button
                 onClick={onOpenSmartPrompt}
-                className="btn-tactile-primary px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-2"
+                className="btn-tactile-primary h-9 px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-2"
               >
                 <Zap className="w-3.5 h-3.5" />
                 <span>{isArabic ? 'إنشاء أول محاضرة واختبار' : 'Create First Lecture Quiz'}</span>
@@ -238,23 +238,23 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                 <div
                   key={quiz.id}
                   onContextMenu={(e) => handleOpenLectureContextMenu(quiz, e)}
-                  className="group p-4 sm:p-5 rounded-xl bg-white border border-zinc-200/90 hover:border-zinc-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="group p-3.5 sm:p-5 rounded-xl bg-white border border-zinc-200/90 hover:border-zinc-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4"
                 >
                   <div className="flex-1 min-w-0">
                     {/* Ordered Lecture Tag & Metadata */}
-                    <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-100 text-zinc-800">
+                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1.5">
+                      <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-100 text-zinc-800">
                         {isArabic ? `المحاضرة ${index + 1}` : `Lecture ${index + 1}`}
                       </span>
 
-                      <span className="text-[11px] text-zinc-500 font-medium">
+                      <span className="text-[10px] sm:text-[11px] text-zinc-500 font-medium">
                         {quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'}
                       </span>
 
                       <span className="text-zinc-300">•</span>
 
                       {/* Attempts count */}
-                      <span className="text-[11px] text-zinc-500 font-medium">
+                      <span className="text-[10px] sm:text-[11px] text-zinc-500 font-medium">
                         {quizAttempts.length === 0
                           ? (isArabic ? 'لم يُختبر بعد' : 'Not tested yet')
                           : (isArabic ? `تم الاختبار ${quizAttempts.length} مرات` : `Tested ${quizAttempts.length} times`)}
@@ -264,7 +264,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                       {bestScore !== null && (
                         <>
                           <span className="text-zinc-300">•</span>
-                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
+                          <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded ${
                             bestScore >= 80
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-zinc-100 text-zinc-700'
@@ -278,7 +278,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                       {quiz.custom_notes && quiz.custom_notes.length > 0 && (
                         <>
                           <span className="text-zinc-300">•</span>
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70 inline-flex items-center gap-1">
+                          <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70 inline-flex items-center gap-1">
                             <span>💡</span>
                             <span>{quiz.custom_notes.length} {isArabic ? 'ملاحظات' : 'notes'}</span>
                           </span>
@@ -288,7 +288,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                       {quiz.attachments && quiz.attachments.length > 0 && (
                         <>
                           <span className="text-zinc-300">•</span>
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200/70 inline-flex items-center gap-1">
+                          <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200/70 inline-flex items-center gap-1">
                             <span>🖼️</span>
                             <span>{quiz.attachments.length} {isArabic ? 'مرفقات' : 'attachments'}</span>
                           </span>
@@ -309,25 +309,25 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                             if (e.key === 'Escape') setRenamingQuizId(null);
                           }}
                           onBlur={() => handleSaveRename(quiz.id)}
-                          className="w-full px-2.5 py-1 text-base font-bold text-zinc-900 bg-white border border-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
+                          className="w-full px-2.5 py-1 text-sm sm:text-base font-bold text-zinc-900 bg-white border border-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
                         />
                         <p className="text-[10px] text-zinc-400 mt-1">
                           {isArabic ? 'اضغط Enter للحفظ أو Esc للإلغاء' : 'Press Enter to save, Esc to cancel'}
                         </p>
                       </div>
                     ) : (
-                      <h3 dir="auto" className="text-base font-bold text-zinc-900 text-start truncate">
+                      <h3 dir="auto" className="text-sm sm:text-base font-bold text-zinc-900 text-start truncate">
                         {quiz.title}
                       </h3>
                     )}
                   </div>
 
                   {/* Actions Buttons with Tactile Classes */}
-                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap w-full md:w-auto pt-2.5 md:pt-0 border-t border-zinc-100 md:border-0 justify-end">
                     {/* Open Notebook */}
                     <button
                       onClick={() => onViewSummary(quiz)}
-                      className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      className="btn-tactile-secondary h-8.5 sm:h-9 px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                       title={isArabic ? 'فتح دفتر وملخص ومرفقات المحاضرة' : 'Open Lecture Notebook & Summary'}
                     >
                       <BookOpen className="w-3.5 h-3.5 text-zinc-500" />
@@ -338,7 +338,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                     {hasMissed && (
                       <button
                         onClick={() => onStartQuiz(quiz, latestAttempt.missedQuestionIds)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer flex items-center gap-1"
+                        className="h-8.5 sm:h-9 px-2.5 sm:px-3 rounded-lg text-xs font-semibold border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer flex items-center justify-center gap-1"
                         title={isArabic ? 'إعادة الأسئلة الخاطئة فقط' : 'Retake Missed Only'}
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
@@ -349,7 +349,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                     {/* Practice Again (Shuffle) Button */}
                     <button
                       onClick={() => onStartQuiz(quiz, undefined, true)}
-                      className="btn-tactile-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      className="btn-tactile-primary h-8.5 sm:h-9 px-3 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
                       title={isArabic ? 'بدء الاختبار بترتيب عشوائي' : 'Practice with Shuffled Questions'}
                     >
                       <Shuffle className="w-3.5 h-3.5" />
@@ -363,7 +363,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                     {/* Context Menu Trigger */}
                     <button
                       onClick={(e) => handleOpenLectureContextMenu(quiz, e)}
-                      className="opacity-70 group-hover:opacity-100 transition-opacity p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                      className="w-8.5 h-8.5 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
                       title={isArabic ? 'خيارات المحاضرة (كليك يمين)' : 'Lecture options (right-click)'}
                     >
                       <MoreVertical className="w-4 h-4" />

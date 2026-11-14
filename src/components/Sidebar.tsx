@@ -8,7 +8,8 @@ import {
   Globe,
   Plus,
   MoreVertical,
-  Database
+  Database,
+  X
 } from 'lucide-react';
 import { Subject } from '../types/quiz';
 import { CequLogo } from './CequLogo';
@@ -35,6 +36,8 @@ interface SidebarProps {
   onToggleLanguage: () => void;
   isCollapsed: boolean;
   onToggleCollapsed: () => void;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -51,6 +54,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleLanguage,
   isCollapsed,
   onToggleCollapsed,
+  isMobileOpen = false,
+  onCloseMobile,
 }) => {
   const isArabic = language === 'ar';
 
@@ -125,253 +130,315 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isConnectedToSupabase = isSupabaseConfigured();
 
-  return (
+  // Helper to render sidebar inner content
+  const renderSidebarBody = (collapsed: boolean, isMobile: boolean) => (
     <>
-      <aside
-        className={`fixed top-0 bottom-0 z-40 bg-white border-e border-zinc-200/80 transition-all duration-300 hidden md:flex flex-col justify-between ${
-          isArabic ? 'right-0' : 'left-0'
-        } ${isCollapsed ? 'w-20' : 'w-64'}`}
-      >
-        {/* Top Branding & Search */}
-        <div className="flex-1 flex flex-col min-h-0">
-          {/* Header */}
-          <div
-            className={`${
-              isCollapsed
-                ? 'py-3.5 px-2 flex flex-col items-center gap-2'
-                : 'h-16 flex items-center justify-between px-4'
-            } border-b border-zinc-100 flex-shrink-0`}
+      {/* Top Branding & Search */}
+      <div className="flex-1 flex flex-col min-h-0">
+        {/* Header */}
+        <div
+          className={`${
+            collapsed
+              ? 'py-3.5 px-2 flex flex-col items-center gap-2'
+              : 'h-14 sm:h-16 flex items-center justify-between px-4'
+          } border-b border-zinc-100 flex-shrink-0`}
+        >
+          <button
+            onClick={() => {
+              onSelectNav('home');
+              if (isMobile) onCloseMobile?.();
+            }}
+            className={`flex items-center gap-2.5 overflow-hidden text-start focus:outline-none cursor-pointer group ${
+              collapsed ? 'justify-center' : ''
+            }`}
           >
-            <button
-              onClick={() => onSelectNav('home')}
-              className={`flex items-center gap-2.5 overflow-hidden text-start focus:outline-none cursor-pointer group ${
-                isCollapsed ? 'justify-center' : ''
-              }`}
-            >
-              <div className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center text-white flex-shrink-0 p-1.5 transition-colors">
-                <CequLogo className="w-full h-full text-white" />
+            <div className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center text-white flex-shrink-0 p-1.5 transition-colors shadow-2xs">
+              <CequLogo className="w-full h-full text-white" />
+            </div>
+            {!collapsed && (
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-lg text-zinc-900 tracking-tight lowercase">
+                  cequ
+                </span>
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
+                  AI
+                </span>
               </div>
-              {!isCollapsed && (
-                <div className="flex items-center gap-1.5">
-                  <span className="font-semibold text-lg text-zinc-900 tracking-tight lowercase">
-                    cequ
-                  </span>
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
-                    AI
-                  </span>
-                </div>
-              )}
-            </button>
+            )}
+          </button>
 
+          {!isMobile ? (
             <button
               onClick={onToggleCollapsed}
               className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors hidden md:block cursor-pointer"
-              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              {isCollapsed ? (
+              {collapsed ? (
                 <ChevronRight className={`w-4 h-4 ${isArabic ? 'rotate-180' : ''}`} />
               ) : (
                 <ChevronLeft className={`w-4 h-4 ${isArabic ? 'rotate-180' : ''}`} />
               )}
             </button>
-          </div>
-
-          {/* Search Box */}
-          <div className="p-3 pb-2 flex-shrink-0">
+          ) : (
             <button
-              onClick={onOpenSearch}
-              className={`cursor-pointer transition-colors ${
-                isCollapsed
-                  ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg text-zinc-400 bg-zinc-50 border border-zinc-200/80 hover:bg-zinc-100'
-                  : 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-normal text-zinc-400 bg-zinc-50 border border-zinc-200/80 hover:border-zinc-300 hover:text-zinc-600'
-              }`}
-              title="Search (Ctrl + K)"
+              onClick={onCloseMobile}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+              title={isArabic ? 'إغلاق القائمة' : 'Close menu'}
             >
-              <div className="flex items-center gap-2">
-                <Search className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" />
-                {!isCollapsed && <span>{isArabic ? 'بحث سريع...' : 'Search...'}</span>}
-              </div>
-              {!isCollapsed && (
-                <kbd className="kbd-keycap text-[10px]">
-                  Ctrl+K
-                </kbd>
-              )}
-            </button>
-          </div>
-
-          {/* Main Nav Items */}
-          <nav className="px-3 space-y-1 flex-shrink-0">
-            <button
-              onClick={() => onSelectNav('home')}
-              className={`transition-colors cursor-pointer ${
-                isCollapsed
-                  ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg'
-                  : 'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm'
-              } ${
-                currentNav === 'home' && !selectedSubjectId
-                  ? 'bg-zinc-900/[0.06] text-zinc-950 font-semibold border border-zinc-200/70 shadow-2xs'
-                  : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900'
-              }`}
-              title={isArabic ? 'جميع المواد' : 'All Subjects'}
-            >
-              <Home className="w-4 h-4 flex-shrink-0 text-zinc-500" />
-              {!isCollapsed && <span>{isArabic ? 'جميع المواد' : 'All Subjects'}</span>}
-            </button>
-
-            <button
-              onClick={() => onSelectNav('mistakes')}
-              className={`transition-colors cursor-pointer ${
-                isCollapsed
-                  ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg'
-                  : 'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm'
-              } ${
-                currentNav === 'mistakes'
-                  ? 'bg-zinc-900/[0.06] text-zinc-950 font-semibold border border-zinc-200/70 shadow-2xs'
-                  : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900'
-              }`}
-              title={isArabic ? 'بنك الأخطاء' : 'Mistakes Bank'}
-            >
-              <RotateCcw className="w-4 h-4 flex-shrink-0 text-zinc-500" />
-              {!isCollapsed && <span>{isArabic ? 'بنك الأخطاء' : 'Mistakes Bank'}</span>}
-            </button>
-          </nav>
-
-          {/* Direct Subjects List Section */}
-          <div className="px-3 pt-4 pb-2 flex-1 flex flex-col min-h-0">
-            {!isCollapsed && (
-              <div className="flex items-center justify-between px-1 mb-1.5 flex-shrink-0">
-                <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                  {isArabic ? 'المواد الدراسية' : 'Courses & Subjects'}
-                </span>
-
-                <button
-                  onClick={onOpenCreateSubject}
-                  className="inline-flex items-center gap-1 p-1 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 text-[11px] font-medium transition-colors cursor-pointer"
-                  title={isArabic ? 'إضافة مادة' : 'New Subject'}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{isArabic ? 'جديد' : 'New'}</span>
-                </button>
-              </div>
-            )}
-
-            <div className="overflow-y-auto space-y-1 flex-1 pr-1">
-              {subjects.map(subject => {
-                const isSelected = selectedSubjectId === subject.id;
-                const isRenaming = renamingSubjectId === subject.id;
-
-                if (isRenaming && !isCollapsed) {
-                  return (
-                    <div key={subject.id} className="p-1">
-                      <input
-                        type="text"
-                        autoFocus
-                        value={renamingText}
-                        onChange={(e) => setRenamingText(e.target.value)}
-                        onBlur={() => handleSaveRename(subject.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleSaveRename(subject.id);
-                          if (e.key === 'Escape') setRenamingSubjectId(null);
-                        }}
-                        className="w-full px-2 py-1 text-xs rounded-md border border-zinc-900 focus:outline-none bg-white text-zinc-900 font-medium"
-                      />
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={subject.id}
-                    onContextMenu={(e) => handleOpenContextMenu(subject, e)}
-                    className={`group relative flex items-center justify-between rounded-lg transition-colors ${
-                      isSelected
-                        ? 'bg-zinc-900/[0.06] text-zinc-950 font-semibold border border-zinc-200/70 shadow-2xs'
-                        : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900'
-                    }`}
-                  >
-                    <button
-                      onClick={() => onSelectSubject(subject)}
-                      className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs text-start cursor-pointer flex-1 min-w-0 ${
-                        isCollapsed ? 'justify-center w-9 h-9 p-0 mx-auto' : ''
-                      }`}
-                      title={subject.title}
-                    >
-                      <div className="flex-shrink-0 text-zinc-700">
-                        <DynamicIcon name={subject.icon} className="w-3.5 h-3.5" style={{ color: subject.color }} />
-                      </div>
-
-                      {!isCollapsed && (
-                        <span dir="auto" className="truncate flex-1 text-zinc-800 font-medium text-xs">
-                          {subject.title}
-                        </span>
-                      )}
-                    </button>
-
-                    {/* Hover ... Menu Button */}
-                    {!isCollapsed && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleOpenContextMenu(subject, e)}
-                        className="opacity-0 group-hover:opacity-100 p-1 text-zinc-400 hover:text-zinc-800 rounded transition-opacity me-1 cursor-pointer"
-                        title={isArabic ? 'خيارات المادة' : 'Subject options'}
-                      >
-                        <MoreVertical className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-
-              {subjects.length === 0 && !isCollapsed && (
-                <div className="py-3 px-2 text-center text-xs text-zinc-400">
-                  {isArabic ? 'لا توجد مواد مضافة بعد' : 'No subjects added yet'}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Section: Supabase Cloud & Language Switcher */}
-        <div className="p-3 border-t border-zinc-100 flex-shrink-0 space-y-1.5">
-          {/* Supabase Status Button */}
-          {onOpenSupabaseModal && (
-            <button
-              onClick={onOpenSupabaseModal}
-              className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors border ${
-                isConnectedToSupabase
-                  ? 'bg-emerald-50/70 border-emerald-200/70 text-emerald-800 hover:bg-emerald-100/70'
-                  : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
-              } ${isCollapsed ? 'justify-center p-2' : ''}`}
-              title={isConnectedToSupabase ? 'Supabase Connected' : 'Connect Supabase'}
-            >
-              <div className="flex items-center gap-2">
-                <Database className={`w-3.5 h-3.5 ${isConnectedToSupabase ? 'text-emerald-600' : 'text-zinc-400'}`} />
-                {!isCollapsed && (
-                  <span className="truncate">
-                    {isConnectedToSupabase ? 'Supabase Cloud' : (isArabic ? 'ربط السحابة' : 'Cloud Sync')}
-                  </span>
-                )}
-              </div>
-              {!isCollapsed && (
-                <span className={`w-2 h-2 rounded-full ${isConnectedToSupabase ? 'bg-emerald-500' : 'bg-zinc-300'}`} />
-              )}
+              <X className="w-5 h-5" />
             </button>
           )}
+        </div>
 
-          {/* Language Switcher */}
+        {/* Search Box */}
+        <div className="p-3 pb-2 flex-shrink-0">
           <button
-            onClick={onToggleLanguage}
-            className={`transition-colors cursor-pointer ${
-              isCollapsed
-                ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 border border-zinc-200/80'
-                : 'w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 border border-zinc-200/80'
+            onClick={() => {
+              onOpenSearch();
+              if (isMobile) onCloseMobile?.();
+            }}
+            className={`cursor-pointer transition-colors ${
+              collapsed
+                ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg text-zinc-400 bg-zinc-50 border border-zinc-200/80 hover:bg-zinc-100'
+                : 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-normal text-zinc-400 bg-zinc-50 border border-zinc-200/80 hover:border-zinc-300 hover:text-zinc-600'
             }`}
-            title={isArabic ? 'English (LTR)' : 'العربية (RTL)'}
+            title="Search (Ctrl + K)"
           >
-            <Globe className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
-            {!isCollapsed && <span>{isArabic ? 'English (LTR)' : 'العربية (RTL)'}</span>}
+            <div className="flex items-center gap-2">
+              <Search className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" />
+              {!collapsed && <span>{isArabic ? 'بحث سريع...' : 'Search...'}</span>}
+            </div>
+            {!collapsed && (
+              <kbd className="kbd-keycap text-[10px]">
+                Ctrl+K
+              </kbd>
+            )}
           </button>
         </div>
+
+        {/* Main Nav Items */}
+        <nav className="px-3 space-y-1 flex-shrink-0">
+          <button
+            onClick={() => {
+              onSelectNav('home');
+              if (isMobile) onCloseMobile?.();
+            }}
+            className={`transition-colors cursor-pointer ${
+              collapsed
+                ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg'
+                : 'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm'
+            } ${
+              currentNav === 'home' && !selectedSubjectId
+                ? 'bg-zinc-900/[0.06] text-zinc-950 font-semibold border border-zinc-200/70 shadow-2xs'
+                : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900'
+            }`}
+            title={isArabic ? 'جميع المواد' : 'All Subjects'}
+          >
+            <Home className="w-4 h-4 flex-shrink-0 text-zinc-500" />
+            {!collapsed && <span>{isArabic ? 'جميع المواد' : 'All Subjects'}</span>}
+          </button>
+
+          <button
+            onClick={() => {
+              onSelectNav('mistakes');
+              if (isMobile) onCloseMobile?.();
+            }}
+            className={`transition-colors cursor-pointer ${
+              collapsed
+                ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg'
+                : 'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm'
+            } ${
+              currentNav === 'mistakes'
+                ? 'bg-zinc-900/[0.06] text-zinc-950 font-semibold border border-zinc-200/70 shadow-2xs'
+                : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900'
+            }`}
+            title={isArabic ? 'بنك الأخطاء' : 'Mistakes Bank'}
+          >
+            <RotateCcw className="w-4 h-4 flex-shrink-0 text-zinc-500" />
+            {!collapsed && <span>{isArabic ? 'بنك الأخطاء' : 'Mistakes Bank'}</span>}
+          </button>
+        </nav>
+
+        {/* Direct Subjects List Section */}
+        <div className="px-3 pt-4 pb-2 flex-1 flex flex-col min-h-0">
+          {!collapsed && (
+            <div className="flex items-center justify-between px-1 mb-1.5 flex-shrink-0">
+              <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
+                {isArabic ? 'المواد الدراسية' : 'Courses & Subjects'}
+              </span>
+
+              <button
+                onClick={() => {
+                  onOpenCreateSubject();
+                  if (isMobile) onCloseMobile?.();
+                }}
+                className="inline-flex items-center gap-1 p-1 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 text-[11px] font-medium transition-colors cursor-pointer"
+                title={isArabic ? 'إضافة مادة' : 'New Subject'}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{isArabic ? 'جديد' : 'New'}</span>
+              </button>
+            </div>
+          )}
+
+          <div className="overflow-y-auto space-y-1 flex-1 pr-1">
+            {subjects.map(subject => {
+              const isSelected = selectedSubjectId === subject.id;
+              const isRenaming = renamingSubjectId === subject.id;
+
+              if (isRenaming && !collapsed) {
+                return (
+                  <div key={subject.id} className="p-1">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={renamingText}
+                      onChange={(e) => setRenamingText(e.target.value)}
+                      onBlur={() => handleSaveRename(subject.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveRename(subject.id);
+                        if (e.key === 'Escape') setRenamingSubjectId(null);
+                      }}
+                      className="w-full px-2 py-1 text-xs rounded-md border border-zinc-900 focus:outline-none bg-white text-zinc-900 font-medium"
+                    />
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={subject.id}
+                  onContextMenu={(e) => handleOpenContextMenu(subject, e)}
+                  className={`group relative flex items-center justify-between rounded-lg transition-colors ${
+                    isSelected
+                      ? 'bg-zinc-900/[0.06] text-zinc-950 font-semibold border border-zinc-200/70 shadow-2xs'
+                      : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900'
+                  }`}
+                >
+                  <button
+                    onClick={() => {
+                      onSelectSubject(subject);
+                      if (isMobile) onCloseMobile?.();
+                    }}
+                    className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs text-start cursor-pointer flex-1 min-w-0 ${
+                      collapsed ? 'justify-center w-9 h-9 p-0 mx-auto' : ''
+                    }`}
+                    title={subject.title}
+                  >
+                    <div className="flex-shrink-0 text-zinc-700">
+                      <DynamicIcon name={subject.icon} className="w-3.5 h-3.5" style={{ color: subject.color }} />
+                    </div>
+
+                    {!collapsed && (
+                      <span dir="auto" className="truncate flex-1 text-zinc-800 font-medium text-xs">
+                        {subject.title}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Context Menu Button */}
+                  {!collapsed && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenContextMenu(subject, e)}
+                      className="opacity-60 group-hover:opacity-100 p-1 text-zinc-400 hover:text-zinc-800 rounded transition-opacity me-1 cursor-pointer"
+                      title={isArabic ? 'خيارات المادة' : 'Subject options'}
+                    >
+                      <MoreVertical className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {subjects.length === 0 && !collapsed && (
+              <div className="py-3 px-2 text-center text-xs text-zinc-400">
+                {isArabic ? 'لا توجد مواد مضافة بعد' : 'No subjects added yet'}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Section: Supabase Cloud & Language Switcher */}
+      <div className="p-3 border-t border-zinc-100 flex-shrink-0 space-y-1.5">
+        {/* Supabase Status Button */}
+        {onOpenSupabaseModal && (
+          <button
+            onClick={() => {
+              onOpenSupabaseModal();
+              if (isMobile) onCloseMobile?.();
+            }}
+            className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors border ${
+              isConnectedToSupabase
+                ? 'bg-emerald-50/70 border-emerald-200/70 text-emerald-800 hover:bg-emerald-100/70'
+                : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
+            } ${collapsed ? 'justify-center p-2' : ''}`}
+            title={isConnectedToSupabase ? 'Supabase Connected' : 'Connect Supabase'}
+          >
+            <div className="flex items-center gap-2">
+              <Database className={`w-3.5 h-3.5 ${isConnectedToSupabase ? 'text-emerald-600' : 'text-zinc-400'}`} />
+              {!collapsed && (
+                <span className="truncate">
+                  {isConnectedToSupabase ? 'Supabase Cloud' : (isArabic ? 'ربط السحابة' : 'Cloud Sync')}
+                </span>
+              )}
+            </div>
+            {!collapsed && (
+              <span className={`w-2 h-2 rounded-full ${isConnectedToSupabase ? 'bg-emerald-500' : 'bg-zinc-300'}`} />
+            )}
+          </button>
+        )}
+
+        {/* Language Switcher */}
+        <button
+          onClick={onToggleLanguage}
+          className={`transition-colors cursor-pointer ${
+            collapsed
+              ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 border border-zinc-200/80'
+              : 'w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 border border-zinc-200/80'
+          }`}
+          title={isArabic ? 'English (LTR)' : 'العربية (RTL)'}
+        >
+          <Globe className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
+          {!collapsed && <span>{isArabic ? 'English (LTR)' : 'العربية (RTL)'}</span>}
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {/* 1. Desktop Persistent Sidebar */}
+      <aside
+        className={`fixed top-0 bottom-0 z-40 bg-white border-e border-zinc-200/80 transition-all duration-300 hidden md:flex flex-col justify-between ${
+          isArabic ? 'right-0' : 'left-0'
+        } ${isCollapsed ? 'w-20' : 'w-64'}`}
+      >
+        {renderSidebarBody(isCollapsed, false)}
+      </aside>
+
+      {/* 2. Mobile Drawer Backdrop */}
+      {isMobileOpen && (
+        <div
+          onClick={onCloseMobile}
+          className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-xs md:hidden animate-fade-in"
+        />
+      )}
+
+      {/* 3. Mobile Slide-Over Drawer */}
+      <aside
+        className={`fixed top-0 bottom-0 z-50 bg-white border-e border-zinc-200/80 transition-transform duration-300 ease-in-out flex flex-col justify-between w-72 max-w-[85vw] md:hidden shadow-2xl ${
+          isArabic ? 'right-0' : 'left-0'
+        } ${
+          isMobileOpen
+            ? 'translate-x-0'
+            : isArabic
+            ? 'translate-x-full'
+            : '-translate-x-full'
+        }`}
+      >
+        {renderSidebarBody(false, true)}
       </aside>
 
       {/* Context Menu */}
