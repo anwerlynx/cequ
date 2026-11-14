@@ -20,6 +20,7 @@ interface SupabaseModalProps {
 }
 
 const SQL_MIGRATION_SNIPPET = `-- Run this in your Supabase SQL Editor:
+-- 1. Courses Table
 CREATE TABLE IF NOT EXISTS public.courses (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS public.courses (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 2. Lectures Table
 CREATE TABLE IF NOT EXISTS public.lectures (
     id TEXT PRIMARY KEY,
     course_id TEXT NOT NULL REFERENCES public.courses(id) ON DELETE CASCADE,
@@ -45,6 +47,7 @@ CREATE TABLE IF NOT EXISTS public.lectures (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 3. Quiz Attempts Table
 CREATE TABLE IF NOT EXISTS public.quiz_attempts (
     id TEXT PRIMARY KEY,
     quiz_id TEXT NOT NULL REFERENCES public.lectures(id) ON DELETE CASCADE,
@@ -58,13 +61,36 @@ CREATE TABLE IF NOT EXISTS public.quiz_attempts (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 4. Study Tasks Table
+CREATE TABLE IF NOT EXISTS public.study_tasks (
+    id TEXT PRIMARY KEY,
+    day TEXT NOT NULL,
+    subject_id TEXT REFERENCES public.courses(id) ON DELETE SET NULL,
+    quiz_id TEXT REFERENCES public.lectures(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    target_questions INT DEFAULT 0,
+    completed BOOLEAN DEFAULT false,
+    time_estimated_minutes INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 5. Enable Row Level Security (RLS)
 ALTER TABLE public.courses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lectures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_tasks ENABLE ROW LEVEL SECURITY;
 
+-- 6. Grant API access to anon and authenticated roles
+GRANT ALL ON public.courses TO anon, authenticated;
+GRANT ALL ON public.lectures TO anon, authenticated;
+GRANT ALL ON public.quiz_attempts TO anon, authenticated;
+GRANT ALL ON public.study_tasks TO anon, authenticated;
+
+-- 7. Policies for public access
 CREATE POLICY "Allow public all access on courses" ON public.courses FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY "Allow public all access on lectures" ON public.lectures FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public all access on quiz_attempts" ON public.quiz_attempts FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);`;
+CREATE POLICY "Allow public all access on quiz_attempts" ON public.quiz_attempts FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public all access on study_tasks" ON public.study_tasks FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);`;
 
 export const SupabaseModal: React.FC<SupabaseModalProps> = ({
   isOpen,
@@ -145,24 +171,23 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
     setStatusMessage(null);
 
     try {
-      const subjects = storageService.getSubjects();
-      const quizzes = storageService.getQuizzes();
-
-      for (const s of subjects) {
-        await upsertCourseInSupabase(s);
-      }
-      for (const q of quizzes) {
-        await upsertLectureInSupabase(q);
-      }
+      const res = await storageService.syncAllToSupabase();
 
       setIsSyncing(false);
-      setStatusMessage({
-        text: isArabic
-          ? `تم رفع ${subjects.length} مواد و ${quizzes.length} محاضرات إلى Supabase بنجاح!`
-          : `Synced ${subjects.length} courses and ${quizzes.length} lectures to Supabase!`,
-        ok: true,
-      });
-      onSyncComplete?.();
+      if (res.success) {
+        setStatusMessage({
+          text: isArabic
+            ? `تم رفع كافة البيانات للسحابة بنجاح! (${res.counts.subjects} مواد، ${res.counts.quizzes} محاضرات، ${res.counts.attempts} محاولات اختبار، ${res.counts.tasks} مهام خطة دراسية)`
+            : `Synced all data! (${res.counts.subjects} courses, ${res.counts.quizzes} lectures, ${res.counts.attempts} attempts, ${res.counts.tasks} study tasks)`,
+          ok: true,
+        });
+        onSyncComplete?.();
+      } else {
+        setStatusMessage({
+          text: isArabic ? `تعذر المزامنة: ${res.error}` : `Sync failed: ${res.error}`,
+          ok: false,
+        });
+      }
     } catch (err: unknown) {
       setIsSyncing(false);
       const msg = err instanceof Error ? err.message : String(err);

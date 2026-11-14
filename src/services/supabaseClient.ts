@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import type { Subject, Quiz, QuizAttempt } from '../types/quiz';
+import type { Subject, Quiz, QuizAttempt, StudyTask } from '../types/quiz';
 
 const SUPABASE_CONFIG_KEY = 'cequ_supabase_config';
 
@@ -275,5 +275,174 @@ export async function fetchAttemptsFromSupabase(quizId?: string): Promise<QuizAt
     }));
   } catch {
     return null;
+  }
+}
+
+export async function fetchTasksFromSupabase(): Promise<StudyTask[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from('study_tasks')
+      .select('*')
+      .order('created_at', { ascending: true });
+
+    if (error || !data) return null;
+
+    return data.map(row => ({
+      id: row.id,
+      day: row.day,
+      subjectId: row.subject_id,
+      quizId: row.quiz_id,
+      title: row.title,
+      targetQuestions: row.target_questions || 0,
+      completed: !!row.completed,
+      timeEstimatedMinutes: row.time_estimated_minutes || 0,
+    }));
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertTaskInSupabase(task: StudyTask): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('study_tasks').upsert({
+      id: task.id,
+      day: task.day,
+      subject_id: task.subjectId || null,
+      quiz_id: task.quizId || null,
+      title: task.title,
+      target_questions: task.targetQuestions,
+      completed: task.completed,
+      time_estimated_minutes: task.timeEstimatedMinutes,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteTaskFromSupabase(id: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('study_tasks').delete().eq('id', id);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncAllLocalDataToSupabase(data: {
+  subjects: Subject[];
+  quizzes: Quiz[];
+  attempts: QuizAttempt[];
+  tasks: StudyTask[];
+}): Promise<{
+  success: boolean;
+  counts: { subjects: number; quizzes: number; attempts: number; tasks: number };
+  error?: string;
+}> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      success: false,
+      counts: { subjects: 0, quizzes: 0, attempts: 0, tasks: 0 },
+      error: 'Supabase client is not configured',
+    };
+  }
+
+  let subCount = 0;
+  let quizCount = 0;
+  let attCount = 0;
+  let taskCount = 0;
+
+  try {
+    // 1. Upsert Courses
+    if (data.subjects.length > 0) {
+      const courseRows = data.subjects.map(s => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        color: s.color,
+        icon_name: s.icon,
+        updated_at: new Date().toISOString(),
+      }));
+      const { error: cErr } = await client.from('courses').upsert(courseRows);
+      if (cErr) throw new Error(`Courses sync failed: ${cErr.message}`);
+      subCount = courseRows.length;
+    }
+
+    // 2. Upsert Lectures
+    if (data.quizzes.length > 0) {
+      const lectureRows = data.quizzes.map(q => ({
+        id: q.id,
+        course_id: q.subjectId,
+        title: q.title,
+        lecture_summary: q.lecture_summary,
+        tldr_points: q.tldr_points || [],
+        custom_notes: q.custom_notes || [],
+        attachments: q.attachments || [],
+        questions: q.questions || [],
+        difficulty: q.difficulty,
+        language: q.language,
+        updated_at: new Date().toISOString(),
+      }));
+      const { error: lErr } = await client.from('lectures').upsert(lectureRows);
+      if (lErr) throw new Error(`Lectures sync failed: ${lErr.message}`);
+      quizCount = lectureRows.length;
+    }
+
+    // 3. Upsert Attempts
+    if (data.attempts.length > 0) {
+      const attemptRows = data.attempts.map(a => ({
+        id: a.id,
+        quiz_id: a.quizId,
+        timestamp: a.timestamp,
+        total_questions: a.totalQuestions,
+        score: a.score,
+        accuracy: a.accuracy,
+        time_spent_seconds: a.timeSpentSeconds,
+        user_answers: a.userAnswers || [],
+        missed_question_ids: a.missedQuestionIds || [],
+      }));
+      const { error: aErr } = await client.from('quiz_attempts').upsert(attemptRows);
+      if (aErr) throw new Error(`Quiz attempts sync failed: ${aErr.message}`);
+      attCount = attemptRows.length;
+    }
+
+    // 4. Upsert Study Tasks
+    if (data.tasks.length > 0) {
+      const taskRows = data.tasks.map(t => ({
+        id: t.id,
+        day: t.day,
+        subject_id: t.subjectId || null,
+        quiz_id: t.quizId || null,
+        title: t.title,
+        target_questions: t.targetQuestions,
+        completed: t.completed,
+        time_estimated_minutes: t.timeEstimatedMinutes,
+      }));
+      const { error: tErr } = await client.from('study_tasks').upsert(taskRows);
+      if (tErr) throw new Error(`Study tasks sync failed: ${tErr.message}`);
+      taskCount = taskRows.length;
+    }
+
+    return {
+      success: true,
+      counts: { subjects: subCount, quizzes: quizCount, attempts: attCount, tasks: taskCount },
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      success: false,
+      counts: { subjects: subCount, quizzes: quizCount, attempts: attCount, tasks: taskCount },
+      error: msg,
+    };
   }
 }

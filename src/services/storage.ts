@@ -5,6 +5,9 @@ import {
   upsertLectureInSupabase,
   deleteLectureFromSupabase,
   insertAttemptInSupabase,
+  upsertTaskInSupabase,
+  deleteTaskFromSupabase,
+  syncAllLocalDataToSupabase,
   isSupabaseConfigured,
 } from './supabaseClient';
 import { matchIconFromTitle } from './iconService';
@@ -540,6 +543,10 @@ export const storageService = {
       t.id === taskId ? { ...t, completed: !t.completed } : t
     );
     localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    const target = tasks.find(t => t.id === taskId);
+    if (target && isSupabaseConfigured()) {
+      upsertTaskInSupabase(target).catch(console.warn);
+    }
     return tasks;
   },
 
@@ -551,12 +558,27 @@ export const storageService = {
     };
     tasks.push(newTask);
     localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    if (isSupabaseConfigured()) {
+      upsertTaskInSupabase(newTask).catch(console.warn);
+    }
     return newTask;
   },
 
   deleteStudyTask(taskId: string): void {
     const tasks = this.getStudyTasks().filter(t => t.id !== taskId);
     localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    if (isSupabaseConfigured()) {
+      deleteTaskFromSupabase(taskId).catch(console.warn);
+    }
+  },
+
+  async syncAllToSupabase() {
+    return syncAllLocalDataToSupabase({
+      subjects: this.getSubjects(),
+      quizzes: this.getQuizzes(),
+      attempts: this.getAttempts(),
+      tasks: this.getStudyTasks(),
+    });
   },
 
   generateWeeklyPlanFromSubjects(): StudyTask[] {
