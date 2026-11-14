@@ -95,10 +95,13 @@ export function HomeScreen({
     // Subscribe to real-time network and sync status
     const unsubscribe = subscribeToSyncStatus(status => {
       setSyncStatus(status);
+      if (!status.isSyncing) {
+        loadLocalData();
+      }
     });
 
     return unsubscribe;
-  }, []);
+  }, [currentUser]);
 
   const handleRefresh = async () => {
     setRefreshing(true);

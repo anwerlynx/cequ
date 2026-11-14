@@ -316,9 +316,12 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
     const remoteCourses = await fetchCoursesFromSupabase();
     if (remoteCourses && remoteCourses.length > 0) {
       const localCourses = await getLocalCourses();
-      // Merge by ID (remote overwrites older local, keeps newer local)
+      // Remove placeholder dummy courses so user sees only genuine Supabase data
+      const cleanLocal = localCourses.filter(
+        c => !c.id.startsWith('subj-ai-') && !c.id.startsWith('subj-os-') && !c.id.startsWith('subj-iot-')
+      );
       const mergedMap = new Map<string, Subject>();
-      localCourses.forEach(c => mergedMap.set(c.id, c));
+      cleanLocal.forEach(c => mergedMap.set(c.id, c));
       remoteCourses.forEach(c => mergedMap.set(c.id, c));
       const merged = Array.from(mergedMap.values());
       await AsyncStorage.setItem(COURSES_KEY, JSON.stringify(merged));
@@ -328,8 +331,11 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
     const remoteLectures = await fetchLecturesFromSupabase();
     if (remoteLectures && remoteLectures.length > 0) {
       const localLectures = await getLocalLectures();
+      const cleanLocal = localLectures.filter(
+        l => !l.id.startsWith('quiz-ai-') && !l.id.startsWith('quiz-os-')
+      );
       const mergedMap = new Map<string, Quiz>();
-      localLectures.forEach(l => mergedMap.set(l.id, l));
+      cleanLocal.forEach(l => mergedMap.set(l.id, l));
       remoteLectures.forEach(l => mergedMap.set(l.id, l));
       const merged = Array.from(mergedMap.values());
       await AsyncStorage.setItem(LECTURES_KEY, JSON.stringify(merged));
@@ -356,6 +362,15 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, message: `تعذرت المزامنة: ${msg}` };
   }
+}
+
+export async function cleanAndSyncUserFromSupabase(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(COURSES_KEY);
+    await AsyncStorage.removeItem(LECTURES_KEY);
+    await AsyncStorage.removeItem(ATTEMPTS_KEY);
+    await pullLatestFromSupabase();
+  } catch {}
 }
 
 // ----------------------------------------------------

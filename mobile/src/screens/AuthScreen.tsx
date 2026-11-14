@@ -21,9 +21,6 @@ import {
   Globe,
   ArrowLeft,
   ArrowRight,
-  Lock,
-  Mail,
-  User,
 } from 'lucide-react-native';
 
 interface AuthScreenProps {
@@ -46,7 +43,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
 
   const handleSignIn = async () => {
     if (!email.trim() || !password) {
-      setErrorMsg(isArabic ? 'يرجى كتابة البريد وكلمة المرور' : 'Please enter email and password');
+      setErrorMsg(isArabic ? 'يرجى كتابة البريد الإلكتروني وكلمة المرور' : 'Please enter email and password');
       return;
     }
 
@@ -75,7 +72,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
       return;
     }
     if (password.length < 6) {
-      setErrorMsg(isArabic ? 'كلمة المرور يجب أن لا تقل عن 6 أحرف' : 'Password must be at least 6 characters');
+      setErrorMsg(isArabic ? 'كلمة المرور يجب ألا تقل عن 6 أحرف' : 'Password must be at least 6 characters');
       return;
     }
 
@@ -98,27 +95,36 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.keyboardContainer}
+        style={styles.container}
       >
-        {/* Ambient Top Sky Glow */}
-        <View style={styles.ambientGlowTop} />
-        <View style={styles.ambientGlowBottom} />
+        {/* Ambient Top Glow (Matching Web App) */}
+        <View style={styles.ambientTopGlow} pointerEvents="none" />
+        <View style={styles.ambientBottomGlow} pointerEvents="none" />
 
-        {/* Top Bar */}
+        {/* Top Bar: Language & Guest Button */}
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={() => setLanguage(prev => (prev === 'ar' ? 'en' : 'ar'))}
             style={styles.langBtn}
+            activeOpacity={0.7}
           >
-            <Globe size={14} color="#a1a1aa" />
+            <Globe size={13} color="#a1a1aa" />
             <Text style={styles.langBtnText}>{isArabic ? 'English' : 'العربية'}</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={onContinueAsGuest} style={styles.guestLink}>
+          <TouchableOpacity
+            onPress={onContinueAsGuest}
+            style={styles.guestLink}
+            activeOpacity={0.7}
+          >
             <Text style={styles.guestLinkText}>
               {isArabic ? 'المتابعة كزائر (بدون حساب)' : 'Continue as Guest'}
             </Text>
-            {isArabic ? <ArrowLeft size={14} color="#71717a" /> : <ArrowRight size={14} color="#71717a" />}
+            {isArabic ? (
+              <ArrowLeft size={13} color="#71717a" />
+            ) : (
+              <ArrowRight size={13} color="#71717a" />
+            )}
           </TouchableOpacity>
         </View>
 
@@ -126,15 +132,16 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
           style={styles.scrollArea}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          {/* Main Auth Card */}
+          {/* Main 440px Auth Card (Exact Match to Web App) */}
           <View style={styles.authCard}>
-            {/* Logo */}
-            <View style={styles.logoContainer}>
-              <CequLogo size={36} color="#00bcff" />
+            {/* Logo Box */}
+            <View style={styles.logoBox}>
+              <CequLogo size={32} color="#ffffff" />
             </View>
 
-            {/* Brand Title */}
+            {/* Brand Title: cequ AI */}
             <View style={styles.brandRow}>
               <Text style={styles.brandTitle}>cequ</Text>
               <View style={styles.aiBadge}>
@@ -160,16 +167,19 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                 : 'Access your lecture notebooks, generated quizzes, and study planner across all your devices.'}
             </Text>
 
-            {/* Segmented 2 Tabs */}
+            {/* Segmented 2 Tabs Control */}
             <View style={styles.segmentedControl}>
               <TouchableOpacity
                 onPress={() => {
                   setTab('signin');
                   setErrorMsg(null);
                 }}
-                style={[styles.segBtn, tab === 'signin' && styles.segBtnActive]}
+                style={[styles.segTab, tab === 'signin' && styles.segTabActive]}
+                activeOpacity={0.8}
               >
-                <Text style={[styles.segBtnText, tab === 'signin' && styles.segBtnTextActive]}>
+                <Text
+                  style={[styles.segTabText, tab === 'signin' && styles.segTabTextActive]}
+                >
                   {isArabic ? 'تسجيل الدخول' : 'Sign In'}
                 </Text>
               </TouchableOpacity>
@@ -179,97 +189,99 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                   setTab('signup');
                   setErrorMsg(null);
                 }}
-                style={[styles.segBtn, tab === 'signup' && styles.segBtnActive]}
+                style={[styles.segTab, tab === 'signup' && styles.segTabActive]}
+                activeOpacity={0.8}
               >
-                <Text style={[styles.segBtnText, tab === 'signup' && styles.segBtnTextActive]}>
+                <Text
+                  style={[styles.segTabText, tab === 'signup' && styles.segTabTextActive]}
+                >
                   {isArabic ? 'إنشاء حساب جديد' : 'Sign Up'}
                 </Text>
               </TouchableOpacity>
             </View>
 
-            {/* Error Banner */}
+            {/* Error Notification Alert */}
             {errorMsg && (
               <View style={styles.errorAlert}>
-                <AlertCircle size={16} color="#f87171" />
+                <AlertCircle size={15} color="#fb7185" />
                 <Text style={styles.errorAlertText}>{errorMsg}</Text>
               </View>
             )}
 
-            {/* Inputs */}
-            <View style={styles.formContainer}>
+            {/* Form Fields */}
+            <View style={styles.form}>
               {tab === 'signup' && (
-                <View style={styles.inputWrap}>
+                <View style={styles.fieldWrap}>
                   <TextInput
-                    style={styles.inputField}
+                    style={styles.input}
                     placeholder={isArabic ? 'الاسم بالكامل (اختياري)' : 'Full Name (optional)'}
                     placeholderTextColor="#52525b"
                     value={fullName}
                     onChangeText={setFullName}
                     textAlign={isArabic ? 'right' : 'left'}
                   />
-                  <User size={16} color="#71717a" style={styles.inputIcon} />
                 </View>
               )}
 
-              <View style={styles.inputWrap}>
+              <View style={styles.fieldWrap}>
                 <TextInput
-                  style={styles.inputField}
+                  style={styles.input}
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
                   placeholder={isArabic ? 'البريد الإلكتروني' : 'Email address'}
                   placeholderTextColor="#52525b"
                   value={email}
                   onChangeText={setEmail}
                   textAlign={isArabic ? 'right' : 'left'}
                 />
-                <Mail size={16} color="#71717a" style={styles.inputIcon} />
               </View>
 
-              <View style={styles.inputWrap}>
+              <View style={styles.fieldWrap}>
                 <TextInput
-                  style={styles.inputField}
+                  style={styles.input}
                   secureTextEntry
                   placeholder={
-                    isArabic ? 'كلمة المرور (6 أحرف على الأقل)' : 'Password (min 6 chars)'
+                    isArabic ? 'كلمة المرور (6 أحرف على الأقل)' : 'Password (min 6 characters)'
                   }
                   placeholderTextColor="#52525b"
                   value={password}
                   onChangeText={setPassword}
                   textAlign={isArabic ? 'right' : 'left'}
                 />
-                <Lock size={16} color="#71717a" style={styles.inputIcon} />
               </View>
 
-              {/* Submit Button */}
+              {/* Submit Button (Shotbase Electric Blue #00bcff) */}
               <TouchableOpacity
                 onPress={tab === 'signin' ? handleSignIn : handleSignUp}
                 disabled={loading}
                 style={[styles.submitBtn, loading && styles.submitBtnDisabled]}
+                activeOpacity={0.85}
               >
                 {loading ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : tab === 'signin' ? (
-                  <View style={styles.btnContentRow}>
+                  <View style={styles.btnInner}>
+                    <LogIn size={16} color="#ffffff" />
                     <Text style={styles.submitBtnText}>
                       {isArabic ? 'تسجيل الدخول' : 'Sign In'}
                     </Text>
-                    <LogIn size={18} color="#ffffff" />
                   </View>
                 ) : (
-                  <View style={styles.btnContentRow}>
+                  <View style={styles.btnInner}>
+                    <UserPlus size={16} color="#ffffff" />
                     <Text style={styles.submitBtnText}>
                       {isArabic ? 'إنشاء الحساب' : 'Create Account'}
                     </Text>
-                    <UserPlus size={18} color="#ffffff" />
                   </View>
                 )}
               </TouchableOpacity>
 
-              {/* Toggle Tab Footer */}
-              <View style={styles.switchRow}>
+              {/* Quick Tab Switcher */}
+              <View style={styles.switchBox}>
                 {tab === 'signin' ? (
-                  <View style={styles.switchContent}>
-                    <Text style={styles.switchText}>
+                  <View style={styles.switchRow}>
+                    <Text style={styles.switchLabel}>
                       {isArabic ? 'ليس لديك حساب بعد؟ ' : "Don't have an account? "}
                     </Text>
                     <TouchableOpacity
@@ -278,14 +290,14 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                         setErrorMsg(null);
                       }}
                     >
-                      <Text style={styles.switchLink}>
-                        {isArabic ? 'إنشاء حساب جديد' : 'Sign up'}
+                      <Text style={styles.switchAction}>
+                        {isArabic ? 'إنشاء حساب جديد' : 'Sign up now'}
                       </Text>
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <View style={styles.switchContent}>
-                    <Text style={styles.switchText}>
+                  <View style={styles.switchRow}>
+                    <Text style={styles.switchLabel}>
                       {isArabic ? 'لديك حساب بالفعل؟ ' : 'Already have an account? '}
                     </Text>
                     <TouchableOpacity
@@ -294,16 +306,20 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                         setErrorMsg(null);
                       }}
                     >
-                      <Text style={styles.switchLink}>
-                        {isArabic ? 'تسجيل الدخول' : 'Sign in'}
+                      <Text style={styles.switchAction}>
+                        {isArabic ? 'تسجيل الدخول' : 'Sign In'}
                       </Text>
                     </TouchableOpacity>
                   </View>
                 )}
               </View>
 
-              {/* Guest link inside card */}
-              <TouchableOpacity onPress={onContinueAsGuest} style={styles.guestInlineBtn}>
+              {/* Guest Enter Link */}
+              <TouchableOpacity
+                onPress={onContinueAsGuest}
+                style={styles.guestInlineWrap}
+                activeOpacity={0.7}
+              >
                 <Text style={styles.guestInlineText}>
                   {isArabic ? 'أو تجربة المنصة مباشرة كزائر ←' : 'Or try platform as guest →'}
                 </Text>
@@ -311,8 +327,8 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
             </View>
           </View>
 
-          {/* Footer copyright */}
-          <Text style={styles.footerText}>
+          {/* Footer Copyright */}
+          <Text style={styles.footer}>
             © {new Date().getFullYear()} cequ AI —{' '}
             {isArabic ? 'جميع الحقوق محفوظة' : 'All rights reserved'}
           </Text>
@@ -327,25 +343,25 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#09090b',
   },
-  keyboardContainer: {
+  container: {
     flex: 1,
   },
-  ambientGlowTop: {
+  ambientTopGlow: {
     position: 'absolute',
-    top: -100,
-    left: '15%',
-    width: 320,
-    height: 240,
-    borderRadius: 160,
-    backgroundColor: 'rgba(0, 188, 255, 0.08)',
+    top: -80,
+    alignSelf: 'center',
+    width: 340,
+    height: 220,
+    borderRadius: 170,
+    backgroundColor: 'rgba(0, 188, 255, 0.12)',
   },
-  ambientGlowBottom: {
+  ambientBottomGlow: {
     position: 'absolute',
     bottom: -80,
-    right: '10%',
-    width: 280,
+    right: 20,
+    width: 260,
     height: 200,
-    borderRadius: 140,
+    borderRadius: 130,
     backgroundColor: 'rgba(99, 102, 241, 0.08)',
   },
   topBar: {
@@ -353,14 +369,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingBottom: 8,
+    zIndex: 10,
   },
   langBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#18181b',
+    backgroundColor: 'rgba(24, 24, 27, 0.7)',
     borderWidth: 1,
     borderColor: '#27272a',
     paddingHorizontal: 10,
@@ -375,7 +392,7 @@ const styles = StyleSheet.create({
   guestLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingVertical: 6,
     paddingHorizontal: 8,
   },
@@ -388,23 +405,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 20,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '85%',
   },
   authCard: {
     width: '100%',
-    maxWidth: 440,
-    backgroundColor: 'rgba(18, 18, 20, 0.95)',
+    maxWidth: 420,
+    backgroundColor: 'rgba(18, 18, 20, 0.92)',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#27272a',
-    padding: 24,
+    borderColor: 'rgba(255, 255, 255, 0.09)',
+    paddingHorizontal: 22,
+    paddingVertical: 28,
     alignItems: 'center',
   },
-  logoContainer: {
-    width: 58,
-    height: 58,
+  logoBox: {
+    width: 56,
+    height: 56,
     borderRadius: 16,
     backgroundColor: '#18181b',
     borderWidth: 1,
@@ -413,15 +433,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
     elevation: 8,
+    shadowColor: '#00bcff',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   brandTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     color: '#ffffff',
     letterSpacing: 0.5,
@@ -430,7 +454,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 188, 255, 0.15)',
     borderWidth: 1,
     borderColor: 'rgba(0, 188, 255, 0.3)',
-    borderRadius: 6,
+    borderRadius: 5,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
@@ -440,7 +464,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   headline: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '800',
     color: '#ffffff',
     marginBottom: 6,
@@ -452,7 +476,8 @@ const styles = StyleSheet.create({
     color: '#a1a1aa',
     textAlign: 'center',
     marginBottom: 20,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
+    maxWidth: 320,
   },
   segmentedControl: {
     flexDirection: 'row',
@@ -461,26 +486,26 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#27272a',
-    padding: 4,
-    marginBottom: 16,
+    padding: 3,
+    marginBottom: 18,
     gap: 4,
   },
-  segBtn: {
+  segTab: {
     flex: 1,
     paddingVertical: 9,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segBtnActive: {
+  segTabActive: {
     backgroundColor: '#27272a',
   },
-  segBtnText: {
+  segTabText: {
     fontSize: 12,
     fontWeight: '600',
     color: '#a1a1aa',
   },
-  segBtnTextActive: {
+  segTabTextActive: {
     color: '#ffffff',
     fontWeight: '700',
   },
@@ -488,56 +513,57 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    backgroundColor: 'rgba(244, 63, 94, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    borderRadius: 10,
-    padding: 10,
+    borderColor: 'rgba(244, 63, 94, 0.3)',
+    borderRadius: 12,
+    padding: 11,
     marginBottom: 14,
     gap: 8,
   },
   errorAlertText: {
     flex: 1,
     fontSize: 12,
-    color: '#f87171',
+    color: '#fda4af',
     textAlign: 'right',
+    lineHeight: 18,
   },
-  formContainer: {
+  form: {
     width: '100%',
     gap: 12,
   },
-  inputWrap: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    backgroundColor: '#141418',
+  fieldWrap: {
+    width: '100%',
+  },
+  input: {
+    height: 48,
+    width: '100%',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#27272a',
-    paddingHorizontal: 12,
-  },
-  inputField: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+    backgroundColor: '#18181b',
     color: '#ffffff',
-    fontSize: 13,
-  },
-  inputIcon: {
-    marginLeft: 4,
+    fontSize: 14,
+    paddingHorizontal: 14,
   },
   submitBtn: {
-    backgroundColor: '#4f46e5',
+    height: 48,
+    width: '100%',
     borderRadius: 12,
-    paddingVertical: 14,
+    backgroundColor: '#00bcff',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,
     elevation: 4,
+    shadowColor: '#00bcff',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
   },
   submitBtnDisabled: {
     opacity: 0.6,
   },
-  btnContentRow: {
+  btnInner: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 8,
@@ -547,24 +573,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  switchRow: {
+  switchBox: {
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 8,
   },
-  switchContent: {
+  switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  switchText: {
+  switchLabel: {
     fontSize: 12,
     color: '#a1a1aa',
   },
-  switchLink: {
+  switchAction: {
     fontSize: 12,
     color: '#00bcff',
     fontWeight: '700',
   },
-  guestInlineBtn: {
+  guestInlineWrap: {
     alignItems: 'center',
     paddingTop: 8,
   },
@@ -572,10 +598,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#71717a',
   },
-  footerText: {
+  footer: {
     fontSize: 11,
     color: '#52525b',
-    marginTop: 24,
+    marginTop: 22,
     textAlign: 'center',
   },
 });

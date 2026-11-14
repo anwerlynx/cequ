@@ -10,7 +10,11 @@ import { CourseWorkspaceScreen } from './src/screens/CourseWorkspaceScreen';
 import { LectureDetailScreen } from './src/screens/LectureDetailScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
 import { MistakesBankScreen } from './src/screens/MistakesBankScreen';
-import { initializeNetworkSync, pullLatestFromSupabase } from './src/services/storage';
+import {
+  initializeNetworkSync,
+  pullLatestFromSupabase,
+  cleanAndSyncUserFromSupabase,
+} from './src/services/storage';
 
 type ViewMode = 'home' | 'course_workspace' | 'lecture_detail' | 'quiz' | 'mistakes_global';
 
@@ -33,14 +37,16 @@ export default function App() {
     authService.getCurrentUser().then(user => {
       setCurrentUser(user);
       setAuthChecking(false);
+      if (user) {
+        cleanAndSyncUserFromSupabase().catch(() => {});
+      }
     });
 
     // 2. Listen to live auth changes (e.g. login, logout across sessions)
     const unsubscribeAuth = authService.onAuthStateChange(user => {
       setCurrentUser(user);
       if (user) {
-        // Pull latest user data from Supabase
-        pullLatestFromSupabase().catch(() => {});
+        cleanAndSyncUserFromSupabase().catch(() => {});
       }
     });
 
@@ -104,9 +110,9 @@ export default function App() {
       <View style={styles.container}>
         <StatusBar style="light" />
         <AuthScreen
-          onSuccess={user => {
+          onSuccess={async user => {
             setCurrentUser(user);
-            pullLatestFromSupabase().catch(() => {});
+            await cleanAndSyncUserFromSupabase();
           }}
           onContinueAsGuest={() => {
             setIsGuest(true);
