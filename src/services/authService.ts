@@ -94,13 +94,12 @@ export const authService = {
   },
 
   /**
-   * Sign Up with Email & Password
+   * Sign Up with Email & Password (Zero Email Confirmation, Instant Active Account)
    */
   async signUp(email: string, password: string, fullName?: string): Promise<{
     success: boolean;
     user?: AuthUser;
     error?: string;
-    confirmationRequired?: boolean;
   }> {
     const client = getSupabaseClient();
     if (!client) {
@@ -108,6 +107,31 @@ export const authService = {
     }
 
     try {
+      // 1. Primary: Direct instant registration via API endpoint (Creates confirmed account with 0 email required)
+      try {
+        const resp = await fetch('/api/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), password, fullName }),
+        });
+
+        if (resp.ok) {
+          // Immediately log in with the new credentials to establish session
+          const loginRes = await this.signInWithPassword(email, password);
+          if (loginRes.success && loginRes.user) {
+            return { success: true, user: loginRes.user };
+          }
+        } else {
+          const errData = await resp.json().catch(() => null);
+          if (errData?.error) {
+            return { success: false, error: errData.error };
+          }
+        }
+      } catch {
+        // Fallback to client SDK if API route is unreachable
+      }
+
+      // 2. Fallback to standard Supabase Client SDK
       const { data, error } = await client.auth.signUp({
         email: email.trim(),
         password,
@@ -119,28 +143,25 @@ export const authService = {
       });
 
       if (error) {
-        if (error.message?.toLowerCase().includes('rate limit')) {
-          return {
-            success: false,
-            error: 'تم استهلاك الحد المجاني لإرسال الإيميلات حالياً من Supabase. يمكنك تسجيل الدخول فوراً بالرابط السحري أو إيقاف "Confirm email" في لوحة Supabase.',
-          };
-        }
         return { success: false, error: error.message };
       }
 
-      // Supabase anti-enumeration protection returns identities: [] when email already exists!
       if (data.user && (!data.user.identities || data.user.identities.length === 0)) {
         return {
           success: false,
-          error: 'هذا البريد مسجل بالفعل في المنصة مسبقاً! يرجى الانتقال إلى تبويب تسجيل الدخول أو استخدام الرابط السحري.',
+          error: 'هذا البريد مسجل بالفعل في المنصة مسبقاً! يرجى الانتقال إلى تبويب تسجيل الدخول.',
         };
       }
 
-      const hasSession = !!data.session;
+      // Automatically sign in to get active session
+      const loginRes = await this.signInWithPassword(email, password);
+      if (loginRes.success && loginRes.user) {
+        return { success: true, user: loginRes.user };
+      }
+
       return {
         success: true,
         user: mapSupabaseUser(data.user) || undefined,
-        confirmationRequired: !hasSession,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);

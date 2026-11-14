@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, Loader2, LogIn, UserPlus, Mail, Globe, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AlertCircle, Loader2, LogIn, UserPlus, Globe } from 'lucide-react';
 import { CequLogo } from '../CequLogo';
 import { authService, AuthUser } from '../../services/authService';
 
@@ -10,7 +10,7 @@ interface AuthPageProps {
   onToggleLanguage: () => void;
 }
 
-type AuthTab = 'signin' | 'signup' | 'magic';
+type AuthTab = 'signin' | 'signup';
 
 export const AuthPage: React.FC<AuthPageProps> = ({
   onSuccess,
@@ -25,8 +25,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [magicLinkSent, setMagicLinkSent] = useState(false);
-  const [signupSuccess, setSignupSuccess] = useState(false);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +40,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       setErrorMsg(
         isArabic
           ? (res.error?.includes('Invalid login credentials')
-            ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+            ? 'البريد الإلكتروني غير مسجل، أو كلمة المرور غير صحيحة.'
             : res.error || 'حدث خطأ أثناء تسجيل الدخول.')
           : (res.error || 'Login failed. Please check your credentials.')
       );
@@ -57,42 +55,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     const res = await authService.signUp(email, password, fullName);
     setLoading(false);
 
-    if (res.success) {
-      if (res.confirmationRequired) {
-        setSignupSuccess(true);
-      } else if (res.user) {
-        onSuccess(res.user);
-      }
+    if (res.success && res.user) {
+      // User registered directly into database, confirmed, and logged in!
+      onSuccess(res.user);
     } else {
       setErrorMsg(
         isArabic
-          ? (res.error?.includes('User already registered')
-            ? 'هذا البريد مسجل بالفعل. يرجى تسجيل الدخول.'
-            : res.error || 'حدث خطأ أثناء إنشاء الحساب.')
+          ? (res.error || 'حدث خطأ أثناء إنشاء الحساب.')
           : (res.error || 'Sign up failed.')
       );
     }
   };
 
-  const handleMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setLoading(true);
-
-    const res = await authService.signInWithOtp(email);
-    setLoading(false);
-
-    if (res.success) {
-      setMagicLinkSent(true);
-    } else {
-      setErrorMsg(res.error || (isArabic ? 'تعذر إرسال الرابط السحري.' : 'Failed to send magic link.'));
-    }
-  };
-
   const resetState = () => {
     setErrorMsg(null);
-    setMagicLinkSent(false);
-    setSignupSuccess(false);
   };
 
   return (
@@ -145,9 +121,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white mb-1.5">
           {tab === 'signin'
             ? (isArabic ? 'تسجيل الدخول إلى حسابك' : 'Sign in to your account')
-            : tab === 'signup'
-            ? (isArabic ? 'إنشاء حساب جديد' : 'Create a new account')
-            : (isArabic ? 'تسجيل دخول برابط سحري' : 'Passwordless Magic Sign In')}
+            : (isArabic ? 'إنشاء حساب جديد' : 'Create a new account')}
         </h1>
 
         {/* Subtitle */}
@@ -157,8 +131,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             : 'Access your lecture notebooks, generated quizzes, and study planner across all your devices.'}
         </p>
 
-        {/* Segmented Mode Switcher (Sign In / Sign Up / Magic Link) */}
-        <div className="grid grid-cols-3 gap-1 w-full bg-zinc-900/90 p-1 rounded-xl border border-zinc-800 mb-6">
+        {/* Segmented Mode Switcher (2 Tabs: Sign In | Sign Up) */}
+        <div className="grid grid-cols-2 gap-1 w-full bg-zinc-900/90 p-1 rounded-xl border border-zinc-800 mb-6">
           <button
             type="button"
             onClick={() => { setTab('signin'); resetState(); }}
@@ -179,18 +153,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            {isArabic ? 'إنشاء حساب' : 'Sign Up'}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setTab('magic'); resetState(); }}
-            className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              tab === 'magic'
-                ? 'bg-zinc-800 text-white shadow-xs'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            {isArabic ? 'رابط سحري' : 'Magic Link'}
+            {isArabic ? 'إنشاء حساب جديد' : 'Sign Up'}
           </button>
         </div>
 
@@ -202,137 +165,104 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
         )}
 
-        {/* Magic Link Sent Confirmation */}
-        {magicLinkSent ? (
-          <div className="w-full p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-center animate-fade-in space-y-3">
-            <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-            <h4 className="text-sm font-semibold text-white">
-              {isArabic ? 'تفقد بريدك الإلكتروني' : 'Check your email inbox'}
-            </h4>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              {isArabic
-                ? `أرسلنا رابط تسجيل دخول آمن وفوري إلى ${email}. اضغط عليه للدخول فوراً دون كلمة مرور.`
-                : `We sent a secure magic link to ${email}. Click it to sign in instantly.`}
-            </p>
-            <button
-              type="button"
-              onClick={() => { setMagicLinkSent(false); }}
-              className="text-xs text-[#00bcff] hover:underline cursor-pointer pt-1"
-            >
-              {isArabic ? 'استخدام بريد آخر' : 'Use a different email'}
-            </button>
-          </div>
-        ) : signupSuccess ? (
-          <div className="w-full p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-center animate-fade-in space-y-3">
-            <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-            <h4 className="text-sm font-semibold text-white">
-              {isArabic ? 'تم إنشاء الحساب بنجاح!' : 'Account Created Successfully!'}
-            </h4>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              {isArabic
-                ? `تم إرسال رسالة تأكيد إلى ${email}. يرجى تفعيل حسابك من البريد ثم تسجيل الدخول.`
-                : `A confirmation link was sent to ${email}. Please check your inbox to activate.`}
-            </p>
-            <button
-              type="button"
-              onClick={() => { setTab('signin'); resetState(); }}
-              className="btn-shotbase-primary w-full py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              {isArabic ? 'الذهاب لتسجيل الدخول' : 'Go to Sign In'}
-            </button>
-          </div>
-        ) : (
-          <form
-            onSubmit={
-              tab === 'signin' ? handleSignIn : tab === 'signup' ? handleSignUp : handleMagicLink
-            }
-            className="w-full space-y-3"
-          >
-            {tab === 'signup' && (
-              <div>
-                <input
-                  type="text"
-                  placeholder={isArabic ? 'الاسم بالكامل (اختياري)' : 'Full Name (optional)'}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="input-shotbase"
-                />
-              </div>
-            )}
-
+        {/* Auth Form */}
+        <form
+          onSubmit={tab === 'signin' ? handleSignIn : handleSignUp}
+          className="w-full space-y-3"
+        >
+          {tab === 'signup' && (
             <div>
               <input
-                type="email"
-                required
-                placeholder={isArabic ? 'البريد الإلكتروني' : 'Email address'}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                placeholder={isArabic ? 'الاسم بالكامل (اختياري)' : 'Full Name (optional)'}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
                 className="input-shotbase"
               />
             </div>
+          )}
 
-            {tab !== 'magic' && (
-              <div>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  placeholder={isArabic ? 'كلمة المرور (6 أحرف على الأقل)' : 'Password (min 6 characters)'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input-shotbase"
-                />
-                {tab === 'signin' && (
-                  <div className="flex justify-between items-center text-[11px] pt-1.5 px-1">
-                    <button
-                      type="button"
-                      onClick={() => { setTab('magic'); resetState(); }}
-                      className="text-[#00bcff] hover:underline cursor-pointer"
-                    >
-                      {isArabic ? 'نسيت كلمة المرور؟ الدخول برابط سحري ←' : 'Forgot password? Sign in with Magic Link →'}
-                    </button>
-                  </div>
-                )}
-              </div>
+          <div>
+            <input
+              type="email"
+              required
+              placeholder={isArabic ? 'البريد الإلكتروني' : 'Email address'}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="input-shotbase"
+            />
+          </div>
+
+          <div>
+            <input
+              type="password"
+              required
+              minLength={6}
+              placeholder={isArabic ? 'كلمة المرور (6 أحرف على الأقل)' : 'Password (min 6 characters)'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="input-shotbase"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-shotbase-primary w-full h-[45px] rounded-xl font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
+          >
+            {loading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : tab === 'signin' ? (
+              <>
+                <LogIn className="w-4 h-4" />
+                <span>{isArabic ? 'تسجيل الدخول' : 'Sign In'}</span>
+              </>
+            ) : (
+              <>
+                <UserPlus className="w-4 h-4" />
+                <span>{isArabic ? 'إنشاء الحساب' : 'Create Account'}</span>
+              </>
             )}
+          </button>
 
+          {/* Quick Toggle Between Signin & Signup */}
+          <div className="pt-2 text-xs text-zinc-400">
+            {tab === 'signin' ? (
+              <p>
+                {isArabic ? 'ليس لديك حساب بعد؟ ' : "Don't have an account? "}
+                <button
+                  type="button"
+                  onClick={() => { setTab('signup'); resetState(); }}
+                  className="text-[#00bcff] hover:underline font-semibold cursor-pointer"
+                >
+                  {isArabic ? 'إنشاء حساب جديد' : 'Sign up now'}
+                </button>
+              </p>
+            ) : (
+              <p>
+                {isArabic ? 'لديك حساب بالفعل؟ ' : 'Already have an account? '}
+                <button
+                  type="button"
+                  onClick={() => { setTab('signin'); resetState(); }}
+                  className="text-[#00bcff] hover:underline font-semibold cursor-pointer"
+                >
+                  {isArabic ? 'تسجيل الدخول' : 'Sign In'}
+                </button>
+              </p>
+            )}
+          </div>
+
+          {/* Quick Guest Enter Link */}
+          <div className="pt-1">
             <button
-              type="submit"
-              disabled={loading}
-              className="btn-shotbase-primary w-full h-[45px] rounded-xl font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
+              type="button"
+              onClick={onContinueAsGuest}
+              className="text-xs text-zinc-500 hover:text-white transition-colors cursor-pointer"
             >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : tab === 'signin' ? (
-                <>
-                  <LogIn className="w-4 h-4" />
-                  <span>{isArabic ? 'تسجيل الدخول' : 'Sign In'}</span>
-                </>
-              ) : tab === 'signup' ? (
-                <>
-                  <UserPlus className="w-4 h-4" />
-                  <span>{isArabic ? 'إنشاء الحساب' : 'Create Account'}</span>
-                </>
-              ) : (
-                <>
-                  <Mail className="w-4 h-4" />
-                  <span>{isArabic ? 'إرسال الرابط السحري' : 'Send Magic Link'}</span>
-                </>
-              )}
+              {isArabic ? 'أو تجربة المنصة مباشرة كزائر ←' : 'Or try platform as a guest →'}
             </button>
-
-            {/* Quick Guest Enter Link */}
-            <div className="pt-3">
-              <button
-                type="button"
-                onClick={onContinueAsGuest}
-                className="text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
-              >
-                {isArabic ? 'أو تجربة المنصة مباشرة كزائر ←' : 'Or try platform as a guest →'}
-              </button>
-            </div>
-          </form>
-        )}
+          </div>
+        </form>
       </div>
 
       {/* Footer Info */}
