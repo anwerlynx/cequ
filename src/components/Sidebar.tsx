@@ -9,7 +9,9 @@ import {
   Plus,
   MoreVertical,
   Database,
-  X
+  X,
+  LogIn,
+  LogOut
 } from 'lucide-react';
 import { Subject } from '../types/quiz';
 import { CequLogo } from './CequLogo';
@@ -19,6 +21,7 @@ import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { DynamicIcon } from '../services/iconService';
 import { storageService } from '../services/storage';
 import { isSupabaseConfigured } from '../services/supabaseClient';
+import type { AuthUser } from '../services/authService';
 
 export type MainNavTab = 'home' | 'mistakes';
 
@@ -38,6 +41,9 @@ interface SidebarProps {
   onToggleCollapsed: () => void;
   isMobileOpen?: boolean;
   onCloseMobile?: () => void;
+  user?: AuthUser | null;
+  onOpenAuth?: () => void;
+  onSignOut?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -56,6 +62,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapsed,
   isMobileOpen = false,
   onCloseMobile,
+  user,
+  onOpenAuth,
+  onSignOut,
 }) => {
   const isArabic = language === 'ar';
 
@@ -360,8 +369,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Bottom Section: Supabase Cloud & Language Switcher */}
+      {/* Bottom Section: Auth, Supabase Cloud & Language Switcher */}
       <div className="p-3 border-t border-zinc-100 flex-shrink-0 space-y-1.5">
+        {/* User Account / Sign In */}
+        {user ? (
+          <div
+            className={`w-full flex items-center justify-between p-2 rounded-xl bg-zinc-50 border border-zinc-200/80 ${
+              collapsed ? 'justify-center p-1.5' : ''
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded-full bg-[#00bcff] text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0 shadow-2xs">
+                {user.fullName?.charAt(0).toUpperCase() || user.email.charAt(0).toUpperCase()}
+              </div>
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-zinc-900 truncate">
+                    {user.fullName || user.email.split('@')[0]}
+                  </p>
+                  <p className="text-[10px] text-zinc-500 truncate">{user.email}</p>
+                </div>
+              )}
+            </div>
+
+            {!collapsed && onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={isArabic ? 'تسجيل الخروج' : 'Sign Out'}
+                className="p-1 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer flex-shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        ) : (
+          onOpenAuth && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAuth();
+                if (isMobile) onCloseMobile?.();
+              }}
+              className={`w-full btn-shotbase-primary py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                collapsed ? 'p-2' : 'px-3'
+              }`}
+              title={isArabic ? 'تسجيل الدخول' : 'Sign In'}
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              {!collapsed && <span>{isArabic ? 'تسجيل الدخول' : 'Sign In'}</span>}
+            </button>
+          )
+        )}
+
         {/* Supabase Status Button */}
         {onOpenSupabaseModal && (
           <button

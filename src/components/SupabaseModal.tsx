@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS public.courses (
     description TEXT DEFAULT '',
     color TEXT DEFAULT '#4F46E5',
     icon_name TEXT DEFAULT 'BookOpen',
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -43,6 +44,7 @@ CREATE TABLE IF NOT EXISTS public.lectures (
     questions JSONB DEFAULT '[]'::jsonb,
     difficulty TEXT DEFAULT 'medium',
     language TEXT DEFAULT 'ar',
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -58,6 +60,7 @@ CREATE TABLE IF NOT EXISTS public.quiz_attempts (
     time_spent_seconds INT DEFAULT 0,
     user_answers JSONB DEFAULT '[]'::jsonb,
     missed_question_ids JSONB DEFAULT '[]'::jsonb,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -71,26 +74,44 @@ CREATE TABLE IF NOT EXISTS public.study_tasks (
     target_questions INT DEFAULT 0,
     completed BOOLEAN DEFAULT false,
     time_estimated_minutes INT DEFAULT 0,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 5. Enable Row Level Security (RLS)
+-- 5. Add user_id column if tables already exist
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid();
+ALTER TABLE public.lectures ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid();
+ALTER TABLE public.quiz_attempts ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid();
+ALTER TABLE public.study_tasks ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid();
+
+-- 6. Enable Row Level Security (RLS)
 ALTER TABLE public.courses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lectures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.study_tasks ENABLE ROW LEVEL SECURITY;
 
--- 6. Grant API access to anon and authenticated roles
+-- 7. Grant API access
 GRANT ALL ON public.courses TO anon, authenticated;
 GRANT ALL ON public.lectures TO anon, authenticated;
 GRANT ALL ON public.quiz_attempts TO anon, authenticated;
 GRANT ALL ON public.study_tasks TO anon, authenticated;
 
--- 7. Policies for public access
-CREATE POLICY "Allow public all access on courses" ON public.courses FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public all access on lectures" ON public.lectures FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public all access on quiz_attempts" ON public.quiz_attempts FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public all access on study_tasks" ON public.study_tasks FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);`;
+-- 8. Multi-User Policies (Users isolate their own data; public demo rows with user_id IS NULL are visible to all)
+DROP POLICY IF EXISTS "Allow public all access on courses" ON public.courses;
+DROP POLICY IF EXISTS "Users can manage own courses" ON public.courses;
+CREATE POLICY "Users can manage own courses" ON public.courses FOR ALL TO anon, authenticated USING (user_id IS NULL OR user_id = (SELECT auth.uid())) WITH CHECK (user_id IS NULL OR user_id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS "Allow public all access on lectures" ON public.lectures;
+DROP POLICY IF EXISTS "Users can manage own lectures" ON public.lectures;
+CREATE POLICY "Users can manage own lectures" ON public.lectures FOR ALL TO anon, authenticated USING (user_id IS NULL OR user_id = (SELECT auth.uid())) WITH CHECK (user_id IS NULL OR user_id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS "Allow public all access on quiz_attempts" ON public.quiz_attempts;
+DROP POLICY IF EXISTS "Users can manage own quiz_attempts" ON public.quiz_attempts;
+CREATE POLICY "Users can manage own quiz_attempts" ON public.quiz_attempts FOR ALL TO anon, authenticated USING (user_id IS NULL OR user_id = (SELECT auth.uid())) WITH CHECK (user_id IS NULL OR user_id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS "Allow public all access on study_tasks" ON public.study_tasks;
+DROP POLICY IF EXISTS "Users can manage own study_tasks" ON public.study_tasks;
+CREATE POLICY "Users can manage own study_tasks" ON public.study_tasks FOR ALL TO anon, authenticated USING (user_id IS NULL OR user_id = (SELECT auth.uid())) WITH CHECK (user_id IS NULL OR user_id = (SELECT auth.uid()));`;
 
 export const SupabaseModal: React.FC<SupabaseModalProps> = ({
   isOpen,

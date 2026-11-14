@@ -1,6 +1,7 @@
 import React from 'react';
-import { Globe, Plus, Home, Search, Menu } from 'lucide-react';
+import { Globe, Plus, Home, Search, Menu, LogIn, LogOut, User as UserIcon } from 'lucide-react';
 import { CequLogo } from './CequLogo';
+import type { AuthUser } from '../services/authService';
 
 interface NavbarProps {
   currentView: string;
@@ -10,6 +11,9 @@ interface NavbarProps {
   onToggleMobileMenu?: () => void;
   language: 'en' | 'ar';
   onToggleLanguage: () => void;
+  user?: AuthUser | null;
+  onOpenAuth?: () => void;
+  onSignOut?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -20,6 +24,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleMobileMenu,
   language,
   onToggleLanguage,
+  user,
+  onOpenAuth,
+  onSignOut,
 }) => {
   const isArabic = language === 'ar';
 
@@ -95,6 +102,45 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Globe className="w-3.5 h-3.5 text-zinc-500" />
             <span>{isArabic ? 'EN' : 'عربي'}</span>
           </button>
+
+          {/* User Auth Strip (Shotbase Electric Blue Button or Profile Dropdown) */}
+          {user ? (
+            <div className="flex items-center gap-1 sm:gap-1.5 ps-1 border-s border-zinc-200">
+              <div
+                className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-100 border border-zinc-200/80 text-xs font-semibold text-zinc-800"
+                title={user.email}
+              >
+                <div className="w-5 h-5 rounded-full bg-[#00bcff] text-white flex items-center justify-center text-[10px] font-bold">
+                  {user.fullName?.charAt(0).toUpperCase() || user.email.charAt(0).toUpperCase()}
+                </div>
+                <span className="max-w-[75px] sm:max-w-[110px] truncate hidden xs:inline">
+                  {user.fullName || user.email.split('@')[0]}
+                </span>
+              </div>
+
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  title={isArabic ? 'تسجيل الخروج' : 'Sign Out'}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          ) : (
+            onOpenAuth && (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="btn-shotbase-primary h-8 sm:h-9 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>{isArabic ? 'دخول' : 'Sign In'}</span>
+              </button>
+            )
+          )}
         </div>
       </div>
     </header>

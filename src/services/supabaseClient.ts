@@ -61,7 +61,10 @@ export function getSupabaseClient(): SupabaseClient | null {
   try {
     _cachedClient = createClient(cfg.url, cfg.anonKey, {
       auth: {
-        persistSession: false,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: typeof window !== 'undefined' ? window.localStorage : undefined,
       },
     });
     return _cachedClient;
@@ -130,12 +133,14 @@ export async function upsertCourseInSupabase(subject: Subject): Promise<boolean>
   if (!client) return false;
 
   try {
+    const user = (await client.auth.getUser()).data.user;
     const { error } = await client.from('courses').upsert({
       id: subject.id,
       title: subject.title,
       description: subject.description,
       color: subject.color,
       icon_name: subject.icon,
+      user_id: user?.id || null,
       updated_at: new Date().toISOString(),
     });
     return !error;
@@ -196,6 +201,7 @@ export async function upsertLectureInSupabase(quiz: Quiz): Promise<boolean> {
   if (!client) return false;
 
   try {
+    const user = (await client.auth.getUser()).data.user;
     const { error } = await client.from('lectures').upsert({
       id: quiz.id,
       course_id: quiz.subjectId,
@@ -207,6 +213,7 @@ export async function upsertLectureInSupabase(quiz: Quiz): Promise<boolean> {
       questions: quiz.questions || [],
       difficulty: quiz.difficulty,
       language: quiz.language,
+      user_id: user?.id || null,
       updated_at: new Date().toISOString(),
     });
     return !error;
@@ -232,6 +239,7 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
   if (!client) return false;
 
   try {
+    const user = (await client.auth.getUser()).data.user;
     const { error } = await client.from('quiz_attempts').insert({
       id: att.id,
       quiz_id: att.quizId,
@@ -242,6 +250,7 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
       time_spent_seconds: att.timeSpentSeconds,
       user_answers: att.userAnswers,
       missed_question_ids: att.missedQuestionIds,
+      user_id: user?.id || null,
     });
     return !error;
   } catch {
@@ -310,6 +319,7 @@ export async function upsertTaskInSupabase(task: StudyTask): Promise<boolean> {
   if (!client) return false;
 
   try {
+    const user = (await client.auth.getUser()).data.user;
     const { error } = await client.from('study_tasks').upsert({
       id: task.id,
       day: task.day,
@@ -319,6 +329,7 @@ export async function upsertTaskInSupabase(task: StudyTask): Promise<boolean> {
       target_questions: task.targetQuestions,
       completed: task.completed,
       time_estimated_minutes: task.timeEstimatedMinutes,
+      user_id: user?.id || null,
     });
     return !error;
   } catch {
@@ -363,6 +374,9 @@ export async function syncAllLocalDataToSupabase(data: {
   let taskCount = 0;
 
   try {
+    const user = (await client.auth.getUser()).data.user;
+    const userId = user?.id || null;
+
     // 1. Upsert Courses
     if (data.subjects.length > 0) {
       const courseRows = data.subjects.map(s => ({
@@ -371,6 +385,7 @@ export async function syncAllLocalDataToSupabase(data: {
         description: s.description,
         color: s.color,
         icon_name: s.icon,
+        user_id: userId,
         updated_at: new Date().toISOString(),
       }));
       const { error: cErr } = await client.from('courses').upsert(courseRows);
@@ -391,6 +406,7 @@ export async function syncAllLocalDataToSupabase(data: {
         questions: q.questions || [],
         difficulty: q.difficulty,
         language: q.language,
+        user_id: userId,
         updated_at: new Date().toISOString(),
       }));
       const { error: lErr } = await client.from('lectures').upsert(lectureRows);
@@ -410,6 +426,7 @@ export async function syncAllLocalDataToSupabase(data: {
         time_spent_seconds: a.timeSpentSeconds,
         user_answers: a.userAnswers || [],
         missed_question_ids: a.missedQuestionIds || [],
+        user_id: userId,
       }));
       const { error: aErr } = await client.from('quiz_attempts').upsert(attemptRows);
       if (aErr) throw new Error(`Quiz attempts sync failed: ${aErr.message}`);
@@ -427,6 +444,7 @@ export async function syncAllLocalDataToSupabase(data: {
         target_questions: t.targetQuestions,
         completed: t.completed,
         time_estimated_minutes: t.timeEstimatedMinutes,
+        user_id: userId,
       }));
       const { error: tErr } = await client.from('study_tasks').upsert(taskRows);
       if (tErr) throw new Error(`Study tasks sync failed: ${tErr.message}`);

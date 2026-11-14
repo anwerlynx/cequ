@@ -13,6 +13,8 @@ import { CreateSubjectModal } from './components/CreateSubjectModal';
 import { LectureSummaryModal } from './components/LectureSummaryModal';
 import { SearchModal } from './components/SearchModal';
 import { SupabaseModal } from './components/SupabaseModal';
+import { AuthModal } from './components/auth/AuthModal';
+import { authService, AuthUser } from './services/authService';
 
 export type AppView = 'home' | 'library' | 'subject' | 'quiz';
 
@@ -34,7 +36,35 @@ export function App() {
   const [isSmartPromptOpen, setIsSmartPromptOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [summaryQuiz, setSummaryQuiz] = useState<Quiz | null>(null);
+
+  // Load and listen to user auth state
+  useEffect(() => {
+    authService.getCurrentUser().then(u => {
+      setUser(u);
+    });
+
+    const unsubscribe = authService.onAuthStateChange(u => {
+      setUser(u);
+      if (u) {
+        storageService.pullFromSupabase().then(res => {
+          if (res.success && res.counts.subjects > 0) {
+            setSubjects(storageService.getSubjects());
+          }
+        });
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    await authService.signOut();
+    setUser(null);
+    setSubjects(storageService.getSubjects());
+  };
 
   // Update HTML dir and lang attributes on language change
   useEffect(() => {
@@ -166,6 +196,9 @@ export function App() {
           onToggleCollapsed={() => setIsSidebarCollapsed(prev => !prev)}
           isMobileOpen={isMobileDrawerOpen}
           onCloseMobile={() => setIsMobileDrawerOpen(false)}
+          user={user}
+          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onSignOut={handleSignOut}
         />
       )}
 
@@ -190,6 +223,9 @@ export function App() {
               onToggleMobileMenu={() => setIsMobileDrawerOpen(prev => !prev)}
               language={language}
               onToggleLanguage={toggleLanguage}
+              user={user}
+              onOpenAuth={() => setIsAuthModalOpen(true)}
+              onSignOut={handleSignOut}
             />
           </div>
         )}
@@ -297,6 +333,18 @@ export function App() {
         isOpen={isSupabaseModalOpen}
         onClose={() => setIsSupabaseModalOpen(false)}
         onSyncComplete={handleRefreshSubjects}
+        isArabic={isArabic}
+      />
+
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={(u) => {
+          setUser(u);
+          storageService.pullFromSupabase().then(() => {
+            handleRefreshSubjects();
+          });
+        }}
         isArabic={isArabic}
       />
     </div>
