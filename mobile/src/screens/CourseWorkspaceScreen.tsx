@@ -6,11 +6,9 @@ import {
   ScrollView,
   StyleSheet,
   SafeAreaView,
-  StatusBar,
   TextInput,
-  Alert,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/theme';
 import { Subject, Quiz } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
 import {
@@ -26,8 +24,6 @@ import {
   Search,
   BookOpen,
   Sparkles,
-  HelpCircle,
-  MoreVertical,
   ChevronLeft,
   Settings,
 } from 'lucide-react-native';
@@ -78,8 +74,9 @@ export function CourseWorkspaceScreen({
           <TouchableOpacity
             onPress={() => setShowEditCourseModal(true)}
             style={styles.iconBtn}
+            activeOpacity={0.7}
           >
-            <Settings size={18} color={colors.textMuted} />
+            <Settings size={18} color={theme.colors.textMuted} />
           </TouchableOpacity>
 
           <View style={styles.headerInfo}>
@@ -88,17 +85,21 @@ export function CourseWorkspaceScreen({
             </Text>
           </View>
 
-          <TouchableOpacity onPress={onBack} style={styles.iconBtn}>
-            <ArrowRight size={20} color={colors.text} />
+          <TouchableOpacity onPress={onBack} style={styles.iconBtn} activeOpacity={0.7}>
+            <ArrowRight size={20} color={theme.colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
-          {/* Course Banner */}
-          <View style={[styles.bannerCard, { borderColor: course.color }]}>
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={styles.contentInner}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Course Banner Card */}
+          <View style={styles.bannerCard}>
             <View style={styles.bannerTop}>
               <View style={[styles.iconWrap, { backgroundColor: `${course.color}22` }]}>
-                {renderCourseIcon(course.icon, 28, course.color)}
+                {renderCourseIcon(course.icon, 24, course.color)}
               </View>
               <View style={styles.bannerTitles}>
                 <Text style={styles.courseName}>{course.title}</Text>
@@ -121,7 +122,7 @@ export function CourseWorkspaceScreen({
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statBox}>
-                <Text style={[styles.statNum, mistakesCount > 0 && { color: '#f59e0b' }]}>
+                <Text style={[styles.statNum, mistakesCount > 0 && { color: theme.colors.warning }]}>
                   {mistakesCount}
                 </Text>
                 <Text style={styles.statLabel}>أخطاء مسجلة</Text>
@@ -133,8 +134,9 @@ export function CourseWorkspaceScreen({
           <TouchableOpacity
             onPress={() => setShowAddModal(true)}
             style={styles.addLectureBtn}
+            activeOpacity={0.8}
           >
-            <Plus size={18} color="#ffffff" />
+            <Plus size={16} color="#ffffff" />
             <Text style={styles.addLectureText}>إضافة محاضرة جديدة أو استيراد اختبار</Text>
           </TouchableOpacity>
 
@@ -143,70 +145,57 @@ export function CourseWorkspaceScreen({
             <TextInput
               style={styles.searchInput}
               placeholder="البحث في محاضرات المادة..."
-              placeholderTextColor="#52525b"
+              placeholderTextColor={theme.colors.textDisabled}
               value={searchQuery}
               onChangeText={setSearchQuery}
-              textAlign="right"
             />
-            <Search size={18} color="#71717a" />
+            <Search size={16} color={theme.colors.textSubtle} />
           </View>
 
-          {/* Lectures List */}
+          {/* Lectures List Header */}
           <View style={styles.listHeader}>
             <Text style={styles.listHeading}>قائمة المحاضرات ({filteredLectures.length})</Text>
           </View>
 
           {filteredLectures.length === 0 ? (
             <View style={styles.emptyBox}>
-              <BookOpen size={36} color="#52525b" />
-              <Text style={styles.emptyTitle}>لا توجد محاضرات حتى الآن</Text>
+              <BookOpen size={36} color={theme.colors.textDisabled} />
+              <Text style={styles.emptyTitle}>لا توجد محاضرات مضافة بعد</Text>
               <Text style={styles.emptyDesc}>
-                اضغط على زر الإضافة لتوليد برومبت ذكي أو لصق اختبار JSON مباشرة!
+                أضف أول محاضرة عبر تلخيص ذكي أو الصق أسئلة الاختبار بصيغة JSON.
               </Text>
             </View>
           ) : (
             <View style={styles.lecturesList}>
-              {filteredLectures.map((lecture, idx) => (
+              {filteredLectures.map(lecture => (
                 <TouchableOpacity
                   key={lecture.id}
                   onPress={() => onSelectLecture(lecture)}
                   style={styles.lectureCard}
+                  activeOpacity={0.7}
                 >
-                  <ChevronLeft size={18} color="#71717a" />
-
-                  <View style={styles.lectureDetails}>
-                    <Text style={styles.lectureTitle} numberOfLines={2}>
-                      {lecture.title}
-                    </Text>
-
-                    <View style={styles.lectureMeta}>
-                      <View style={styles.metaPill}>
-                        <HelpCircle size={12} color="#818cf8" />
-                        <Text style={styles.metaPillText}>
-                          {lecture.questions.length} أسئلة
+                  <View style={styles.lectureTop}>
+                    <ChevronLeft size={16} color={theme.colors.textSubtle} />
+                    <View style={styles.lectureTitleWrap}>
+                      <Text style={styles.lectureTitle}>{lecture.title}</Text>
+                      {lecture.tldr_points && lecture.tldr_points.length > 0 && (
+                        <Text style={styles.lectureSummarySnippet} numberOfLines={2}>
+                          {lecture.tldr_points[0]}
                         </Text>
-                      </View>
-
-                      <View style={styles.metaPill}>
-                        <Text style={styles.metaPillText}>
-                          {lecture.difficulty === 'easy'
-                            ? 'سهل'
-                            : lecture.difficulty === 'hard'
-                            ? 'صعب'
-                            : 'متوسط'}
-                        </Text>
-                      </View>
-
-                      <Text style={styles.metaDate}>
-                        {new Date(lecture.createdAt).toLocaleDateString('ar-EG')}
-                      </Text>
+                      )}
                     </View>
                   </View>
 
-                  <View style={[styles.lectureIndexCircle, { backgroundColor: `${course.color}22` }]}>
-                    <Text style={[styles.lectureIndexText, { color: course.color }]}>
-                      {idx + 1}
-                    </Text>
+                  <View style={styles.lectureBottom}>
+                    <View style={styles.tagWrap}>
+                      <View style={styles.tagBadge}>
+                        <Text style={styles.tagText}>{lecture.questions.length} سؤال</Text>
+                      </View>
+                      <View style={styles.tagBadge}>
+                        <Text style={styles.tagText}>{lecture.difficulty || 'متوسط'}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.openLectureText}>فتح المحاضرة</Text>
                   </View>
                 </TouchableOpacity>
               ))}
@@ -218,14 +207,13 @@ export function CourseWorkspaceScreen({
         <SmartPromptModal
           visible={showAddModal}
           onClose={() => setShowAddModal(false)}
-          courseId={course.id}
-          courseTitle={course.title}
-          onLectureCreated={newLecture => {
-            setLectures(prev => [newLecture, ...prev]);
+          defaultSubject={course}
+          onLectureCreated={async () => {
+            await loadData();
           }}
         />
 
-        {/* Course Settings / Edit Modal */}
+        {/* Edit Course Settings Modal */}
         <CourseModal
           visible={showEditCourseModal}
           onClose={() => setShowEditCourseModal(false)}
@@ -246,231 +234,244 @@ export function CourseWorkspaceScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
+    borderBottomColor: theme.colors.border,
   },
   iconBtn: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: '#18181b',
+    width: 36,
+    height: 36,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerInfo: {
     flex: 1,
+    alignItems: 'center',
     marginHorizontal: 12,
-    alignItems: 'flex-end',
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.textPrimary,
   },
   content: {
     flex: 1,
   },
   contentInner: {
-    padding: 16,
-    paddingBottom: 40,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: theme.spacing.screenPb,
   },
   bannerCard: {
-    backgroundColor: colors.card,
-    borderRadius: 18,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    padding: 16,
-    marginBottom: 16,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
+    marginBottom: 14,
   },
   bannerTop: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
+    gap: 12,
   },
   iconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: theme.radii.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 14,
   },
   bannerTitles: {
     flex: 1,
     alignItems: 'flex-end',
   },
   courseName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-    textAlign: 'right',
+    fontSize: theme.fontSize.lg,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
   courseDesc: {
-    fontSize: 12,
-    color: colors.textMuted,
-    textAlign: 'right',
-    marginTop: 4,
-    lineHeight: 18,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    marginTop: 3,
+    lineHeight: 16,
+    textAlign: 'auto',
   },
   statsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
     borderTopWidth: 1,
-    borderTopColor: colors.cardBorder,
+    borderTopColor: theme.colors.border,
     paddingTop: 12,
     marginTop: 14,
-    justifyContent: 'space-around',
-    alignItems: 'center',
   },
   statBox: {
     alignItems: 'center',
   },
   statNum: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
+    fontSize: theme.fontSize.md,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
   statLabel: {
-    fontSize: 11,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xxs,
+    color: theme.colors.textSubtle,
     marginTop: 2,
   },
   statDivider: {
     width: 1,
-    height: 24,
-    backgroundColor: colors.cardBorder,
+    height: 20,
+    backgroundColor: theme.colors.border,
   },
   addLectureBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4f46e5',
-    paddingVertical: 14,
-    borderRadius: 14,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   addLectureText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   searchBar: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    backgroundColor: '#141418',
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
     paddingHorizontal: 12,
-    marginBottom: 16,
+    height: theme.spacing.inputHeight,
+    marginBottom: 14,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 10,
-    color: '#ffffff',
-    fontSize: 13,
-    marginRight: 8,
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
+    paddingHorizontal: 6,
+    textAlign: 'auto',
   },
   listHeader: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+    alignItems: 'flex-end',
+    marginBottom: 10,
   },
   listHeading: {
-    fontSize: 14,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
-  },
-  emptyBox: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 30,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-    marginTop: 12,
-    marginBottom: 6,
-  },
-  emptyDesc: {
-    fontSize: 12,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
+    color: theme.colors.textPrimary,
   },
   lecturesList: {
-    gap: 10,
+    gap: theme.spacing.cardGap,
   },
   lectureCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: 14,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 14,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
   },
-  lectureIndexCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 12,
+  lectureTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  lectureIndexText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  lectureDetails: {
+  lectureTitleWrap: {
     flex: 1,
     alignItems: 'flex-end',
-    paddingRight: 6,
   },
   lectureTitle: {
-    fontSize: 14,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
-    textAlign: 'right',
+    color: theme.colors.textPrimary,
     lineHeight: 20,
+    textAlign: 'auto',
   },
-  lectureMeta: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 6,
+  lectureSummarySnippet: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    marginTop: 4,
+    lineHeight: 16,
+    textAlign: 'auto',
   },
-  metaPill: {
-    flexDirection: 'row-reverse',
+  lectureBottom: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#202025',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    paddingTop: 10,
+    marginTop: 12,
+  },
+  tagWrap: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  tagBadge: {
+    backgroundColor: theme.colors.badgeBg,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
-    gap: 4,
+    borderRadius: theme.radii.xs,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
   },
-  metaPillText: {
-    fontSize: 11,
-    color: colors.textMuted,
+  tagText: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.badgeText,
     fontWeight: '500',
   },
-  metaDate: {
-    fontSize: 11,
-    color: '#52525b',
+  openLectureText: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+    color: theme.colors.primary,
+  },
+  emptyBox: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderStyle: 'dashed',
+    padding: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: theme.fontSize.base,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    marginTop: 4,
+  },
+  emptyDesc: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
+    textAlign: 'center',
+    maxWidth: 260,
+    lineHeight: 18,
   },
 });

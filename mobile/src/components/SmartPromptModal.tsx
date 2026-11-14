@@ -11,8 +11,8 @@ import {
   Alert,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { colors } from '../theme/colors';
-import { PromptConfig, Difficulty, Language, Quiz } from '../types/quiz';
+import { theme } from '../theme/theme';
+import { PromptConfig, Difficulty, Language, Quiz, Subject } from '../types/quiz';
 import { generateSmartPrompt, parseSmartQuizJSON } from '../services/smartPrompt';
 import {
   generateQuizWithFallback,
@@ -33,8 +33,9 @@ import {
 interface SmartPromptModalProps {
   visible: boolean;
   onClose: () => void;
-  courseId: string;
-  courseTitle: string;
+  courseId?: string;
+  courseTitle?: string;
+  defaultSubject?: Subject;
   onLectureCreated: (newLecture: Quiz) => void;
 }
 
@@ -43,8 +44,12 @@ export function SmartPromptModal({
   onClose,
   courseId,
   courseTitle,
+  defaultSubject,
   onLectureCreated,
 }: SmartPromptModalProps) {
+  const activeCourseId = defaultSubject?.id || courseId || '';
+  const activeCourseTitle = defaultSubject?.title || courseTitle || 'المادة الدراسية';
+
   const [activeTab, setActiveTab] = useState<'prompt' | 'paste' | 'ai'>('prompt');
 
   // Prompt configuration
@@ -78,7 +83,7 @@ export function SmartPromptModal({
     includeExplanations: true,
   };
 
-  const promptText = generateSmartPrompt(config, courseTitle);
+  const promptText = generateSmartPrompt(config, activeCourseTitle);
 
   const handleCopyPrompt = async () => {
     await Clipboard.setStringAsync(promptText);
@@ -104,7 +109,7 @@ export function SmartPromptModal({
 
     const newQuiz: Quiz = {
       id: `quiz-${Date.now()}`,
-      subjectId: courseId,
+      subjectId: activeCourseId,
       title: parsed.data.title,
       lecture_summary: parsed.data.lecture_summary,
       tldr_points: [],
@@ -141,14 +146,14 @@ export function SmartPromptModal({
         geminiKey,
         lectureText,
         config,
-        courseTitle,
+        activeCourseTitle,
         msg => setAiStatusMessage(msg)
       );
 
       if (result.success && result.data) {
         const newQuiz: Quiz = {
           id: `quiz-${Date.now()}`,
-          subjectId: courseId,
+          subjectId: activeCourseId,
           title: result.data.title,
           lecture_summary: result.data.lecture_summary,
           tldr_points: [],
@@ -180,17 +185,17 @@ export function SmartPromptModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="fade" transparent>
       <View style={styles.overlay}>
         <View style={styles.sheetContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <X size={20} color={colors.textMuted} />
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+              <X size={18} color={theme.colors.textMuted} />
             </TouchableOpacity>
             <View style={styles.headerTextWrap}>
               <Text style={styles.title}>إضافة محاضرة / اختبار جديد</Text>
-              <Text style={styles.subtitle}>{courseTitle}</Text>
+              <Text style={styles.subtitle}>{activeCourseTitle}</Text>
             </View>
           </View>
 
@@ -198,49 +203,54 @@ export function SmartPromptModal({
           <View style={styles.tabsContainer}>
             <TouchableOpacity
               onPress={() => setActiveTab('prompt')}
-              style={[styles.tabBtn, activeTab === 'prompt' && styles.tabBtnActive]}
+              style={[styles.tabItem, activeTab === 'prompt' && styles.tabItemActive]}
+              activeOpacity={0.8}
             >
-              <Sliders size={16} color={activeTab === 'prompt' ? '#ffffff' : colors.textMuted} />
-              <Text style={[styles.tabText, activeTab === 'prompt' && styles.tabTextActive]}>
-                البرومبت الذكي
+              <Sliders size={13} color={activeTab === 'prompt' ? '#ffffff' : theme.colors.textMuted} />
+              <Text style={[styles.tabLabel, activeTab === 'prompt' && styles.tabLabelActive]}>
+                برومبت ذكي
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => setActiveTab('paste')}
-              style={[styles.tabBtn, activeTab === 'paste' && styles.tabBtnActive]}
+              style={[styles.tabItem, activeTab === 'paste' && styles.tabItemActive]}
+              activeOpacity={0.8}
             >
-              <FileJson size={16} color={activeTab === 'paste' ? '#ffffff' : colors.textMuted} />
-              <Text style={[styles.tabText, activeTab === 'paste' && styles.tabTextActive]}>
-                لصق JSON يدوي
+              <FileJson size={13} color={activeTab === 'paste' ? '#ffffff' : theme.colors.textMuted} />
+              <Text style={[styles.tabLabel, activeTab === 'paste' && styles.tabLabelActive]}>
+                لصق JSON
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => setActiveTab('ai')}
-              style={[styles.tabBtn, activeTab === 'ai' && styles.tabBtnActive]}
+              style={[styles.tabItem, activeTab === 'ai' && styles.tabItemActive]}
+              activeOpacity={0.8}
             >
-              <Sparkles size={16} color={activeTab === 'ai' ? '#ffffff' : colors.textMuted} />
-              <Text style={[styles.tabText, activeTab === 'ai' && styles.tabTextActive]}>
-                توليد فوري AI
+              <Sparkles size={13} color={activeTab === 'ai' ? '#ffffff' : theme.colors.textMuted} />
+              <Text style={[styles.tabLabel, activeTab === 'ai' && styles.tabLabelActive]}>
+                توليد بالذكاء
               </Text>
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.contentScroll} contentContainerStyle={styles.scrollInner}>
-            {/* TAB 1: SMART PROMPT */}
+          {/* Content Area */}
+          <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
+            {/* 1. PROMPT TAB */}
             {activeTab === 'prompt' && (
-              <View>
-                <Text style={styles.sectionTitle}>1. إعدادات الاختبار</Text>
-                
-                {/* Number of Questions */}
-                <Text style={styles.label}>عدد الأسئلة:</Text>
+              <View style={styles.tabContent}>
+                <Text style={styles.sectionTitle}>تخصيص برومبت التوليد الذكي:</Text>
+
+                {/* Number of questions */}
+                <Text style={styles.label}>عدد الأسئلة المطلوب:</Text>
                 <View style={styles.optionsRow}>
                   {([5, 10, 15, 20] as const).map(n => (
                     <TouchableOpacity
                       key={n}
                       onPress={() => setNumQuestions(n)}
                       style={[styles.pillBtn, numQuestions === n && styles.pillBtnActive]}
+                      activeOpacity={0.8}
                     >
                       <Text style={[styles.pillText, numQuestions === n && styles.pillTextActive]}>
                         {n} أسئلة
@@ -257,6 +267,7 @@ export function SmartPromptModal({
                       key={d}
                       onPress={() => setDifficulty(d)}
                       style={[styles.pillBtn, difficulty === d && styles.pillBtnActive]}
+                      activeOpacity={0.8}
                     >
                       <Text style={[styles.pillText, difficulty === d && styles.pillTextActive]}>
                         {d === 'easy' ? 'سهل' : d === 'medium' ? 'متوسط' : 'صعب'}
@@ -266,13 +277,14 @@ export function SmartPromptModal({
                 </View>
 
                 {/* Language */}
-                <Text style={styles.label}>اللغة:</Text>
+                <Text style={styles.label}>لغة الاختبار والملخص:</Text>
                 <View style={styles.optionsRow}>
                   {(['ar', 'en'] as const).map(l => (
                     <TouchableOpacity
                       key={l}
                       onPress={() => setLanguage(l)}
                       style={[styles.pillBtn, language === l && styles.pillBtnActive]}
+                      activeOpacity={0.8}
                     >
                       <Text style={[styles.pillText, language === l && styles.pillTextActive]}>
                         {l === 'ar' ? 'العربية' : 'English'}
@@ -283,46 +295,47 @@ export function SmartPromptModal({
 
                 {/* Prompt Preview */}
                 <View style={styles.previewBox}>
-                  <Text style={styles.previewText} numberOfLines={8}>
+                  <Text style={styles.previewText} numberOfLines={7}>
                     {promptText}
                   </Text>
                 </View>
 
-                {/* Copy Button */}
+                {/* Copy Action */}
                 <TouchableOpacity
                   onPress={handleCopyPrompt}
                   style={[styles.actionBtn, copied && styles.actionBtnSuccess]}
+                  activeOpacity={0.85}
                 >
-                  {copied ? <Check size={18} color="#ffffff" /> : <Copy size={18} color="#ffffff" />}
+                  {copied ? <Check size={16} color="#ffffff" /> : <Copy size={16} color="#ffffff" />}
                   <Text style={styles.actionBtnText}>
-                    {copied ? 'تم نسخ البرومبت بنجاح!' : 'نسخ البرومبت واستخدامه في ChatGPT / Gemini'}
+                    {copied ? 'تم نسخ البرومبت بنجاح!' : 'نسخ البرومبت واستخدامه في ChatGPT / Claude'}
                   </Text>
                 </TouchableOpacity>
               </View>
             )}
 
-            {/* TAB 2: MANUAL JSON PASTE */}
+            {/* 2. PASTE JSON TAB */}
             {activeTab === 'paste' && (
-              <View>
+              <View style={styles.tabContent}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.sectionTitle}>ألصق الـ JSON المستخرج من النموذج</Text>
                   <TouchableOpacity
                     onPress={handlePasteFromClipboard}
                     style={styles.inlinePasteBtn}
+                    activeOpacity={0.8}
                   >
-                    <ClipboardPaste size={14} color="#818cf8" />
+                    <ClipboardPaste size={13} color={theme.colors.primary} />
                     <Text style={styles.inlinePasteText}>لصق من الحافظة</Text>
                   </TouchableOpacity>
+                  <Text style={styles.sectionTitle}>الصق نص JSON المولد هنا:</Text>
                 </View>
 
                 <TextInput
                   style={styles.jsonTextArea}
                   multiline
-                  placeholder="```json&#10;{&#10;  &quot;quiz_title&quot;: &quot;...&quot;,&#10;  &quot;lecture_summary&quot;: &quot;...&quot;,&#10;  &quot;questions&quot;: [...]&#10;}&#10;```"
-                  placeholderTextColor="#52525b"
+                  placeholder="الصق كود الـ JSON هنا (يبدأ بـ { وينتهي بـ })..."
+                  placeholderTextColor={theme.colors.textDisabled}
                   value={jsonInput}
                   onChangeText={setJsonInput}
-                  textAlignVertical="top"
                 />
 
                 {pasteError && (
@@ -335,55 +348,55 @@ export function SmartPromptModal({
                   onPress={handleImportJSON}
                   disabled={!jsonInput.trim()}
                   style={[styles.actionBtn, !jsonInput.trim() && styles.btnDisabled]}
+                  activeOpacity={0.85}
                 >
-                  <FileJson size={18} color="#ffffff" />
-                  <Text style={styles.actionBtnText}>استيراد وحفظ المحاضرة والاختبار</Text>
+                  <Check size={16} color="#ffffff" />
+                  <Text style={styles.actionBtnText}>استيراد وإنشاء المحاضرة والاختبار</Text>
                 </TouchableOpacity>
               </View>
             )}
 
-            {/* TAB 3: DIRECT AI GENERATION */}
+            {/* 3. AI DIRECT TAB */}
             {activeTab === 'ai' && (
-              <View>
-                <Text style={styles.label}>مفتاح Google Gemini API:</Text>
+              <View style={styles.tabContent}>
+                <Text style={styles.sectionTitle}>توليد مباشر وفوري عبر Gemini API:</Text>
+
+                <Text style={styles.label}>مفتاح Gemini API Key:</Text>
                 <TextInput
                   style={styles.inputField}
-                  secureTextEntry
                   placeholder="AIzaSy..."
-                  placeholderTextColor="#52525b"
+                  placeholderTextColor={theme.colors.textDisabled}
+                  secureTextEntry
                   value={geminiKey}
                   onChangeText={setGeminiKey}
                 />
 
-                <Text style={styles.label}>نص أو موضوع المحاضرة:</Text>
+                <Text style={styles.label}>نص المحاضرة أو الموضوع المراد تلخيصه:</Text>
                 <TextInput
                   style={styles.topicTextArea}
                   multiline
-                  placeholder="اكتب هنا محتوى المحاضرة، المفاهيم الأساسية، أو الصق ملاحظاتك..."
-                  placeholderTextColor="#52525b"
+                  placeholder="الصق محتوى السلايدات أو نص المحاضرة هنا..."
+                  placeholderTextColor={theme.colors.textDisabled}
                   value={lectureText}
                   onChangeText={setLectureText}
-                  textAlignVertical="top"
                 />
 
                 {isGenerating && (
                   <View style={styles.generatingBox}>
-                    <ActivityIndicator size="small" color="#818cf8" />
+                    <ActivityIndicator size="small" color={theme.colors.primary} />
                     <Text style={styles.generatingText}>{aiStatusMessage}</Text>
                   </View>
                 )}
 
                 <TouchableOpacity
                   onPress={handleGenerateAI}
-                  disabled={isGenerating || !lectureText.trim() || !geminiKey.trim()}
-                  style={[
-                    styles.actionBtn,
-                    (isGenerating || !lectureText.trim() || !geminiKey.trim()) && styles.btnDisabled,
-                  ]}
+                  disabled={isGenerating}
+                  style={[styles.actionBtn, isGenerating && styles.btnDisabled]}
+                  activeOpacity={0.85}
                 >
-                  <Sparkles size={18} color="#ffffff" />
+                  <Sparkles size={16} color="#ffffff" />
                   <Text style={styles.actionBtnText}>
-                    {isGenerating ? 'جارٍ التوليد التلقائي...' : 'توليد الاختبار والملخص بالذكاء الاصطناعي'}
+                    {isGenerating ? 'جارٍ التوليد الذكي...' : 'توليد المحاضرة والاختبار الآن'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -399,157 +412,165 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    padding: theme.spacing.screenPx,
   },
   sheetContainer: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: colors.cardBorder,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xxl,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     maxHeight: '90%',
-    paddingBottom: 24,
+    maxWidth: 440,
+    width: '100%',
+    alignSelf: 'center',
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 14,
+    paddingHorizontal: theme.spacing.cardPadding,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
+    borderBottomColor: theme.colors.border,
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: '#27272a',
+    width: 32,
+    height: 32,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   headerTextWrap: {
     alignItems: 'flex-end',
   },
   title: {
-    fontSize: 16,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.textPrimary,
   },
   subtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
     marginTop: 2,
   },
   tabsContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#121215',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
-    gap: 8,
+    backgroundColor: theme.colors.cardElevated,
+    padding: 3,
+    marginHorizontal: theme.spacing.cardPadding,
+    marginTop: 12,
+    marginBottom: 8,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    gap: 4,
   },
-  tabBtn: {
+  tabItem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    backgroundColor: '#18181b',
-    borderWidth: 1,
-    borderColor: '#27272a',
     gap: 6,
+    paddingVertical: 8,
+    borderRadius: theme.radii.md,
   },
-  tabBtnActive: {
-    backgroundColor: '#4f46e5',
-    borderColor: '#6366f1',
+  tabItemActive: {
+    backgroundColor: theme.colors.border,
   },
-  tabText: {
-    fontSize: 12,
+  tabLabel: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     fontWeight: '600',
-    color: colors.textMuted,
   },
-  tabTextActive: {
-    color: '#ffffff',
+  tabLabelActive: {
+    color: theme.colors.textPrimary,
   },
-  contentScroll: {
-    paddingHorizontal: 16,
+  scrollArea: {
+    paddingHorizontal: theme.spacing.cardPadding,
+    paddingBottom: 20,
   },
-  scrollInner: {
-    paddingVertical: 16,
+  tabContent: {
+    paddingVertical: 10,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
-    color: colors.text,
-    textAlign: 'right',
-    marginBottom: 12,
+    color: theme.colors.textPrimary,
+    textAlign: 'auto',
+    marginBottom: 10,
   },
   label: {
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
     fontWeight: '600',
-    color: colors.textMuted,
-    textAlign: 'right',
+    color: theme.colors.textMuted,
+    textAlign: 'auto',
     marginBottom: 6,
-    marginTop: 8,
+    marginTop: 6,
   },
   optionsRow: {
     flexDirection: 'row-reverse',
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 8,
     flexWrap: 'wrap',
   },
   pillBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#27272a',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: '#3f3f46',
+    borderColor: theme.colors.border,
   },
   pillBtnActive: {
-    backgroundColor: '#4f46e5',
-    borderColor: '#6366f1',
+    backgroundColor: theme.colors.border,
+    borderColor: theme.colors.primary,
   },
   pillText: {
-    fontSize: 12,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     fontWeight: '600',
   },
   pillTextActive: {
-    color: '#ffffff',
+    color: theme.colors.primary,
   },
   previewBox: {
-    backgroundColor: '#121215',
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
-    padding: 12,
-    marginVertical: 12,
+    borderColor: theme.colors.border,
+    padding: 10,
+    marginVertical: 10,
   },
   previewText: {
-    fontSize: 12,
-    color: '#a1a1aa',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     lineHeight: 18,
-    textAlign: 'right',
-    fontFamily: 'monospace',
+    textAlign: 'auto',
   },
   actionBtn: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4f46e5',
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     gap: 8,
-    marginTop: 14,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   actionBtnSuccess: {
-    backgroundColor: '#10b981',
+    backgroundColor: theme.colors.success,
+    borderColor: theme.colors.successBorder,
   },
   actionBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
   },
   btnDisabled: {
@@ -564,76 +585,79 @@ const styles = StyleSheet.create({
   inlinePasteBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#27272a',
+    backgroundColor: theme.colors.cardElevated,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: theme.radii.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     gap: 4,
   },
   inlinePasteText: {
-    color: '#818cf8',
-    fontSize: 11,
+    color: theme.colors.primary,
+    fontSize: theme.fontSize.xs,
     fontWeight: '600',
   },
   jsonTextArea: {
-    backgroundColor: '#121215',
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
     padding: 12,
-    height: 180,
-    color: '#fafafa',
-    fontFamily: 'monospace',
-    fontSize: 12,
+    height: 160,
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.xs,
+    textAlignVertical: 'top',
   },
   errorAlert: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: theme.colors.errorBg,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.4)',
-    borderRadius: 8,
-    padding: 10,
-    marginTop: 10,
+    borderColor: theme.colors.errorBorder,
+    borderRadius: theme.radii.md,
+    padding: 8,
+    marginTop: 8,
   },
   errorAlertText: {
-    color: '#f87171',
-    fontSize: 12,
-    textAlign: 'right',
+    color: '#fda4af',
+    fontSize: theme.fontSize.xs,
+    textAlign: 'auto',
   },
   inputField: {
-    backgroundColor: '#121215',
-    borderRadius: 10,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: '#ffffff',
-    fontSize: 13,
-    marginBottom: 8,
+    height: theme.spacing.inputHeight,
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
+    marginBottom: 6,
   },
   topicTextArea: {
-    backgroundColor: '#121215',
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
     padding: 12,
-    height: 120,
-    color: '#fafafa',
-    fontSize: 13,
-    textAlign: 'right',
+    height: 100,
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
+    textAlignVertical: 'top',
+    textAlign: 'auto',
   },
   generatingBox: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#202024',
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: theme.colors.cardElevated,
+    padding: 10,
+    borderRadius: theme.radii.md,
     gap: 8,
-    marginTop: 12,
+    marginTop: 10,
   },
   generatingText: {
-    fontSize: 12,
-    color: '#818cf8',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.primary,
     fontWeight: '600',
   },
 });

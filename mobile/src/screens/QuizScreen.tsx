@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/theme';
 import { Quiz, Question, UserAnswer, QuizAttempt } from '../types/quiz';
 import { saveAttemptLocalAndSync } from '../services/storage';
 import {
@@ -116,8 +116,8 @@ export function QuizScreen({
         <View style={styles.container}>
           {/* Top Bar */}
           <View style={styles.topBar}>
-            <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
-              <X size={20} color={colors.textMuted} />
+            <TouchableOpacity onPress={onClose} style={styles.iconBtn} activeOpacity={0.7}>
+              <X size={18} color={theme.colors.textMuted} />
             </TouchableOpacity>
             <Text style={styles.screenTitle}>
               {isMistakesMode ? 'نتيجة مراجعة الأخطاء' : 'نتيجة الاختبار'}
@@ -133,7 +133,7 @@ export function QuizScreen({
                   accuracy >= 80 ? styles.badgeGreen : accuracy >= 50 ? styles.badgeAmber : styles.badgeRed,
                 ]}
               >
-                <Award size={36} color={accuracy >= 80 ? '#10b981' : accuracy >= 50 ? '#f59e0b' : '#ef4444'} />
+                <Award size={32} color={accuracy >= 80 ? theme.colors.success : accuracy >= 50 ? theme.colors.warning : theme.colors.error} />
                 <Text style={styles.scoreText}>{accuracy}%</Text>
                 <Text style={styles.scoreSubtext}>
                   {accuracy >= 80 ? 'أداء ممتاز ورائع!' : accuracy >= 50 ? 'جيد، يمكنك التحسين!' : 'يحتاج إلى مراجعة إضافية'}
@@ -143,21 +143,25 @@ export function QuizScreen({
               {/* Stats Row */}
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>
-                  <CheckCircle2 size={18} color="#10b981" />
+                  <CheckCircle2 size={16} color={theme.colors.success} />
                   <Text style={styles.statVal}>{correctCount}</Text>
                   <Text style={styles.statLbl}>إجابة صحيحة</Text>
                 </View>
 
+                <View style={styles.statDivider} />
+
                 <View style={styles.statBox}>
-                  <XCircle size={18} color="#ef4444" />
+                  <XCircle size={16} color={theme.colors.error} />
                   <Text style={styles.statVal}>{missedCount}</Text>
                   <Text style={styles.statLbl}>إجابة خاطئة</Text>
                 </View>
 
+                <View style={styles.statDivider} />
+
                 <View style={styles.statBox}>
-                  <Clock size={18} color="#818cf8" />
+                  <Clock size={16} color={theme.colors.primary} />
                   <Text style={styles.statVal}>
-                    {Math.floor(timeSpent / 60)}:{(timeSpent % 60).toString().padStart(2, '0')}
+                    {Math.floor(timeSpent / 60)}:{String(timeSpent % 60).padStart(2, '0')}
                   </Text>
                   <Text style={styles.statLbl}>الوقت المستغرق</Text>
                 </View>
@@ -165,21 +169,28 @@ export function QuizScreen({
             </View>
 
             {/* Actions */}
-            {missedQuestions.length > 0 && onRetestMistakes && (
-              <TouchableOpacity
-                onPress={() => onRetestMistakes(missedQuestions)}
-                style={styles.retestBtn}
-              >
-                <RotateCcw size={18} color="#ffffff" />
-                <Text style={styles.retestBtnText}>
-                  إعادة اختبار الأسئلة الخاطئة فقط ({missedQuestions.length})
-                </Text>
-              </TouchableOpacity>
-            )}
+            <View style={styles.resultActions}>
+              {missedCount > 0 && onRetestMistakes && (
+                <TouchableOpacity
+                  onPress={() => onRetestMistakes(missedQuestions)}
+                  style={styles.retestBtn}
+                  activeOpacity={0.85}
+                >
+                  <RotateCcw size={16} color="#ffffff" />
+                  <Text style={styles.retestBtnText}>
+                    إعادة التدريب على الأخطاء ({missedCount})
+                  </Text>
+                </TouchableOpacity>
+              )}
 
-            <TouchableOpacity onPress={onClose} style={styles.finishBtn}>
-              <Text style={styles.finishBtnText}>العودة لصفحة المحاضرة</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                onPress={onClose}
+                style={styles.doneBtn}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.doneBtnText}>العودة إلى المحاضرة</Text>
+              </TouchableOpacity>
+            </View>
           </ScrollView>
         </View>
       </SafeAreaView>
@@ -192,33 +203,42 @@ export function QuizScreen({
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Top Header */}
+        {/* Header with Exit & Counter */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
-            <X size={20} color={colors.textMuted} />
+          <TouchableOpacity onPress={onClose} style={styles.iconBtn} activeOpacity={0.7}>
+            <X size={18} color={theme.colors.textMuted} />
           </TouchableOpacity>
-          <View style={styles.headerInfo}>
-            <Text style={styles.questionCounter}>
-              السؤال {currentIndex + 1} من {questions.length}
+
+          <View style={styles.progressContainer}>
+            <Text style={styles.progressText}>
+              سؤال {currentIndex + 1} من {questions.length}
             </Text>
-            {isMistakesMode && (
-              <View style={styles.mistakesTag}>
-                <Sparkles size={12} color="#f59e0b" />
-                <Text style={styles.mistakesTagText}>بنك الأخطاء</Text>
-              </View>
-            )}
+            <View style={styles.progressBarTrack}>
+              <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
+            </View>
           </View>
         </View>
 
-        {/* Progress Bar */}
-        <View style={styles.progressBarTrack}>
-          <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
-        </View>
-
-        <ScrollView style={styles.scrollContent} contentContainerStyle={styles.quizInner}>
+        <ScrollView
+          style={styles.scrollContent}
+          contentContainerStyle={styles.questionInner}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Question Card */}
           <View style={styles.questionCard}>
-            <Text style={styles.questionText}>{currentQ.question_text}</Text>
+            <View style={styles.qMetaRow}>
+              {isMistakesMode ? (
+                <View style={styles.mistakesTag}>
+                  <Sparkles size={11} color={theme.colors.warning} />
+                  <Text style={styles.mistakesTagText}>وضع بنك الأخطاء</Text>
+                </View>
+              ) : null}
+              <Text style={styles.qIndexBadge}>#{currentIndex + 1}</Text>
+            </View>
+
+            <Text style={styles.questionText}>
+              {currentQ.question_text}
+            </Text>
           </View>
 
           {/* Options List */}
@@ -229,20 +249,17 @@ export function QuizScreen({
 
               let btnStyle: StyleProp<ViewStyle> = styles.optionBtn;
               let textStyle: StyleProp<TextStyle> = styles.optionText;
-              let indicator = <View style={styles.radioDot} />;
 
               if (hasAnswered) {
                 if (isCorrectAnswer) {
-                  btnStyle = styles.optionBtnCorrect;
-                  textStyle = styles.optionTextCorrect;
-                  indicator = <CheckCircle2 size={18} color="#10b981" />;
+                  btnStyle = [styles.optionBtn, styles.optionCorrect];
+                  textStyle = [styles.optionText, styles.optionTextCorrect];
                 } else if (isSelected && !isCorrectAnswer) {
-                  btnStyle = styles.optionBtnWrong;
-                  textStyle = styles.optionTextWrong;
-                  indicator = <XCircle size={18} color="#ef4444" />;
-                } else {
-                  btnStyle = styles.optionBtnDimmed;
+                  btnStyle = [styles.optionBtn, styles.optionWrong];
+                  textStyle = [styles.optionText, styles.optionTextWrong];
                 }
+              } else if (isSelected) {
+                btnStyle = [styles.optionBtn, styles.optionSelected];
               }
 
               return (
@@ -251,41 +268,49 @@ export function QuizScreen({
                   onPress={() => handleSelectOption(idx)}
                   disabled={hasAnswered}
                   style={btnStyle}
+                  activeOpacity={0.75}
                 >
-                  <View style={styles.optionContent}>
-                    <Text style={textStyle}>{option}</Text>
+                  <Text style={textStyle}>
+                    {option}
+                  </Text>
+                  <View style={styles.optionLetterBox}>
+                    <Text style={styles.optionLetter}>
+                      {String.fromCharCode(65 + idx)}
+                    </Text>
                   </View>
-                  <View style={styles.optionIndicator}>{indicator}</View>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          {/* Explanation Card (shows immediately after selecting) */}
+          {/* Explanation Box (Revealed after answering) */}
           {hasAnswered && currentQ.explanation && (
             <View style={styles.explanationCard}>
               <View style={styles.explanationHeader}>
-                <Text style={styles.explanationTitle}>
-                  {selectedOption === currentQ.correct_index ? 'تفسير الإجابة الصحيحة:' : 'توضيح السؤال وتصحيح الخطأ:'}
-                </Text>
-                <HelpCircle size={16} color="#818cf8" />
+                <HelpCircle size={15} color={theme.colors.primary} />
+                <Text style={styles.explanationTitle}>الشرح والتفسير العلمي:</Text>
               </View>
-              <Text style={styles.explanationBody}>{currentQ.explanation}</Text>
+              <Text style={styles.explanationText}>
+                {currentQ.explanation}
+              </Text>
             </View>
           )}
         </ScrollView>
 
-        {/* Bottom Bar */}
-        {hasAnswered && (
-          <View style={styles.bottomBar}>
-            <TouchableOpacity onPress={handleNext} style={styles.nextBtn}>
-              <Text style={styles.nextBtnText}>
-                {currentIndex < questions.length - 1 ? 'السؤال التالي' : 'إنهاء الاختبار وعرض النتيجة'}
-              </Text>
-              <ChevronLeft size={20} color="#ffffff" />
-            </TouchableOpacity>
-          </View>
-        )}
+        {/* Bottom Next / Submit Action */}
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            onPress={handleNext}
+            disabled={!hasAnswered}
+            style={[styles.nextBtn, !hasAnswered && styles.nextBtnDisabled]}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.nextBtnText}>
+              {currentIndex < questions.length - 1 ? 'السؤال التالي' : 'عرض النتيجة النهائية'}
+            </Text>
+            <ChevronLeft size={16} color="#ffffff" />
+          </TouchableOpacity>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -294,300 +319,321 @@ export function QuizScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
+    borderBottomColor: theme.colors.border,
   },
   iconBtn: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: '#18181b',
+    width: 36,
+    height: 36,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: '#27272a',
-  },
-  headerInfo: {
-    flexDirection: 'row-reverse',
+    borderColor: theme.colors.border,
     alignItems: 'center',
-    gap: 8,
-  },
-  questionCounter: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  mistakesTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    gap: 4,
-  },
-  mistakesTagText: {
-    fontSize: 11,
-    color: '#f59e0b',
-    fontWeight: '600',
+    justifyContent: 'center',
   },
   screenTitle: {
-    fontSize: 16,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.textPrimary,
+  },
+  progressContainer: {
+    flex: 1,
+    alignItems: 'flex-end',
+    marginLeft: 16,
+  },
+  progressText: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    fontWeight: '600',
+    marginBottom: 4,
   },
   progressBarTrack: {
-    height: 4,
-    backgroundColor: '#27272a',
     width: '100%',
+    height: 4,
+    backgroundColor: theme.colors.border,
+    borderRadius: 2,
+    overflow: 'hidden',
   },
   progressBarFill: {
-    height: 4,
-    backgroundColor: '#6366f1',
+    height: '100%',
+    backgroundColor: theme.colors.primary,
+    borderRadius: 2,
   },
   scrollContent: {
     flex: 1,
   },
-  quizInner: {
-    padding: 16,
-    paddingBottom: 40,
+  questionInner: {
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: 20,
+    gap: theme.spacing.cardGap,
   },
   questionCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 18,
-    marginBottom: 16,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
+  },
+  qMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  qIndexBadge: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+    color: theme.colors.primary,
+  },
+  mistakesTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.warningBg,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: theme.radii.xs,
+  },
+  mistakesTagText: {
+    fontSize: theme.fontSize.xxs,
+    fontWeight: '700',
+    color: theme.colors.warning,
   },
   questionText: {
-    fontSize: 16,
+    fontSize: theme.fontSize.md,
     fontWeight: '700',
-    color: colors.text,
-    lineHeight: 26,
-    textAlign: 'right',
+    color: theme.colors.textPrimary,
+    lineHeight: 24,
+    textAlign: 'auto',
   },
   optionsList: {
-    gap: 12,
+    gap: 10,
   },
   optionBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#141418',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#27272a',
-    padding: 16,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 14,
+    gap: 10,
   },
-  optionBtnCorrect: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#10b981',
-    padding: 16,
+  optionSelected: {
+    borderColor: theme.colors.primary,
+    backgroundColor: 'rgba(0, 188, 255, 0.08)',
   },
-  optionBtnWrong: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#ef4444',
-    padding: 16,
+  optionCorrect: {
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successBg,
   },
-  optionBtnDimmed: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#121215',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#202025',
-    padding: 16,
-    opacity: 0.45,
-  },
-  optionContent: {
-    flex: 1,
-    paddingRight: 10,
+  optionWrong: {
+    borderColor: theme.colors.errorBorder,
+    backgroundColor: theme.colors.errorBg,
   },
   optionText: {
-    fontSize: 14,
-    color: '#e4e4e7',
-    lineHeight: 22,
-    textAlign: 'right',
-    fontWeight: '500',
+    flex: 1,
+    fontSize: theme.fontSize.base,
+    color: theme.colors.textSecondary,
+    lineHeight: 20,
+    textAlign: 'auto',
   },
   optionTextCorrect: {
-    fontSize: 14,
     color: '#34d399',
-    lineHeight: 22,
-    textAlign: 'right',
-    fontWeight: '700',
+    fontWeight: '600',
   },
   optionTextWrong: {
-    fontSize: 14,
     color: '#f87171',
-    lineHeight: 22,
-    textAlign: 'right',
+    fontWeight: '600',
+  },
+  optionLetterBox: {
+    width: 24,
+    height: 24,
+    borderRadius: theme.radii.xs,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionLetter: {
+    fontSize: 10,
     fontWeight: '700',
-  },
-  optionIndicator: {
-    marginLeft: 8,
-  },
-  radioDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: '#52525b',
+    color: theme.colors.textSubtle,
   },
   explanationCard: {
-    backgroundColor: '#121217',
-    borderRadius: 14,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: '#312e81',
-    padding: 16,
-    marginTop: 18,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
+    marginTop: 4,
   },
   explanationHeader: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    gap: 6,
+    marginBottom: 6,
   },
   explanationTitle: {
-    fontSize: 13,
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
-    color: '#818cf8',
+    color: theme.colors.primary,
   },
-  explanationBody: {
-    fontSize: 13,
-    lineHeight: 22,
-    color: '#d4d4d8',
-    textAlign: 'right',
+  explanationText: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    lineHeight: 18,
+    textAlign: 'auto',
   },
   bottomBar: {
-    padding: 16,
-    backgroundColor: colors.card,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: colors.cardBorder,
+    borderTopColor: theme.colors.border,
+    backgroundColor: theme.colors.canvas,
   },
   nextBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4f46e5',
-    paddingVertical: 14,
-    borderRadius: 12,
-    gap: 8,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
+  },
+  nextBtnDisabled: {
+    opacity: 0.4,
   },
   nextBtnText: {
     color: '#ffffff',
-    fontSize: 15,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   resultInner: {
-    padding: 20,
-    alignItems: 'center',
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: theme.spacing.screenPb,
+    gap: theme.spacing.cardGap,
   },
   resultCard: {
-    width: '100%',
-    backgroundColor: colors.card,
-    borderRadius: 20,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 20,
+    borderColor: theme.colors.border,
+    padding: 24,
     alignItems: 'center',
-    marginBottom: 20,
   },
   scoreBadge: {
     alignItems: 'center',
-    paddingVertical: 16,
+    padding: 16,
+    borderRadius: theme.radii.xl,
+    width: '100%',
+    marginBottom: 16,
   },
   badgeGreen: {
-    //
+    backgroundColor: theme.colors.successBg,
+    borderWidth: 1,
+    borderColor: theme.colors.successBorder,
   },
   badgeAmber: {
-    //
+    backgroundColor: theme.colors.warningBg,
+    borderWidth: 1,
+    borderColor: theme.colors.warningBorder,
   },
   badgeRed: {
-    //
+    backgroundColor: theme.colors.errorBg,
+    borderWidth: 1,
+    borderColor: theme.colors.errorBorder,
   },
   scoreText: {
-    fontSize: 48,
-    fontWeight: '900',
-    color: colors.text,
-    marginVertical: 6,
+    fontSize: 36,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    marginVertical: 4,
   },
   scoreSubtext: {
-    fontSize: 14,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSecondary,
     fontWeight: '600',
   },
   statsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
     width: '100%',
     borderTopWidth: 1,
-    borderTopColor: colors.cardBorder,
+    borderTopColor: theme.colors.border,
     paddingTop: 16,
-    marginTop: 16,
-    justifyContent: 'space-around',
   },
   statBox: {
     alignItems: 'center',
   },
   statVal: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-    marginTop: 4,
+    fontSize: theme.fontSize.md,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    marginVertical: 2,
   },
   statLbl: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 2,
+    fontSize: theme.fontSize.xxs,
+    color: theme.colors.textSubtle,
+  },
+  statDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: theme.colors.border,
+  },
+  resultActions: {
+    gap: 10,
+    marginTop: 8,
   },
   retestBtn: {
-    width: '100%',
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#d97706',
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     gap: 8,
-    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   retestBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
-  finishBtn: {
-    width: '100%',
+  doneBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#27272a',
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
-  finishBtnText: {
-    color: colors.text,
-    fontSize: 14,
+  doneBtnText: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
     fontWeight: '600',
   },
 });

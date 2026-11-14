@@ -9,10 +9,10 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/theme';
 import { Subject } from '../types/quiz';
-import { AVAILABLE_ICONS, renderCourseIcon, autoMatchIcon } from '../services/iconService';
-import { X, Check, Trash2 } from 'lucide-react-native';
+import { renderCourseIcon, autoMatchIcon } from '../services/iconService';
+import { X, Check } from 'lucide-react-native';
 
 const PRESET_COLORS = [
   '#4F46E5', // Indigo
@@ -106,29 +106,28 @@ export function CourseModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="fade" transparent>
       <View style={styles.overlay}>
         <View style={styles.sheetContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <X size={20} color={colors.textMuted} />
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+              <X size={18} color={theme.colors.textMuted} />
             </TouchableOpacity>
             <Text style={styles.title}>
               {courseToEdit ? 'تعديل بيانات المادة' : 'إضافة مادة دراسية جديدة'}
             </Text>
           </View>
 
-          <ScrollView style={styles.scrollContent}>
+          <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {/* Title */}
             <Text style={styles.label}>اسم المادة الدراسية:</Text>
             <TextInput
               style={styles.input}
               placeholder="مثال: الذكاء الاصطناعي، نظم التشغيل..."
-              placeholderTextColor="#52525b"
+              placeholderTextColor={theme.colors.textDisabled}
               value={title}
               onChangeText={handleTitleChange}
-              textAlign="right"
             />
 
             {/* Description */}
@@ -137,10 +136,9 @@ export function CourseModal({
               style={[styles.input, styles.textArea]}
               multiline
               placeholder="وصف مختصر لموضوعات المادة..."
-              placeholderTextColor="#52525b"
+              placeholderTextColor={theme.colors.textDisabled}
               value={description}
               onChangeText={setDescription}
-              textAlign="right"
             />
 
             {/* Color selection */}
@@ -155,49 +153,44 @@ export function CourseModal({
                     { backgroundColor: c },
                     selectedColor === c && styles.colorCircleActive,
                   ]}
+                  activeOpacity={0.8}
                 >
                   {selectedColor === c && <Check size={14} color="#ffffff" />}
                 </TouchableOpacity>
               ))}
             </View>
 
-            {/* Icon selection */}
-            <Text style={styles.label}>الأيقونة:</Text>
-            <View style={styles.iconGrid}>
-              {AVAILABLE_ICONS.map(iconName => (
-                <TouchableOpacity
-                  key={iconName}
-                  onPress={() => setSelectedIcon(iconName)}
-                  style={[
-                    styles.iconBox,
-                    selectedIcon === iconName && {
-                      borderColor: selectedColor,
-                      backgroundColor: 'rgba(99, 102, 241, 0.15)',
-                    },
-                  ]}
-                >
-                  {renderCourseIcon(
-                    iconName,
-                    22,
-                    selectedIcon === iconName ? selectedColor : colors.textMuted
-                  )}
-                </TouchableOpacity>
-              ))}
+            {/* Icon Preview */}
+            <Text style={styles.label}>أيقونة المادة (تُعيّن تلقائياً حسب الاسم):</Text>
+            <View style={styles.iconPreviewRow}>
+              <View style={[styles.iconBox, { backgroundColor: `${selectedColor}22` }]}>
+                {renderCourseIcon(selectedIcon, 24, selectedColor)}
+              </View>
+              <Text style={styles.iconNameText}>{selectedIcon}</Text>
             </View>
 
             {/* Actions */}
-            <TouchableOpacity onPress={handleSave} style={[styles.saveBtn, { backgroundColor: selectedColor }]}>
-              <Text style={styles.saveBtnText}>
-                {courseToEdit ? 'حفظ التعديلات' : 'إنشاء المادة الدراسية'}
-              </Text>
-            </TouchableOpacity>
-
-            {courseToEdit && onDelete && (
-              <TouchableOpacity onPress={handleDelete} style={styles.deleteBtn}>
-                <Trash2 size={16} color="#ef4444" />
-                <Text style={styles.deleteBtnText}>حذف هذه المادة</Text>
+            <View style={styles.actionButtons}>
+              <TouchableOpacity
+                onPress={handleSave}
+                style={styles.saveBtn}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.saveBtnText}>
+                  {courseToEdit ? 'حفظ التعديلات' : 'إضافة المادة الآن'}
+                </Text>
               </TouchableOpacity>
-            )}
+
+              {courseToEdit && onDelete && (
+                <TouchableOpacity
+                  onPress={handleDelete}
+                  style={styles.deleteBtn}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.deleteBtnText}>حذف المادة</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </ScrollView>
         </View>
       </View>
@@ -209,73 +202,81 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    padding: theme.spacing.screenPx,
   },
   sheetContainer: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: colors.cardBorder,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xxl,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     maxHeight: '85%',
-    paddingBottom: 24,
+    maxWidth: 440,
+    width: '100%',
+    alignSelf: 'center',
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 14,
+    paddingHorizontal: theme.spacing.cardPadding,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
+    borderBottomColor: theme.colors.border,
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: '#27272a',
+    width: 32,
+    height: 32,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   title: {
-    fontSize: 16,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.textPrimary,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    padding: theme.spacing.cardPadding,
   },
   label: {
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
     fontWeight: '600',
-    color: colors.textMuted,
-    textAlign: 'right',
+    color: theme.colors.textSecondary,
     marginBottom: 6,
     marginTop: 10,
+    textAlign: 'auto',
   },
   input: {
-    backgroundColor: '#121215',
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: '#ffffff',
-    fontSize: 14,
+    borderColor: theme.colors.border,
+    color: theme.colors.textPrimary,
+    paddingHorizontal: 12,
+    height: theme.spacing.inputHeight,
+    fontSize: theme.fontSize.sm,
+    textAlign: 'auto',
   },
   textArea: {
     height: 70,
+    paddingTop: 10,
     textAlignVertical: 'top',
   },
   colorRow: {
-    flexDirection: 'row-reverse',
-    gap: 10,
-    marginVertical: 6,
+    flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: 8,
+    marginVertical: 4,
   },
   colorCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -283,49 +284,60 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#ffffff',
   },
-  iconGrid: {
+  iconPreviewRow: {
     flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginVertical: 8,
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 10,
+    marginTop: 4,
   },
   iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: '#121215',
-    borderWidth: 1,
-    borderColor: '#27272a',
+    width: 40,
+    height: 40,
+    borderRadius: theme.radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconNameText: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSecondary,
+    fontWeight: '600',
+  },
+  actionButtons: {
+    gap: 10,
+    marginTop: 20,
+    marginBottom: 10,
+  },
   saveBtn: {
-    paddingVertical: 14,
-    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   saveBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   deleteBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
+    backgroundColor: theme.colors.errorBg,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    marginTop: 10,
-    gap: 6,
+    borderColor: theme.colors.errorBorder,
   },
   deleteBtnText: {
-    color: '#ef4444',
-    fontSize: 13,
-    fontWeight: '600',
+    color: '#fda4af',
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
   },
 });

@@ -139,6 +139,24 @@ export const authService = {
   },
 
   /**
+   * Sign In with Google OAuth
+   */
+  async signInWithGoogle(): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+      });
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { success: false, error: msg };
+    }
+  },
+
+  /**
    * Sign Out
    */
   async signOut(): Promise<{ success: boolean; error?: string }> {

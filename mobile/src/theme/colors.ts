@@ -1,42 +1,46 @@
+import { theme } from './theme';
+
 export const colors = {
   // Backgrounds
-  background: '#09090b', // Zinc-950
-  card: '#18181b',       // Zinc-900
-  cardElevated: '#202024',
-  cardBorder: '#27272a', // Zinc-800
-  cardBorderActive: '#3f3f46', // Zinc-700
+  background: theme.colors.canvas,
+  card: theme.colors.card,
+  cardElevated: theme.colors.cardElevated,
+  cardBorder: theme.colors.border,
+  cardBorderActive: theme.colors.borderHover,
 
   // Text
-  text: '#fafafa',       // Zinc-50
-  textMuted: '#a1a1aa',  // Zinc-400
-  textSubtle: '#71717a', // Zinc-500
-  textDisabled: '#52525b', // Zinc-600
+  text: theme.colors.textPrimary,
+  textMuted: theme.colors.textMuted,
+  textSubtle: theme.colors.textSubtle,
+  textDisabled: theme.colors.textDisabled,
 
-  // Primary Accent (Indigo)
-  primary: '#6366f1',    // Indigo-500
-  primaryHover: '#4f46e5', // Indigo-600
-  primaryGlow: 'rgba(99, 102, 241, 0.15)',
+  // Primary Accent
+  primary: theme.colors.primary,
+  primaryHover: theme.colors.primaryHover,
+  primaryGlow: 'rgba(0, 188, 255, 0.2)',
 
   // Functional Status
-  success: '#10b981',    // Emerald-500
-  successBg: 'rgba(16, 185, 129, 0.12)',
-  successBorder: 'rgba(16, 185, 129, 0.3)',
+  success: theme.colors.success,
+  successBg: theme.colors.successBg,
+  successBorder: theme.colors.successBorder,
 
-  error: '#ef4444',      // Red-500
-  errorBg: 'rgba(239, 68, 68, 0.12)',
-  errorBorder: 'rgba(239, 68, 68, 0.3)',
+  error: theme.colors.error,
+  errorBg: theme.colors.errorBg,
+  errorBorder: theme.colors.errorBorder,
 
-  warning: '#f59e0b',    // Amber-500
-  warningBg: 'rgba(245, 158, 11, 0.12)',
-  warningBorder: 'rgba(245, 158, 11, 0.3)',
+  warning: theme.colors.warning,
+  warningBg: theme.colors.warningBg,
+  warningBorder: theme.colors.warningBorder,
 
-  info: '#0ea5e9',       // Sky-500
-  infoBg: 'rgba(14, 165, 233, 0.12)',
+  info: theme.colors.info,
+  infoBg: theme.colors.infoBg,
 
   // Badges & Pills
-  badgeBg: '#27272a',
-  badgeText: '#d4d4d8',
+  badgeBg: theme.colors.badgeBg,
+  badgeText: theme.colors.badgeText,
 
   // Separators
-  divider: '#27272a',
+  divider: theme.colors.divider,
 };
+
+export { theme };

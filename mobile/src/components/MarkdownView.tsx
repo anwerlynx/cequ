@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/theme';
 
 interface MarkdownViewProps {
   content: string;
@@ -152,57 +152,57 @@ export function MarkdownView({ content }: MarkdownViewProps) {
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   spacer: {
     height: 10,
   },
   h1: {
-    fontSize: 22,
+    fontSize: theme.fontSize.xl,
     fontWeight: '800',
-    color: colors.text,
-    marginTop: 16,
-    marginBottom: 8,
-    textAlign: 'right',
-  },
-  h2: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#818cf8',
+    color: theme.colors.textPrimary,
     marginTop: 14,
     marginBottom: 6,
-    textAlign: 'right',
+    textAlign: 'auto',
   },
-  h3: {
-    fontSize: 16,
+  h2: {
+    fontSize: theme.fontSize.lg,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.primary,
     marginTop: 12,
     marginBottom: 6,
-    textAlign: 'right',
+    textAlign: 'auto',
   },
-  h4: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textMuted,
+  h3: {
+    fontSize: theme.fontSize.base,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
     marginTop: 10,
     marginBottom: 4,
-    textAlign: 'right',
+    textAlign: 'auto',
+  },
+  h4: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+    marginTop: 8,
+    marginBottom: 4,
+    textAlign: 'auto',
   },
   paragraph: {
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     lineHeight: 22,
-    color: '#d4d4d8',
+    color: theme.colors.textSecondary,
     marginBottom: 8,
-    textAlign: 'right',
+    textAlign: 'auto',
   },
   normalText: {
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     lineHeight: 22,
-    color: '#d4d4d8',
+    color: theme.colors.textSecondary,
   },
   headerText: {
-    color: colors.text,
+    color: theme.colors.textPrimary,
   },
   boldText: {
     fontWeight: '700',
@@ -213,10 +213,10 @@ const styles = StyleSheet.create({
   },
   inlineCode: {
     fontFamily: 'monospace',
-    backgroundColor: '#27272a',
-    color: '#a5b4fc',
+    backgroundColor: theme.colors.cardElevated,
+    color: '#7dd3fc',
     fontSize: 12,
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
   },
@@ -224,33 +224,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'flex-start',
     marginBottom: 6,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   bulletDot: {
-    fontSize: 16,
-    color: '#6366f1',
+    fontSize: 15,
+    color: theme.colors.primary,
     marginLeft: 8,
     lineHeight: 22,
   },
   numPrefix: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#818cf8',
+    color: theme.colors.primary,
     marginLeft: 6,
     lineHeight: 22,
   },
   bulletContent: {
     flex: 1,
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     lineHeight: 22,
-    color: '#d4d4d8',
-    textAlign: 'right',
+    color: theme.colors.textSecondary,
+    textAlign: 'auto',
   },
   codeBlock: {
-    backgroundColor: '#121215',
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: '#27272a',
-    borderRadius: 8,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radii.lg,
     padding: 12,
     marginVertical: 10,
   },

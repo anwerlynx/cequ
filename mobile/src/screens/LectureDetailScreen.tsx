@@ -6,10 +6,9 @@ import {
   ScrollView,
   StyleSheet,
   SafeAreaView,
-  StatusBar,
   Alert,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/theme';
 import { Quiz, Question } from '../types/quiz';
 import { MarkdownView } from '../components/MarkdownView';
 import { getMistakesForLecture, deleteLectureLocalAndSync } from '../services/storage';
@@ -17,7 +16,6 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle,
-  HelpCircle,
   Play,
   RotateCcw,
   Sparkles,
@@ -71,8 +69,8 @@ export function LectureDetailScreen({
       <View style={styles.container}>
         {/* Top Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={handleDelete} style={styles.iconBtnDanger}>
-            <Trash2 size={18} color="#ef4444" />
+          <TouchableOpacity onPress={handleDelete} style={styles.iconBtnDanger} activeOpacity={0.7}>
+            <Trash2 size={16} color={theme.colors.error} />
           </TouchableOpacity>
 
           <View style={styles.headerCenter}>
@@ -82,8 +80,8 @@ export function LectureDetailScreen({
             <Text style={styles.headerCourse}>{courseTitle}</Text>
           </View>
 
-          <TouchableOpacity onPress={onBack} style={styles.iconBtn}>
-            <ArrowRight size={20} color={colors.text} />
+          <TouchableOpacity onPress={onBack} style={styles.iconBtn} activeOpacity={0.7}>
+            <ArrowRight size={20} color={theme.colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -92,8 +90,9 @@ export function LectureDetailScreen({
           <TouchableOpacity
             onPress={() => setActiveTab('summary')}
             style={[styles.tabBtn, activeTab === 'summary' && styles.tabBtnActive]}
+            activeOpacity={0.8}
           >
-            <BookOpen size={16} color={activeTab === 'summary' ? '#ffffff' : colors.textMuted} />
+            <BookOpen size={14} color={activeTab === 'summary' ? '#ffffff' : theme.colors.textMuted} />
             <Text style={[styles.tabText, activeTab === 'summary' && styles.tabTextActive]}>
               الملخص
             </Text>
@@ -102,8 +101,9 @@ export function LectureDetailScreen({
           <TouchableOpacity
             onPress={() => setActiveTab('questions')}
             style={[styles.tabBtn, activeTab === 'questions' && styles.tabBtnActive]}
+            activeOpacity={0.8}
           >
-            <ListOrdered size={16} color={activeTab === 'questions' ? '#ffffff' : colors.textMuted} />
+            <ListOrdered size={14} color={activeTab === 'questions' ? '#ffffff' : theme.colors.textMuted} />
             <Text style={[styles.tabText, activeTab === 'questions' && styles.tabTextActive]}>
               الأسئلة ({lecture.questions.length})
             </Text>
@@ -112,8 +112,9 @@ export function LectureDetailScreen({
           <TouchableOpacity
             onPress={() => setActiveTab('mistakes')}
             style={[styles.tabBtn, activeTab === 'mistakes' && styles.tabBtnActive]}
+            activeOpacity={0.8}
           >
-            <Sparkles size={16} color={activeTab === 'mistakes' ? '#ffffff' : colors.textMuted} />
+            <Sparkles size={14} color={activeTab === 'mistakes' ? '#ffffff' : theme.colors.textMuted} />
             <Text style={[styles.tabText, activeTab === 'mistakes' && styles.tabTextActive]}>
               بنك الأخطاء ({mistakes.length})
             </Text>
@@ -121,7 +122,11 @@ export function LectureDetailScreen({
         </View>
 
         {/* Tab Content */}
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={styles.contentInner}
+          showsVerticalScrollIndicator={false}
+        >
           {/* 1. SUMMARY TAB */}
           {activeTab === 'summary' && (
             <View>
@@ -147,8 +152,9 @@ export function LectureDetailScreen({
               <TouchableOpacity
                 onPress={() => onStartQuiz(lecture)}
                 style={styles.startQuizCta}
+                activeOpacity={0.85}
               >
-                <Play size={18} color="#ffffff" />
+                <Play size={16} color="#ffffff" />
                 <Text style={styles.startQuizCtaText}>
                   بدء الاختبار التفاعلي الآن ({lecture.questions.length} أسئلة)
                 </Text>
@@ -164,8 +170,9 @@ export function LectureDetailScreen({
                 <TouchableOpacity
                   onPress={() => onStartQuiz(lecture)}
                   style={styles.inlineStartBtn}
+                  activeOpacity={0.8}
                 >
-                  <Play size={14} color="#ffffff" />
+                  <Play size={13} color="#ffffff" />
                   <Text style={styles.inlineStartText}>بدء الاختبار</Text>
                 </TouchableOpacity>
               </View>
@@ -194,7 +201,7 @@ export function LectureDetailScreen({
                             {opt}
                           </Text>
                           {oIdx === q.correct_index && (
-                            <CheckCircle size={14} color="#10b981" />
+                            <CheckCircle size={14} color={theme.colors.success} />
                           )}
                         </View>
                       ))}
@@ -203,7 +210,9 @@ export function LectureDetailScreen({
                     {q.explanation && (
                       <View style={styles.explanationPreview}>
                         <Text style={styles.explanationPreviewTitle}>التفسير:</Text>
-                        <Text style={styles.explanationPreviewBody}>{q.explanation}</Text>
+                        <Text style={styles.explanationPreviewBody}>
+                          {q.explanation}
+                        </Text>
                       </View>
                     )}
                   </View>
@@ -217,7 +226,7 @@ export function LectureDetailScreen({
             <View>
               {mistakes.length === 0 ? (
                 <View style={styles.emptyMistakesBox}>
-                  <CheckCircle size={48} color="#10b981" />
+                  <CheckCircle size={40} color={theme.colors.success} />
                   <Text style={styles.emptyMistakesTitle}>لا توجد أخطاء مسجلة!</Text>
                   <Text style={styles.emptyMistakesDesc}>
                     أداؤك رائع في هذه المحاضرة. عند ارتكاب أي خطأ في الاختبار، سيتم حفظه تلقائياً هنا للتدريب المستهدف.
@@ -225,8 +234,9 @@ export function LectureDetailScreen({
                   <TouchableOpacity
                     onPress={() => onStartQuiz(lecture)}
                     style={styles.startQuizCta}
+                    activeOpacity={0.85}
                   >
-                    <Play size={18} color="#ffffff" />
+                    <Play size={16} color="#ffffff" />
                     <Text style={styles.startQuizCtaText}>بدء اختبار جديد لتثبيت المعلومات</Text>
                   </TouchableOpacity>
                 </View>
@@ -243,8 +253,9 @@ export function LectureDetailScreen({
                     <TouchableOpacity
                       onPress={() => onStartQuiz(lecture, mistakes, true)}
                       style={styles.retestMistakesBtn}
+                      activeOpacity={0.85}
                     >
-                      <RotateCcw size={18} color="#ffffff" />
+                      <RotateCcw size={16} color="#ffffff" />
                       <Text style={styles.retestMistakesText}>
                         بدء التدريب على الأسئلة الخاطئة ({mistakes.length})
                       </Text>
@@ -275,7 +286,7 @@ export function LectureDetailScreen({
                                 {opt}
                               </Text>
                               {oIdx === q.correct_index && (
-                                <CheckCircle size={14} color="#10b981" />
+                                <CheckCircle size={14} color={theme.colors.success} />
                               )}
                             </View>
                           ))}
@@ -283,8 +294,10 @@ export function LectureDetailScreen({
 
                         {q.explanation && (
                           <View style={styles.explanationPreview}>
-                            <Text style={styles.explanationPreviewTitle}>التفسير العلمي:</Text>
-                            <Text style={styles.explanationPreviewBody}>{q.explanation}</Text>
+                            <Text style={styles.explanationPreviewTitle}>التفسير:</Text>
+                            <Text style={styles.explanationPreviewBody}>
+                              {q.explanation}
+                            </Text>
                           </View>
                         )}
                       </View>
@@ -303,196 +316,222 @@ export function LectureDetailScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
+    borderBottomColor: theme.colors.border,
   },
   iconBtn: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: '#18181b',
+    width: 36,
+    height: 36,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconBtnDanger: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    width: 36,
+    height: 36,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerCenter: {
     flex: 1,
+    alignItems: 'center',
     marginHorizontal: 12,
-    alignItems: 'flex-end',
   },
   headerTitle: {
-    fontSize: 15,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.textPrimary,
   },
   headerCourse: {
-    fontSize: 12,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
     marginTop: 2,
   },
   tabsRow: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#121215',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
-    gap: 8,
+    backgroundColor: theme.colors.cardElevated,
+    marginHorizontal: theme.spacing.screenPx,
+    marginTop: 10,
+    marginBottom: 8,
+    padding: 3,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    gap: 4,
   },
   tabBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    backgroundColor: '#18181b',
-    borderWidth: 1,
-    borderColor: '#27272a',
     gap: 6,
+    paddingVertical: 8,
+    borderRadius: theme.radii.md,
   },
   tabBtnActive: {
-    backgroundColor: '#4f46e5',
-    borderColor: '#6366f1',
+    backgroundColor: theme.colors.border,
   },
   tabText: {
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     fontWeight: '600',
-    color: colors.textMuted,
   },
   tabTextActive: {
-    color: '#ffffff',
+    color: theme.colors.textPrimary,
   },
   content: {
     flex: 1,
   },
   contentInner: {
-    padding: 16,
-    paddingBottom: 40,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: theme.spacing.screenPb,
   },
   tldrBox: {
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 16,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
+    marginBottom: 14,
   },
   tldrTitle: {
-    fontSize: 13,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
-    color: '#a5b4fc',
-    textAlign: 'right',
+    color: theme.colors.primary,
     marginBottom: 8,
+    textAlign: 'auto',
   },
   tldrItem: {
     flexDirection: 'row-reverse',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: 6,
   },
   tldrBullet: {
-    color: '#818cf8',
-    marginLeft: 6,
+    color: theme.colors.success,
     fontSize: 12,
-    lineHeight: 20,
+    fontWeight: '700',
+    marginTop: 2,
   },
   tldrText: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 20,
-    color: '#e0e7ff',
-    textAlign: 'right',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSecondary,
+    lineHeight: 18,
+    textAlign: 'auto',
   },
   summaryCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 16,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
     marginBottom: 16,
   },
   startQuizCta: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4f46e5',
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     gap: 8,
-    marginVertical: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   startQuizCtaText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   questionsHeader: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
   questionsHeading: {
-    fontSize: 14,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.textPrimary,
   },
   inlineStartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#4f46e5',
+    gap: 6,
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
-    gap: 6,
+    borderRadius: theme.radii.sm,
   },
   inlineStartText: {
     color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
   },
   questionItemsList: {
-    gap: 12,
+    gap: theme.spacing.cardGap,
   },
   questionCard: {
-    backgroundColor: colors.card,
-    borderRadius: 14,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 16,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
+  },
+  mistakeCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.warningBorder,
+    padding: theme.spacing.cardPadding,
+  },
+  mistakeBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.colors.warningBg,
+    color: theme.colors.warning,
+    fontSize: theme.fontSize.xxs,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: theme.radii.xs,
+    marginBottom: 8,
   },
   qNum: {
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
-    color: '#818cf8',
-    textAlign: 'right',
+    color: theme.colors.primary,
     marginBottom: 4,
+    textAlign: 'auto',
   },
   qText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
-    textAlign: 'right',
+    fontSize: theme.fontSize.base,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
     lineHeight: 22,
     marginBottom: 12,
+    textAlign: 'auto',
   },
   optionsPreview: {
     gap: 8,
@@ -501,118 +540,110 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#141418',
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: '#27272a',
-    borderRadius: 10,
-    padding: 12,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radii.lg,
+    padding: 10,
+    gap: 8,
   },
   optionCorrectRow: {
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    borderColor: '#10b981',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successBg,
   },
   optionPreviewText: {
-    fontSize: 13,
-    color: '#d4d4d8',
-    textAlign: 'right',
     flex: 1,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSecondary,
+    lineHeight: 18,
+    textAlign: 'auto',
   },
   optionCorrectText: {
     color: '#34d399',
     fontWeight: '600',
   },
   explanationPreview: {
-    backgroundColor: '#121217',
-    borderRadius: 10,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.md,
     borderWidth: 1,
-    borderColor: '#312e81',
+    borderColor: theme.colors.border,
     padding: 10,
     marginTop: 10,
   },
   explanationPreviewTitle: {
-    fontSize: 11,
+    fontSize: theme.fontSize.xxs,
     fontWeight: '700',
-    color: '#818cf8',
-    textAlign: 'right',
-    marginBottom: 4,
+    color: theme.colors.primary,
+    marginBottom: 3,
+    textAlign: 'auto',
   },
   explanationPreviewBody: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#a1a1aa',
-    textAlign: 'right',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    lineHeight: 16,
+    textAlign: 'auto',
   },
   emptyMistakesBox: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 30,
+    borderColor: theme.colors.border,
+    borderStyle: 'dashed',
+    padding: 28,
     alignItems: 'center',
-    marginTop: 20,
+    justifyContent: 'center',
+    gap: 8,
   },
   emptyMistakesTitle: {
-    fontSize: 16,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: '#10b981',
-    marginTop: 14,
-    marginBottom: 6,
+    color: theme.colors.textPrimary,
+    marginTop: 4,
   },
   emptyMistakesDesc: {
-    fontSize: 13,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
-  },
-  mistakesAlert: {
-    backgroundColor: 'rgba(217, 119, 6, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.3)',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 16,
-  },
-  mistakesAlertTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#fbbf24',
-    textAlign: 'right',
-    marginBottom: 4,
-  },
-  mistakesAlertDesc: {
-    fontSize: 12,
-    color: '#fef3c7',
-    textAlign: 'right',
+    maxWidth: 280,
     lineHeight: 18,
     marginBottom: 12,
   },
+  mistakesAlert: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.warningBorder,
+    padding: theme.spacing.cardPadding,
+    marginBottom: 14,
+  },
+  mistakesAlertTitle: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    marginBottom: 4,
+    textAlign: 'auto',
+  },
+  mistakesAlertDesc: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    lineHeight: 18,
+    marginBottom: 12,
+    textAlign: 'auto',
+  },
   retestMistakesBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#d97706',
-    paddingVertical: 12,
-    borderRadius: 10,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   retestMistakesText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
-  },
-  mistakeCard: {
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.3)',
-    padding: 16,
-  },
-  mistakeBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#f59e0b',
-    textAlign: 'right',
-    marginBottom: 4,
   },
 });

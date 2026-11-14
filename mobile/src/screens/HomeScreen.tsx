@@ -10,7 +10,7 @@ import {
   RefreshControl,
   Alert,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/theme';
 import { Subject, Quiz } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
 import { CequLogo } from '../components/CequLogo';
@@ -39,7 +39,6 @@ import {
   ChevronLeft,
   GraduationCap,
   Award,
-  User,
 } from 'lucide-react-native';
 
 interface HomeScreenProps {
@@ -112,7 +111,10 @@ export function HomeScreen({
 
   const handleManualSync = async () => {
     if (!syncStatus.isOnline) {
-      Alert.alert('وضع عدم الاتصال (Offline)', 'أنت تعمل حالياً بدون اتصال بالإنترنت. سيتم إرسال كافة التعديلات تلقائياً بمجرد عودة الاتصال.');
+      Alert.alert(
+        'وضع عدم الاتصال (Offline)',
+        'أنت تعمل حالياً دون اتصال بالإنترنت. سيتم إرسال كافة التعديلات تلقائياً بمجرد عودة الاتصال.'
+      );
       return;
     }
     const res = await pullLatestFromSupabase();
@@ -156,6 +158,7 @@ export function HomeScreen({
             <TouchableOpacity
               onPress={() => setShowProfileModal(true)}
               style={styles.profileBtn}
+              activeOpacity={0.7}
             >
               <View style={styles.avatarMini}>
                 <Text style={styles.avatarInitial}>
@@ -168,13 +171,17 @@ export function HomeScreen({
             </TouchableOpacity>
 
             {/* Sync & Connectivity Pill */}
-            <TouchableOpacity onPress={handleManualSync} style={styles.syncPill}>
+            <TouchableOpacity
+              onPress={handleManualSync}
+              style={styles.syncPill}
+              activeOpacity={0.7}
+            >
               {syncStatus.isSyncing ? (
-                <RefreshCw size={13} color="#818cf8" />
+                <RefreshCw size={12} color={theme.colors.primary} />
               ) : syncStatus.isOnline ? (
-                <Wifi size={13} color="#10b981" />
+                <Wifi size={12} color={theme.colors.success} />
               ) : (
-                <WifiOff size={13} color="#f59e0b" />
+                <WifiOff size={12} color={theme.colors.warning} />
               )}
               <Text style={styles.syncPillText}>
                 {syncStatus.isSyncing
@@ -191,7 +198,7 @@ export function HomeScreen({
           {/* Right Brand: cequ AI Logo */}
           <View style={styles.brandWrap}>
             <View style={styles.brandIcon}>
-              <CequLogo size={22} color="#00bcff" />
+              <CequLogo size={20} color="#00bcff" />
             </View>
             <View style={styles.brandTextRow}>
               <Text style={styles.brandTitle}>cequ</Text>
@@ -205,24 +212,25 @@ export function HomeScreen({
         <ScrollView
           style={styles.content}
           contentContainerStyle={styles.contentInner}
+          showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor="#818cf8"
+              tintColor={theme.colors.primary}
             />
           }
         >
           {/* Quick Metrics Bar */}
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <BookOpen size={18} color="#6366f1" />
+              <BookOpen size={16} color="#818cf8" />
               <Text style={styles.statValue}>{courses.length}</Text>
               <Text style={styles.statLabel}>مواد دراسية</Text>
             </View>
 
             <View style={styles.statCard}>
-              <GraduationCap size={18} color="#0D9488" />
+              <GraduationCap size={16} color="#2dd4bf" />
               <Text style={styles.statValue}>{lectures.length}</Text>
               <Text style={styles.statLabel}>محاضرة</Text>
             </View>
@@ -230,12 +238,13 @@ export function HomeScreen({
             <TouchableOpacity
               onPress={onOpenMistakesGlobal}
               style={[styles.statCard, totalMistakes > 0 && styles.statCardMistakes]}
+              activeOpacity={0.7}
             >
-              <Sparkles size={18} color={totalMistakes > 0 ? '#f59e0b' : '#71717a'} />
+              <Sparkles size={16} color={totalMistakes > 0 ? theme.colors.warning : theme.colors.textSubtle} />
               <Text
                 style={[
                   styles.statValue,
-                  totalMistakes > 0 && { color: '#fbbf24' },
+                  totalMistakes > 0 && { color: theme.colors.warning },
                 ]}
               >
                 {totalMistakes}
@@ -244,16 +253,20 @@ export function HomeScreen({
             </TouchableOpacity>
 
             <View style={styles.statCard}>
-              <Award size={18} color="#10b981" />
+              <Award size={16} color={theme.colors.success} />
               <Text style={styles.statValue}>{attemptsCount}</Text>
               <Text style={styles.statLabel}>اختبار منجز</Text>
             </View>
           </View>
 
-          {/* Search & Actions */}
+          {/* Search & Actions Bar */}
           <View style={styles.searchRow}>
-            <TouchableOpacity onPress={handleOpenCreateModal} style={styles.addCourseBtn}>
-              <Plus size={18} color="#ffffff" />
+            <TouchableOpacity
+              onPress={handleOpenCreateModal}
+              style={styles.addCourseBtn}
+              activeOpacity={0.8}
+            >
+              <Plus size={16} color="#ffffff" />
               <Text style={styles.addCourseText}>مادة جديدة</Text>
             </TouchableOpacity>
 
@@ -261,92 +274,113 @@ export function HomeScreen({
               <TextInput
                 style={styles.searchInput}
                 placeholder="ابحث عن مادة..."
-                placeholderTextColor="#52525b"
+                placeholderTextColor={theme.colors.textDisabled}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                textAlign="right"
               />
-              <Search size={16} color="#71717a" />
+              <Search size={15} color={theme.colors.textSubtle} />
             </View>
           </View>
 
           {/* Section Header */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>المواد الدراسية ({filteredCourses.length})</Text>
-            <Text style={styles.sectionSubtitle}>اضغط على أي مادة لاستعراض محاضراتها</Text>
+            <Text style={styles.sectionSubtitle}>اضغط على أي مادة للاطلاع على المحاضرات</Text>
           </View>
 
           {/* Courses List */}
-          <View style={styles.coursesList}>
-            {filteredCourses.map(course => {
-              const courseLectures = lectures.filter(l => l.subjectId === course.id);
-              const courseQuestions = courseLectures.reduce(
-                (sum, l) => sum + (l.questions?.length || 0),
-                0
-              );
+          {filteredCourses.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <BookOpen size={36} color={theme.colors.textDisabled} />
+              <Text style={styles.emptyTitle}>لا توجد مواد دراسية بعد</Text>
+              <Text style={styles.emptySubtitle}>
+                أنشئ مادتك الأولى أو استورد اختباراً ذكياً للبدء فوراً.
+              </Text>
+              <TouchableOpacity
+                onPress={handleOpenCreateModal}
+                style={styles.emptyActionBtn}
+                activeOpacity={0.8}
+              >
+                <Plus size={15} color="#ffffff" />
+                <Text style={styles.emptyActionText}>إنشاء مادة الآن</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.coursesList}>
+              {filteredCourses.map(course => {
+                const courseLectures = lectures.filter(l => l.subjectId === course.id);
+                const courseQuestions = courseLectures.reduce(
+                  (sum, l) => sum + (l.questions?.length || 0),
+                  0
+                );
 
-              return (
-                <TouchableOpacity
-                  key={course.id}
-                  onPress={() => onSelectCourse(course)}
-                  onLongPress={() => handleOpenEditModal(course)}
-                  style={[styles.courseCard, { borderColor: `${course.color}44` }]}
-                >
-                  <View style={styles.courseCardTop}>
-                    <TouchableOpacity
-                      onPress={() => handleOpenEditModal(course)}
-                      style={styles.moreBtn}
-                    >
-                      <MoreVertical size={16} color="#71717a" />
-                    </TouchableOpacity>
-
-                    <View style={styles.courseHeaderRight}>
-                      <View style={styles.courseTitleWrap}>
-                        <Text style={styles.courseTitle}>{course.title}</Text>
-                        {course.description ? (
-                          <Text style={styles.courseDesc} numberOfLines={2}>
-                            {course.description}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      <View
-                        style={[
-                          styles.courseIconBox,
-                          { backgroundColor: `${course.color}22` },
-                        ]}
+                return (
+                  <TouchableOpacity
+                    key={course.id}
+                    onPress={() => onSelectCourse(course)}
+                    onLongPress={() => handleOpenEditModal(course)}
+                    style={styles.courseCard}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.courseCardTop}>
+                      <TouchableOpacity
+                        onPress={() => handleOpenEditModal(course)}
+                        style={styles.moreBtn}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
-                        {renderCourseIcon(course.icon, 24, course.color)}
-                      </View>
-                    </View>
-                  </View>
+                        <MoreVertical size={16} color={theme.colors.textSubtle} />
+                      </TouchableOpacity>
 
-                  {/* Course Card Footer */}
-                  <View style={styles.courseCardBottom}>
-                    <View style={styles.cardBadges}>
-                      <View style={styles.badgeItem}>
-                        <Text style={styles.badgeItemText}>
-                          {courseLectures.length} محاضرة
-                        </Text>
-                      </View>
-                      <View style={styles.badgeItem}>
-                        <Text style={styles.badgeItemText}>
-                          {courseQuestions} سؤال
-                        </Text>
+                      <View style={styles.courseHeaderRight}>
+                        <View style={styles.courseTitleWrap}>
+                          <Text style={styles.courseTitle}>
+                            {course.title}
+                          </Text>
+                          {course.description ? (
+                            <Text style={styles.courseDesc} numberOfLines={2}>
+                              {course.description}
+                            </Text>
+                          ) : null}
+                        </View>
+
+                        <View
+                          style={[
+                            styles.courseIconBox,
+                            { backgroundColor: `${course.color}22` },
+                          ]}
+                        >
+                          {renderCourseIcon(course.icon, 20, course.color)}
+                        </View>
                       </View>
                     </View>
 
-                    <View style={styles.enterWrap}>
-                      <Text style={[styles.enterText, { color: course.color }]}>
-                        فتح المادة
-                      </Text>
-                      <ChevronLeft size={16} color={course.color} />
+                    {/* Course Card Footer */}
+                    <View style={styles.courseCardBottom}>
+                      <View style={styles.cardBadges}>
+                        <View style={styles.badgeItem}>
+                          <Text style={styles.badgeItemText}>
+                            {courseLectures.length} محاضرة
+                          </Text>
+                        </View>
+                        <View style={styles.badgeItem}>
+                          <Text style={styles.badgeItemText}>
+                            {courseQuestions} سؤال
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.enterWrap}>
+                        <Text style={[styles.enterText, { color: course.color }]}>
+                          فتح المادة
+                        </Text>
+                        <ChevronLeft size={14} color={course.color} />
+                      </View>
                     </View>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
         </ScrollView>
 
         {/* Create / Edit Course Modal */}
@@ -374,20 +408,21 @@ export function HomeScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: theme.colors.canvas,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
+    borderBottomColor: theme.colors.border,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -400,17 +435,17 @@ const styles = StyleSheet.create({
   avatarMini: {
     width: 32,
     height: 32,
-    borderRadius: 16,
-    backgroundColor: '#18181b',
-    borderWidth: 1.5,
-    borderColor: '#3f3f46',
+    borderRadius: theme.radii.full,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitial: {
-    fontSize: 13,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
-    color: '#00bcff',
+    color: theme.colors.primary,
   },
   onlineDot: {
     position: 'absolute',
@@ -419,9 +454,9 @@ const styles = StyleSheet.create({
     width: 9,
     height: 9,
     borderRadius: 5,
-    backgroundColor: '#10b981',
+    backgroundColor: theme.colors.success,
     borderWidth: 1.5,
-    borderColor: '#09090b',
+    borderColor: theme.colors.canvas,
   },
   brandWrap: {
     flexDirection: 'row',
@@ -431,10 +466,10 @@ const styles = StyleSheet.create({
   brandIcon: {
     width: 32,
     height: 32,
-    borderRadius: 10,
-    backgroundColor: '#18181b',
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -444,134 +479,141 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   brandTitle: {
-    fontSize: 17,
+    fontSize: theme.fontSize.md,
     fontWeight: '800',
-    color: colors.text,
-    letterSpacing: 0.5,
+    color: theme.colors.textPrimary,
+    letterSpacing: -0.3,
   },
   aiBadge: {
-    backgroundColor: 'rgba(0, 188, 255, 0.15)',
+    backgroundColor: 'rgba(0, 188, 255, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 188, 255, 0.3)',
-    borderRadius: 5,
+    borderColor: 'rgba(0, 188, 255, 0.28)',
+    borderRadius: theme.radii.xs,
     paddingHorizontal: 5,
     paddingVertical: 1,
   },
   aiBadgeText: {
-    color: '#00bcff',
-    fontSize: 10,
+    color: theme.colors.primary,
+    fontSize: theme.fontSize.xxs,
     fontWeight: '800',
   },
   syncPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#18181b',
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
     paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 16,
+    borderRadius: theme.radii.full,
     gap: 5,
   },
   syncPillText: {
-    fontSize: 11,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     fontWeight: '600',
   },
   content: {
     flex: 1,
   },
   contentInner: {
-    padding: 16,
-    paddingBottom: 40,
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: theme.spacing.screenPb,
   },
   statsGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   statCard: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: 14,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 12,
+    borderColor: theme.colors.border,
+    padding: 10,
     alignItems: 'center',
   },
   statCardMistakes: {
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningBg,
   },
   statValue: {
-    fontSize: 16,
+    fontSize: theme.fontSize.md,
     fontWeight: '800',
-    color: colors.text,
-    marginVertical: 4,
+    color: theme.colors.textPrimary,
+    marginVertical: 2,
   },
   statLabel: {
-    fontSize: 10,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xxs,
+    color: theme.colors.textMuted,
     fontWeight: '500',
   },
   searchRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: theme.spacing.cardGap,
     marginBottom: 16,
   },
   addCourseBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#4f46e5',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   addCourseText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   searchBar: {
     flex: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    backgroundColor: '#141418',
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
+    borderColor: theme.colors.border,
     paddingHorizontal: 12,
+    height: theme.spacing.inputHeight,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 10,
-    color: '#ffffff',
-    fontSize: 13,
-    marginRight: 6,
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
+    paddingHorizontal: 6,
+    textAlign: 'auto',
   },
   sectionHeader: {
-    marginBottom: 12,
+    marginBottom: 10,
     alignItems: 'flex-end',
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.text,
+    fontSize: theme.fontSize.base,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
   sectionSubtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
     marginTop: 2,
   },
   coursesList: {
-    gap: 12,
+    gap: theme.spacing.cardGap,
   },
   courseCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
     borderWidth: 1,
-    padding: 16,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
   },
   courseCardTop: {
     flexDirection: 'row',
@@ -580,7 +622,7 @@ const styles = StyleSheet.create({
   },
   moreBtn: {
     padding: 6,
-    borderRadius: 8,
+    borderRadius: theme.radii.sm,
   },
   courseHeaderRight: {
     flex: 1,
@@ -588,9 +630,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   courseIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: theme.radii.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 12,
@@ -600,40 +642,43 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   courseTitle: {
-    fontSize: 15,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
-    textAlign: 'right',
+    color: theme.colors.textPrimary,
+    lineHeight: 20,
+    textAlign: 'auto',
   },
   courseDesc: {
-    fontSize: 12,
-    color: colors.textMuted,
-    textAlign: 'right',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     marginTop: 3,
     lineHeight: 16,
+    textAlign: 'auto',
   },
   courseCardBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: colors.cardBorder,
-    paddingTop: 12,
+    borderTopColor: theme.colors.border,
+    paddingTop: 10,
     marginTop: 12,
   },
   cardBadges: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
   },
   badgeItem: {
-    backgroundColor: '#202025',
+    backgroundColor: theme.colors.badgeBg,
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingVertical: 3,
+    borderRadius: theme.radii.xs,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
   },
   badgeItemText: {
-    fontSize: 11,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.badgeText,
     fontWeight: '500',
   },
   enterWrap: {
@@ -642,7 +687,47 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   enterText: {
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderStyle: 'dashed',
+    padding: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  emptyTitle: {
+    fontSize: theme.fontSize.base,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    marginTop: 4,
+  },
+  emptySubtitle: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
+    textAlign: 'center',
+    maxWidth: 260,
+    lineHeight: 18,
+  },
+  emptyActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.primary,
+    height: 38,
+    paddingHorizontal: 16,
+    borderRadius: theme.radii.lg,
+    gap: 6,
+    marginTop: 8,
+  },
+  emptyActionText: {
+    color: '#ffffff',
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
   },
 });

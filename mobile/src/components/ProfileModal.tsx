@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import * as Updates from 'expo-updates';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/theme';
 import { AuthUser, authService } from '../services/authService';
 import { CequLogo } from './CequLogo';
 import {
@@ -42,9 +42,9 @@ export function ProfileModal({
     try {
       const update = await Updates.checkForUpdateAsync();
       if (update.isAvailable) {
-        Alert.alert('تحديث متاح', 'تم العثور على تحديث هوائي جديد، جارٍ التحميل والتطبيق الآن...', [
+        Alert.alert('تحديث هوائي متاح', 'تم العثور على تحديث هوائي جديد، جارٍ التحميل والتطبيق الآن...', [
           {
-            text: 'تطبيق الآن',
+            text: 'تطبيق التحديث الآن',
             onPress: async () => {
               await Updates.fetchUpdateAsync();
               await Updates.reloadAsync();
@@ -77,13 +77,13 @@ export function ProfileModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="fade" transparent>
       <View style={styles.overlay}>
         <View style={styles.sheetContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <X size={20} color={colors.textMuted} />
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+              <X size={18} color={theme.colors.textMuted} />
             </TouchableOpacity>
             <Text style={styles.title}>حساب المستخدم</Text>
           </View>
@@ -110,9 +110,9 @@ export function ProfileModal({
               activeOpacity={0.8}
             >
               {checkingUpdate ? (
-                <ActivityIndicator size="small" color="#00bcff" />
+                <ActivityIndicator size="small" color={theme.colors.primary} />
               ) : (
-                <RefreshCw size={15} color="#00bcff" />
+                <RefreshCw size={14} color={theme.colors.primary} />
               )}
               <Text style={styles.updateCheckText}>
                 {checkingUpdate ? 'جارٍ فحص التحديثات...' : 'فحص التحديثات الهوائية (Check for Updates)'}
@@ -122,12 +122,16 @@ export function ProfileModal({
             {currentUser ? (
               <View style={styles.statusBox}>
                 <View style={styles.statusRow}>
-                  <ShieldCheck size={16} color="#10b981" />
-                  <Text style={styles.statusText}>الحساب متصل ومتزامن مع Supabase</Text>
+                  <ShieldCheck size={16} color={theme.colors.success} />
+                  <Text style={styles.statusText}>الحساب متصل ومتزامن مع السحابة</Text>
                 </View>
 
-                <TouchableOpacity onPress={handleSignOut} style={styles.logoutBtn}>
-                  <LogOut size={18} color="#ef4444" />
+                <TouchableOpacity
+                  onPress={handleSignOut}
+                  style={styles.logoutBtn}
+                  activeOpacity={0.8}
+                >
+                  <LogOut size={16} color={theme.colors.error} />
                   <Text style={styles.logoutBtnText}>تسجيل الخروج</Text>
                 </TouchableOpacity>
               </View>
@@ -143,8 +147,9 @@ export function ProfileModal({
                     onOpenAuth();
                   }}
                   style={styles.loginBtn}
+                  activeOpacity={0.85}
                 >
-                  <LogIn size={18} color="#ffffff" />
+                  <LogIn size={16} color="#ffffff" />
                   <Text style={styles.loginBtnText}>تسجيل الدخول / إنشاء حساب</Text>
                 </TouchableOpacity>
               </View>
@@ -160,144 +165,142 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    padding: theme.spacing.screenPx,
   },
   sheetContainer: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: colors.cardBorder,
-    paddingBottom: 34,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xxl,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+    maxWidth: 440,
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 14,
+    paddingHorizontal: theme.spacing.cardPadding,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
+    borderBottomColor: theme.colors.border,
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: '#27272a',
+    width: 32,
+    height: 32,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   title: {
-    fontSize: 16,
+    fontSize: theme.fontSize.base,
     fontWeight: '700',
-    color: colors.text,
+    color: theme.colors.textPrimary,
   },
   content: {
-    padding: 20,
-    alignItems: 'center',
+    padding: theme.spacing.cardPadding,
+    gap: theme.spacing.cardGap,
   },
   avatarBox: {
     alignItems: 'center',
-    marginBottom: 16,
-  },
-  updateCheckBtn: {
-    width: '100%',
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0, 188, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 188, 255, 0.25)',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    gap: 8,
-    marginBottom: 16,
-  },
-  updateCheckText: {
-    color: '#00bcff',
-    fontSize: 12,
-    fontWeight: '700',
+    paddingVertical: 10,
   },
   avatarCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#141418',
-    borderWidth: 1.5,
-    borderColor: '#27272a',
+    width: 56,
+    height: 56,
+    borderRadius: theme.radii.full,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
   },
   userName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
-    marginBottom: 4,
+    fontSize: theme.fontSize.md,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    marginBottom: 2,
   },
   userEmail: {
-    fontSize: 12,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
+  },
+  updateCheckBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.cardElevated,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    gap: 8,
+  },
+  updateCheckText: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
   },
   statusBox: {
-    width: '100%',
-    gap: 14,
+    gap: 12,
   },
   statusRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
-    padding: 10,
-    borderRadius: 10,
-    gap: 8,
+    gap: 6,
+    paddingVertical: 8,
   },
   statusText: {
-    fontSize: 12,
-    color: '#34d399',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.success,
     fontWeight: '600',
   },
   logoutBtn: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: theme.colors.errorBg,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    borderRadius: 12,
-    paddingVertical: 14,
+    borderColor: theme.colors.errorBorder,
     gap: 8,
   },
   logoutBtnText: {
-    color: '#ef4444',
-    fontSize: 14,
+    color: '#fda4af',
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
   },
   guestBox: {
-    width: '100%',
-    alignItems: 'center',
-    gap: 14,
+    gap: 12,
   },
   guestDesc: {
-    fontSize: 12,
-    color: colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     textAlign: 'center',
     lineHeight: 18,
   },
   loginBtn: {
-    width: '100%',
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4f46e5',
-    borderRadius: 12,
-    paddingVertical: 14,
+    backgroundColor: theme.colors.primary,
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
     gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   loginBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: theme.fontSize.xs,
     fontWeight: '700',
   },
 });

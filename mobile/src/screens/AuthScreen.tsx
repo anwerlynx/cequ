@@ -11,7 +11,8 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import Svg, { Path } from 'react-native-svg';
+import { theme } from '../theme/theme';
 import { CequLogo } from '../components/CequLogo';
 import { authService, AuthUser } from '../services/authService';
 import {
@@ -91,24 +92,38 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setErrorMsg(null);
+    const res = await authService.signInWithGoogle();
+    if (!res.success && res.error) {
+      setErrorMsg(
+        isArabic
+          ? res.error.includes('provider is not enabled')
+            ? 'تسجيل الدخول عبر Google غير مفعّل حالياً في إعدادات Supabase Auth. يرجى تسجيل الدخول بالبريد الإلكتروني.'
+            : res.error
+          : res.error
+      );
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}
       >
-        {/* Ambient Top Glow (Matching Web App) */}
+        {/* Subtle Ambient Glow */}
         <View style={styles.ambientTopGlow} pointerEvents="none" />
         <View style={styles.ambientBottomGlow} pointerEvents="none" />
 
-        {/* Top Bar: Language & Guest Button */}
+        {/* Top Bar: Language & Guest Link */}
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={() => setLanguage(prev => (prev === 'ar' ? 'en' : 'ar'))}
             style={styles.langBtn}
             activeOpacity={0.7}
           >
-            <Globe size={13} color="#a1a1aa" />
+            <Globe size={13} color={theme.colors.textMuted} />
             <Text style={styles.langBtnText}>{isArabic ? 'English' : 'العربية'}</Text>
           </TouchableOpacity>
 
@@ -121,9 +136,9 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
               {isArabic ? 'المتابعة كزائر (بدون حساب)' : 'Continue as Guest'}
             </Text>
             {isArabic ? (
-              <ArrowLeft size={13} color="#71717a" />
+              <ArrowLeft size={13} color={theme.colors.textSubtle} />
             ) : (
-              <ArrowRight size={13} color="#71717a" />
+              <ArrowRight size={13} color={theme.colors.textSubtle} />
             )}
           </TouchableOpacity>
         </View>
@@ -134,9 +149,9 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Main 440px Auth Card (Exact Match to Web App) */}
+          {/* Main 440px Centered Auth Card */}
           <View style={styles.authCard}>
-            {/* Logo Box */}
+            {/* Logo Box (56x56 with 16px radius) */}
             <View style={styles.logoBox}>
               <CequLogo size={32} color="#ffffff" />
             </View>
@@ -167,7 +182,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                 : 'Access your lecture notebooks, generated quizzes, and study planner across all your devices.'}
             </Text>
 
-            {/* Segmented 2 Tabs Control */}
+            {/* Segmented 2-Tabs Control */}
             <View style={styles.segmentedControl}>
               <TouchableOpacity
                 onPress={() => {
@@ -177,9 +192,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                 style={[styles.segTab, tab === 'signin' && styles.segTabActive]}
                 activeOpacity={0.8}
               >
-                <Text
-                  style={[styles.segTabText, tab === 'signin' && styles.segTabTextActive]}
-                >
+                <Text style={[styles.segTabText, tab === 'signin' && styles.segTabTextActive]}>
                   {isArabic ? 'تسجيل الدخول' : 'Sign In'}
                 </Text>
               </TouchableOpacity>
@@ -192,9 +205,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                 style={[styles.segTab, tab === 'signup' && styles.segTabActive]}
                 activeOpacity={0.8}
               >
-                <Text
-                  style={[styles.segTabText, tab === 'signup' && styles.segTabTextActive]}
-                >
+                <Text style={[styles.segTabText, tab === 'signup' && styles.segTabTextActive]}>
                   {isArabic ? 'إنشاء حساب جديد' : 'Sign Up'}
                 </Text>
               </TouchableOpacity>
@@ -208,6 +219,51 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
               </View>
             )}
 
+            {/* Minimalist Zinc Google OAuth Button */}
+            <TouchableOpacity
+              onPress={handleGoogleSignIn}
+              style={styles.googleBtn}
+              activeOpacity={0.8}
+            >
+              <Svg width={16} height={16} viewBox="0 0 24 24">
+                <Path
+                  fill="#EA4335"
+                  d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
+                />
+                <Path
+                  fill="#4285F4"
+                  d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"
+                />
+                <Path
+                  fill="#FBBC05"
+                  d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
+                />
+                <Path
+                  fill="#34A853"
+                  d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.1 7.5 23 12 23z"
+                />
+              </Svg>
+              <Text style={styles.googleBtnText}>
+                {tab === 'signin'
+                  ? isArabic
+                    ? 'المتابعة باستخدام Google'
+                    : 'Continue with Google'
+                  : isArabic
+                  ? 'التسجيل باستخدام Google'
+                  : 'Sign up with Google'}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Divider */}
+            <View style={styles.dividerWrap}>
+              <View style={styles.dividerLine} />
+              <View style={styles.dividerBadge}>
+                <Text style={styles.dividerText}>
+                  {isArabic ? 'أو عبر البريد' : 'or with email'}
+                </Text>
+              </View>
+            </View>
+
             {/* Form Fields */}
             <View style={styles.form}>
               {tab === 'signup' && (
@@ -218,7 +274,6 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                     placeholderTextColor="#52525b"
                     value={fullName}
                     onChangeText={setFullName}
-                    textAlign={isArabic ? 'right' : 'left'}
                   />
                 </View>
               )}
@@ -233,7 +288,6 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                   placeholderTextColor="#52525b"
                   value={email}
                   onChangeText={setEmail}
-                  textAlign={isArabic ? 'right' : 'left'}
                 />
               </View>
 
@@ -247,11 +301,10 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                   placeholderTextColor="#52525b"
                   value={password}
                   onChangeText={setPassword}
-                  textAlign={isArabic ? 'right' : 'left'}
                 />
               </View>
 
-              {/* Submit Button (Shotbase Electric Blue #00bcff) */}
+              {/* Primary Submit Button (h-11, 44px, Shotbase #00bcff) */}
               <TouchableOpacity
                 onPress={tab === 'signin' ? handleSignIn : handleSignUp}
                 disabled={loading}
@@ -341,35 +394,36 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#09090b',
+    backgroundColor: theme.colors.canvas,
   },
   container: {
     flex: 1,
+    backgroundColor: theme.colors.canvas,
   },
   ambientTopGlow: {
     position: 'absolute',
     top: -80,
     alignSelf: 'center',
-    width: 340,
+    width: 360,
     height: 220,
-    borderRadius: 170,
-    backgroundColor: 'rgba(0, 188, 255, 0.12)',
+    borderRadius: 180,
+    backgroundColor: 'rgba(0, 188, 255, 0.08)',
   },
   ambientBottomGlow: {
     position: 'absolute',
-    bottom: -80,
-    right: 20,
-    width: 260,
-    height: 200,
-    borderRadius: 130,
-    backgroundColor: 'rgba(99, 102, 241, 0.08)',
+    bottom: -100,
+    right: -40,
+    width: 300,
+    height: 240,
+    borderRadius: 150,
+    backgroundColor: 'rgba(79, 70, 229, 0.05)',
   },
   topBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
     paddingBottom: 8,
     zIndex: 10,
   },
@@ -377,231 +431,264 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(24, 24, 27, 0.7)',
-    borderWidth: 1,
-    borderColor: '#27272a',
+    height: 32,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   langBtnText: {
-    color: '#d4d4d8',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: theme.fontSize.xs,
+    fontWeight: '500',
+    color: theme.colors.textMuted,
   },
   guestLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
   },
   guestLinkText: {
-    color: '#a1a1aa',
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
     fontWeight: '500',
   },
   scrollArea: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 20,
-    alignItems: 'center',
+    flexGrow: 1,
     justifyContent: 'center',
-    minHeight: '85%',
+    paddingHorizontal: theme.spacing.screenPx,
+    paddingTop: theme.spacing.screenPt,
+    paddingBottom: theme.spacing.screenPb,
   },
   authCard: {
     width: '100%',
-    maxWidth: 420,
-    backgroundColor: 'rgba(18, 18, 20, 0.92)',
-    borderRadius: 24,
+    maxWidth: 440,
+    alignSelf: 'center',
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.xxl,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
-    paddingHorizontal: 22,
-    paddingVertical: 28,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.cardPadding,
     alignItems: 'center',
   },
   logoBox: {
     width: 56,
     height: 56,
-    borderRadius: 16,
-    backgroundColor: '#18181b',
+    borderRadius: theme.radii.xl,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
-    elevation: 8,
-    shadowColor: '#00bcff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   brandTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: 0.5,
+    fontSize: theme.fontSize.lg,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    letterSpacing: -0.5,
   },
   aiBadge: {
-    backgroundColor: 'rgba(0, 188, 255, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 188, 255, 0.3)',
-    borderRadius: 5,
     paddingHorizontal: 6,
     paddingVertical: 2,
+    borderRadius: theme.radii.xs,
+    backgroundColor: 'rgba(0, 188, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.28)',
   },
   aiBadgeText: {
-    color: '#00bcff',
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: theme.fontSize.xxs,
+    fontWeight: '700',
+    color: theme.colors.primary,
   },
   headline: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#ffffff',
-    marginBottom: 6,
+    fontSize: theme.fontSize.lg,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
     textAlign: 'center',
+    marginBottom: 6,
+    letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#a1a1aa',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
     textAlign: 'center',
-    marginBottom: 20,
-    paddingHorizontal: 12,
+    lineHeight: 18,
+    marginBottom: 18,
     maxWidth: 320,
   },
   segmentedControl: {
     flexDirection: 'row',
     width: '100%',
-    backgroundColor: '#121215',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#27272a',
+    backgroundColor: theme.colors.cardElevated,
     padding: 3,
-    marginBottom: 18,
-    gap: 4,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginBottom: 14,
   },
   segTab: {
     flex: 1,
-    paddingVertical: 9,
-    borderRadius: 8,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: theme.radii.md,
   },
   segTabActive: {
-    backgroundColor: '#27272a',
+    backgroundColor: theme.colors.border,
   },
   segTabText: {
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
     fontWeight: '600',
-    color: '#a1a1aa',
+    color: theme.colors.textMuted,
   },
   segTabTextActive: {
-    color: '#ffffff',
-    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
   errorAlert: {
-    width: '100%',
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.3)',
-    borderRadius: 12,
-    padding: 11,
-    marginBottom: 14,
     gap: 8,
+    width: '100%',
+    backgroundColor: theme.colors.errorBg,
+    borderWidth: 1,
+    borderColor: theme.colors.errorBorder,
+    borderRadius: theme.radii.lg,
+    padding: 10,
+    marginBottom: 12,
   },
   errorAlertText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: theme.fontSize.xs,
     color: '#fda4af',
-    textAlign: 'right',
-    lineHeight: 18,
+    textAlign: 'auto',
+    lineHeight: 16,
+  },
+  googleBtn: {
+    width: '100%',
+    height: theme.spacing.btnHeight,
+    borderRadius: theme.radii.lg,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  googleBtnText: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
+  dividerWrap: {
+    width: '100%',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  dividerLine: {
+    width: '100%',
+    height: 1,
+    backgroundColor: theme.colors.border,
+  },
+  dividerBadge: {
+    position: 'absolute',
+    backgroundColor: theme.colors.card,
+    paddingHorizontal: 10,
+  },
+  dividerText: {
+    fontSize: 10,
+    color: theme.colors.textSubtle,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   form: {
     width: '100%',
-    gap: 12,
+    gap: theme.spacing.cardGap,
   },
   fieldWrap: {
     width: '100%',
   },
   input: {
-    height: 48,
+    height: theme.spacing.inputHeight,
     width: '100%',
-    borderRadius: 12,
+    borderRadius: theme.radii.lg,
     borderWidth: 1,
-    borderColor: '#27272a',
-    backgroundColor: '#18181b',
-    color: '#ffffff',
-    fontSize: 14,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.cardElevated,
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.base,
     paddingHorizontal: 14,
   },
   submitBtn: {
-    height: 48,
+    height: theme.spacing.btnHeight,
     width: '100%',
-    borderRadius: 12,
-    backgroundColor: '#00bcff',
+    borderRadius: theme.radii.lg,
+    backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
-    elevation: 4,
-    shadowColor: '#00bcff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 188, 255, 0.3)',
   },
   submitBtnDisabled: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
   btnInner: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   submitBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: theme.fontSize.sm,
     fontWeight: '700',
   },
   switchBox: {
     alignItems: 'center',
-    marginTop: 8,
+    justifyContent: 'center',
+    marginTop: 6,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
   },
   switchLabel: {
-    fontSize: 12,
-    color: '#a1a1aa',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
   },
   switchAction: {
-    fontSize: 12,
-    color: '#00bcff',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.primary,
     fontWeight: '700',
   },
   guestInlineWrap: {
     alignItems: 'center',
-    paddingTop: 8,
+    paddingVertical: 4,
   },
   guestInlineText: {
-    fontSize: 11,
-    color: '#71717a',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textSubtle,
   },
   footer: {
-    fontSize: 11,
-    color: '#52525b',
-    marginTop: 22,
     textAlign: 'center',
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textDisabled,
+    marginTop: 18,
   },
 });
