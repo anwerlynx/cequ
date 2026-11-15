@@ -5,7 +5,6 @@ import { authService, AuthUser } from '../../services/authService';
 
 interface AuthPageProps {
   onSuccess: (user: AuthUser) => void;
-  onContinueAsGuest: () => void;
   language: 'en' | 'ar';
   onToggleLanguage: () => void;
 }
@@ -14,7 +13,6 @@ type AuthTab = 'signin' | 'signup';
 
 export const AuthPage: React.FC<AuthPageProps> = ({
   onSuccess,
-  onContinueAsGuest,
   language,
   onToggleLanguage,
 }) => {
@@ -95,7 +93,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-indigo-500/10 blur-[140px] rounded-full pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
 
-      {/* Top Bar: Language & Guest Mode Link */}
+      {/* Top Bar: Language Switcher */}
       <div className="w-full max-w-5xl flex items-center justify-between z-10 pt-2">
         <button
           onClick={onToggleLanguage}
@@ -104,15 +102,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         >
           <Globe className="w-3.5 h-3.5 text-zinc-400" />
           <span>{isArabic ? 'English' : 'العربية'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onContinueAsGuest}
-          className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-colors py-1.5 px-3 rounded-lg hover:bg-white/5 cursor-pointer backdrop-blur-xs"
-        >
-          <span>{isArabic ? 'المتابعة كزائر (بدون حساب)' : 'Continue as Guest'}</span>
-          {isArabic ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
         </button>
       </div>
 
@@ -303,17 +292,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 </button>
               </p>
             )}
-          </div>
-
-          {/* Quick Guest Enter Link */}
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={onContinueAsGuest}
-              className="text-xs text-zinc-500 hover:text-white transition-colors cursor-pointer"
-            >
-              {isArabic ? 'أو تجربة المنصة مباشرة كزائر ←' : 'Or try platform as a guest →'}
-            </button>
           </div>
         </form>
       </div>

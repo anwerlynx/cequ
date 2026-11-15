@@ -99,17 +99,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         dir={isArabic ? 'rtl' : 'ltr'}
         className="w-full max-w-[440px] my-auto rounded-2xl bg-[#18181b] border border-white/10 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] text-white p-6 sm:p-8 flex flex-col items-center relative"
       >
-        {/* Top Controls: Close / Guest */}
-        <div className="w-full flex items-center justify-between mb-6">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-colors py-1.5 px-2.5 rounded-lg hover:bg-white/5 cursor-pointer"
-          >
-            {isArabic ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
-            <span>{isArabic ? 'المتابعة كزائر' : 'Continue as Guest'}</span>
-          </button>
-
+        {/* Top Controls: Close */}
+        <div className="w-full flex items-center justify-end mb-4">
           <button
             type="button"
             onClick={onClose}

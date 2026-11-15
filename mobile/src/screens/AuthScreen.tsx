@@ -27,12 +27,11 @@ import {
 
 interface AuthScreenProps {
   onSuccess: (user: AuthUser) => void;
-  onContinueAsGuest: () => void;
 }
 
 type AuthTab = 'signin' | 'signup';
 
-export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
+export function AuthScreen({ onSuccess }: AuthScreenProps) {
   const [language, setLanguage] = useState<'ar' | 'en'>('ar');
   const isArabic = language === 'ar';
 
@@ -123,7 +122,7 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
         <View style={styles.ambientTopGlow} pointerEvents="none" />
         <View style={styles.ambientBottomGlow} pointerEvents="none" />
 
-        {/* Top Bar: Language & Guest Link */}
+        {/* Top Bar: Language */}
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={() => setLanguage(prev => (prev === 'ar' ? 'en' : 'ar'))}
@@ -132,21 +131,6 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
           >
             <Globe size={13} color={theme.colors.textMuted} />
             <Text style={styles.langBtnText}>{isArabic ? 'English' : 'العربية'}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={onContinueAsGuest}
-            style={styles.guestLink}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.guestLinkText}>
-              {isArabic ? 'المتابعة كزائر (بدون حساب)' : 'Continue as Guest'}
-            </Text>
-            {isArabic ? (
-              <ArrowLeft size={13} color={theme.colors.textSubtle} />
-            ) : (
-              <ArrowRight size={13} color={theme.colors.textSubtle} />
-            )}
           </TouchableOpacity>
         </View>
 
@@ -178,8 +162,8 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                   ? 'تسجيل الدخول إلى حسابك'
                   : 'Sign in to your account'
                 : isArabic
-                ? 'إنشاء حساب جديد'
-                : 'Create a new account'}
+                  ? 'إنشاء حساب جديد'
+                  : 'Create a new account'}
             </Text>
 
             {/* Subtitle */}
@@ -256,8 +240,8 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                     ? 'المتابعة باستخدام Google'
                     : 'Continue with Google'
                   : isArabic
-                  ? 'التسجيل باستخدام Google'
-                  : 'Sign up with Google'}
+                    ? 'التسجيل باستخدام Google'
+                    : 'Sign up with Google'}
               </Text>
             </TouchableOpacity>
 
@@ -374,16 +358,6 @@ export function AuthScreen({ onSuccess, onContinueAsGuest }: AuthScreenProps) {
                 )}
               </View>
 
-              {/* Guest Enter Link */}
-              <TouchableOpacity
-                onPress={onContinueAsGuest}
-                style={styles.guestInlineWrap}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.guestInlineText}>
-                  {isArabic ? 'أو تجربة المنصة مباشرة كزائر ←' : 'Or try platform as guest →'}
-                </Text>
-              </TouchableOpacity>
             </View>
           </View>
 
@@ -449,18 +423,6 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.xs,
     fontWeight: '500',
     color: theme.colors.textMuted,
-  },
-  guestLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  guestLinkText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textSubtle,
-    fontWeight: '500',
   },
   scrollArea: {
     flex: 1,
@@ -684,14 +646,6 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.xs,
     color: theme.colors.primary,
     fontWeight: '700',
-  },
-  guestInlineWrap: {
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  guestInlineText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textSubtle,
   },
   footer: {
     textAlign: 'center',

@@ -47,7 +47,6 @@ interface NavEntry {
 export default function App() {
   const [navStack, setNavStack] = useState<NavEntry[]>([{ view: 'home' }]);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [isGuest, setIsGuest] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
 
   const currentNav = navStack[navStack.length - 1] || { view: 'home' };
@@ -90,7 +89,7 @@ export default function App() {
           await Updates.fetchUpdateAsync();
           await Updates.reloadAsync();
         }
-      } catch {}
+      } catch { }
     }
     checkOTA();
 
@@ -100,7 +99,7 @@ export default function App() {
       setCurrentUser(user);
       setAuthChecking(false);
       if (user) {
-        cleanAndSyncUserFromSupabase(user.id).catch(() => {});
+        cleanAndSyncUserFromSupabase(user.id).catch(() => { });
       }
     });
 
@@ -109,7 +108,7 @@ export default function App() {
       setActiveUserId(user ? user.id : null);
       setCurrentUser(user);
       if (user) {
-        cleanAndSyncUserFromSupabase(user.id).catch(() => {});
+        cleanAndSyncUserFromSupabase(user.id).catch(() => { });
       }
     });
 
@@ -117,7 +116,7 @@ export default function App() {
     const unsubscribeNet = initializeNetworkSync();
 
     // 4. Perform silent initial sync from Supabase if online
-    pullLatestFromSupabase().catch(() => {});
+    pullLatestFromSupabase().catch(() => { });
 
     return () => {
       unsubscribeAuth();
@@ -181,8 +180,8 @@ export default function App() {
     );
   }
 
-  // If user is not authenticated and hasn't chosen guest mode -> Show AuthScreen
-  if (!currentUser && !isGuest) {
+  // If user is not authenticated -> Show AuthScreen
+  if (!currentUser) {
     return (
       <SafeAreaProvider style={styles.provider}>
         <View style={styles.container}>
@@ -192,10 +191,6 @@ export default function App() {
               setActiveUserId(user.id);
               setCurrentUser(user);
               await cleanAndSyncUserFromSupabase(user.id);
-            }}
-            onContinueAsGuest={() => {
-              setActiveUserId(null);
-              setIsGuest(true);
             }}
           />
         </View>
@@ -213,13 +208,10 @@ export default function App() {
             currentUser={currentUser}
             onSelectCourse={handleSelectCourse}
             onOpenMistakesGlobal={() => navigateTo({ view: 'mistakes_global' })}
-            onOpenAuth={() => {
-              setIsGuest(false);
-            }}
+            onOpenAuth={() => {}}
             onLoggedOut={() => {
               setActiveUserId(null);
               setCurrentUser(null);
-              setIsGuest(false);
               setNavStack([{ view: 'home' }]);
             }}
           />

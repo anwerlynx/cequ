@@ -1,5 +1,8 @@
 import { User, Session } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+
+const CACHED_USER_KEY = 'cequ_auth_user';
 
 export interface AuthUser {
   id: string;
@@ -20,18 +23,72 @@ function mapSupabaseUser(user: User | null): AuthUser | null {
 
 export const authService = {
   /**
-   * Get current authenticated user
+   * Retrieve cached authenticated user from AsyncStorage
+   */
+  async getCachedUser(): Promise<AuthUser | null> {
+    try {
+      const raw = await AsyncStorage.getItem(CACHED_USER_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.id && parsed.email) {
+        return parsed as AuthUser;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Persist user to AsyncStorage
+   */
+  async setCachedUser(user: AuthUser): Promise<void> {
+    try {
+      await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+    } catch {}
+  },
+
+  /**
+   * Clear user from AsyncStorage
+   */
+  async clearCachedUser(): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(CACHED_USER_KEY);
+    } catch {}
+  },
+
+  /**
+   * Get current authenticated user (resilient against network drops)
    */
   async getCurrentUser(): Promise<AuthUser | null> {
+    const cached = await this.getCachedUser();
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        const mapped = mapSupabaseUser(session.user);
+        if (mapped) {
+          await this.setCachedUser(mapped);
+          return mapped;
+        }
+      }
+
       const {
         data: { user },
         error,
       } = await supabase.auth.getUser();
-      if (error || !user) return null;
-      return mapSupabaseUser(user);
+      if (!error && user) {
+        const mapped = mapSupabaseUser(user);
+        if (mapped) {
+          await this.setCachedUser(mapped);
+          return mapped;
+        }
+      }
+
+      return cached;
     } catch {
-      return null;
+      return cached;
     }
   },
 
@@ -80,9 +137,14 @@ export const authService = {
         return { success: false, error: 'تعذر تسجيل الدخول' };
       }
 
+      const mapped = mapSupabaseUser(data.user) || undefined;
+      if (mapped) {
+        await this.setCachedUser(mapped);
+      }
+
       return {
         success: true,
-        user: mapSupabaseUser(data.user) || undefined,
+        user: mapped,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -125,9 +187,13 @@ export const authService = {
       }
 
       if (data.user) {
+        const mapped = mapSupabaseUser(data.user) || undefined;
+        if (mapped) {
+          await this.setCachedUser(mapped);
+        }
         return {
           success: true,
-          user: mapSupabaseUser(data.user) || undefined,
+          user: mapped,
         };
       }
 
@@ -160,6 +226,7 @@ export const authService = {
    * Sign Out
    */
   async signOut(): Promise<{ success: boolean; error?: string }> {
+    await this.clearCachedUser();
     try {
       const { error } = await supabase.auth.signOut();
       if (error) {
@@ -178,9 +245,17 @@ export const authService = {
   onAuthStateChange(callback: (user: AuthUser | null) => void): () => void {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const mapped = mapSupabaseUser(session?.user || null);
-      callback(mapped);
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT') {
+        await this.clearCachedUser();
+        callback(null);
+      } else if (session?.user) {
+        const mapped = mapSupabaseUser(session.user);
+        if (mapped) {
+          await this.setCachedUser(mapped);
+          callback(mapped);
+        }
+      }
     });
 
     return () => {

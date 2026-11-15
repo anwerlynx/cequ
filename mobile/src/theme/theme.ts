@@ -10,7 +10,7 @@ export const theme = {
     card: '#121214',            // Shotbase card surface
     cardElevated: '#18181b',    // Zinc-900 elevated surface / modals
     cardSubtle: '#1e1e22',      // Zinc-850 nested containers
-    
+
     // Crisp 1px Borders (Zero colored shadows, 1px crisp borders)
     border: '#27272a',          // Zinc-800 standard 1px border
     borderSubtle: 'rgba(255, 255, 255, 0.08)',

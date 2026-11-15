@@ -18,20 +18,92 @@ function mapSupabaseUser(user: User | null): AuthUser | null {
   };
 }
 
+const CACHED_USER_KEY = 'cequ_auth_user';
+
 export const authService = {
   /**
-   * Get the current authenticated user (if any)
+   * Synchronously retrieve the cached authenticated user from localStorage.
+   * Ensures instant restoration on app startup with zero flicker or unexpected logout.
    */
-  async getCurrentUser(): Promise<AuthUser | null> {
-    const client = getSupabaseClient();
-    if (!client) return null;
-
+  getCachedUser(): AuthUser | null {
+    if (typeof window === 'undefined') return null;
     try {
-      const { data: { user }, error } = await client.auth.getUser();
-      if (error || !user) return null;
-      return mapSupabaseUser(user);
+      const raw = localStorage.getItem(CACHED_USER_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.id && parsed.email) {
+        return parsed as AuthUser;
+      }
+      return null;
     } catch {
       return null;
+    }
+  },
+
+  /**
+   * Persist user to localStorage
+   */
+  setCachedUser(user: AuthUser): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+    } catch {}
+  },
+
+  /**
+   * Clear user from localStorage
+   */
+  clearCachedUser(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem(CACHED_USER_KEY);
+    } catch {}
+  },
+
+  /**
+   * Get the current authenticated user.
+   * Resilient strategy:
+   * 1. Check local session from Supabase (offline-safe).
+   * 2. Verify with server if reachable.
+   * 3. Fallback to cached user if offline or network glitch occurs.
+   * Never logs out the user unless explicitly signed out.
+   */
+  async getCurrentUser(): Promise<AuthUser | null> {
+    const cached = this.getCachedUser();
+    const client = getSupabaseClient();
+    if (!client) return cached;
+
+    try {
+      // 1. Check local session first (reads from localStorage without failing on network)
+      const { data: { session } } = await client.auth.getSession();
+      if (session?.user) {
+        const mapped = mapSupabaseUser(session.user);
+        if (mapped) {
+          this.setCachedUser(mapped);
+          return mapped;
+        }
+      }
+
+      // 2. Validate with server if network is reachable
+      const { data: { user }, error } = await client.auth.getUser();
+      if (!error && user) {
+        const mapped = mapSupabaseUser(user);
+        if (mapped) {
+          this.setCachedUser(mapped);
+          return mapped;
+        }
+      }
+
+      // 3. If server check errored (e.g. network glitch, offline, timeout),
+      // preserve the user if cached so they are NEVER logged out unexpectedly!
+      if (cached) {
+        return cached;
+      }
+
+      return null;
+    } catch {
+      // Network exception -> retain cached user
+      return cached;
     }
   },
 
@@ -83,9 +155,14 @@ export const authService = {
         return { success: false, error: 'Login failed' };
       }
 
+      const mapped = mapSupabaseUser(data.user) || undefined;
+      if (mapped) {
+        this.setCachedUser(mapped);
+      }
+
       return {
         success: true,
-        user: mapSupabaseUser(data.user) || undefined,
+        user: mapped,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -159,9 +236,20 @@ export const authService = {
         return { success: true, user: loginRes.user };
       }
 
+      if (data.user) {
+        const mapped = mapSupabaseUser(data.user) || undefined;
+        if (mapped) {
+          this.setCachedUser(mapped);
+        }
+        return {
+          success: true,
+          user: mapped,
+        };
+      }
+
       return {
         success: true,
-        user: mapSupabaseUser(data.user) || undefined,
+        user: undefined,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -246,9 +334,10 @@ export const authService = {
   },
 
   /**
-   * Sign Out
+   * Sign Out (Explicit user action)
    */
   async signOut(): Promise<{ success: boolean; error?: string }> {
+    this.clearCachedUser();
     const client = getSupabaseClient();
     if (!client) return { success: true };
 
@@ -266,6 +355,7 @@ export const authService = {
 
   /**
    * Subscribe to Auth State Changes
+   * Ensures the user remains signed in and is ONLY logged out on explicit SIGNED_OUT event.
    */
   onAuthStateChange(callback: (user: AuthUser | null) => void): () => void {
     const client = getSupabaseClient();
@@ -273,9 +363,23 @@ export const authService = {
       return () => {};
     }
 
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-      const mapped = mapSupabaseUser(session?.user || null);
-      callback(mapped);
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        this.clearCachedUser();
+        callback(null);
+      } else if (session?.user) {
+        const mapped = mapSupabaseUser(session.user);
+        if (mapped) {
+          this.setCachedUser(mapped);
+          callback(mapped);
+        }
+      } else if (event === 'INITIAL_SESSION' && !session) {
+        // If initial check has no session and no cached user, then callback null
+        const cached = this.getCachedUser();
+        if (!cached) {
+          callback(null);
+        }
+      }
     });
 
     return () => {

@@ -295,7 +295,7 @@ export const storageService = {
     try {
       const data = localStorage.getItem(SUBJECTS_KEY);
       if (data === null) {
-        const isAuth = !!localStorage.getItem('sb-jwnmdlwxmpnhbhwrkudh-auth-token');
+        const isAuth = !!localStorage.getItem('cequ_auth_user') || Object.keys(localStorage).some(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
         if (isAuth) {
           localStorage.setItem(SUBJECTS_KEY, JSON.stringify([]));
           return [];
@@ -375,7 +375,7 @@ export const storageService = {
       const data = localStorage.getItem(QUIZZES_KEY);
       let quizzes: Quiz[];
       if (data === null) {
-        const isAuth = !!localStorage.getItem('sb-jwnmdlwxmpnhbhwrkudh-auth-token');
+        const isAuth = !!localStorage.getItem('cequ_auth_user') || Object.keys(localStorage).some(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
         if (isAuth) {
           localStorage.setItem(QUIZZES_KEY, JSON.stringify([]));
           quizzes = [];

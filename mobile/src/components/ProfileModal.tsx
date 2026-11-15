@@ -100,10 +100,10 @@ export function ProfileModal({
                 <CequLogo size={28} color="#00bcff" />
               </View>
               <Text style={styles.userName}>
-                {currentUser ? currentUser.fullName || 'مستخدم cequ' : 'زائر (وضع غير متصل)'}
+                {currentUser ? currentUser.fullName || 'مستخدم cequ' : 'حساب cequ'}
               </Text>
               <Text style={styles.userEmail}>
-                {currentUser ? currentUser.email : 'لم تقم بتسجيل الدخول بعد'}
+                {currentUser ? currentUser.email : ''}
               </Text>
             </View>
 

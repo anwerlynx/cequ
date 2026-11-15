@@ -41,17 +41,16 @@ export function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [isAuthChecking, setIsAuthChecking] = useState(true);
-  const [isGuest, setIsGuest] = useState<boolean>(() => {
-    return sessionStorage.getItem('cequ_guest_session') === 'true';
-  });
+  const [user, setUser] = useState<AuthUser | null>(() => authService.getCachedUser());
+  const [isAuthChecking, setIsAuthChecking] = useState(() => !authService.getCachedUser());
   const [summaryQuiz, setSummaryQuiz] = useState<Quiz | null>(null);
 
   // Load and listen to user auth state
   useEffect(() => {
     authService.getCurrentUser().then(u => {
-      setUser(u);
+      if (u) {
+        setUser(u);
+      }
       setIsAuthChecking(false);
     }).catch(() => {
       setIsAuthChecking(false);
@@ -74,8 +73,6 @@ export function App() {
     await authService.signOut();
     storageService.clearUserData();
     setUser(null);
-    setIsGuest(false);
-    sessionStorage.removeItem('cequ_guest_session');
     setSubjects(storageService.getSubjects());
   };
 
@@ -241,20 +238,14 @@ export function App() {
   }
 
   // 2. Initial Auth & Registration Screen (Full-page with rich ambient glow)
-  if (!user && !isGuest) {
+  if (!user) {
     return (
       <AuthPage
         onSuccess={(loggedInUser) => {
           setUser(loggedInUser);
-          setIsGuest(false);
-          sessionStorage.removeItem('cequ_guest_session');
           storageService.pullFromSupabase().then(() => {
             handleRefreshSubjects();
           });
-        }}
-        onContinueAsGuest={() => {
-          setIsGuest(true);
-          sessionStorage.setItem('cequ_guest_session', 'true');
         }}
         language={language}
         onToggleLanguage={toggleLanguage}
