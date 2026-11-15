@@ -210,6 +210,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         questions: parsed.data.questions,
         difficulty,
         language,
+        smart_prompt: promptText,
       });
 
       onQuizCreated(saved);
@@ -272,6 +273,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         questions: result.questions,
         difficulty,
         language,
+        smart_prompt: promptText,
       });
 
       setIsGenerating(false);
@@ -288,17 +290,17 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-5 animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 dark:bg-zinc-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-5 animate-fade-in"
     >
-      <div className="relative bg-white rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[90dvh] sm:max-h-[90vh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
+      <div className="relative bg-white dark:bg-[#18181b] rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[90dvh] sm:max-h-[90vh] flex flex-col border border-zinc-200/90 dark:border-zinc-800 shadow-xl overflow-hidden">
         {/* A. Header & Mode Switcher */}
-        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50 flex-shrink-0">
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/40 flex-shrink-0">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <span
               className="w-2.5 h-2.5 rounded-full flex-shrink-0"
               style={{ backgroundColor: subject.color || '#18181b' }}
             />
-            <h2 dir="auto" className="text-xs sm:text-sm font-bold text-zinc-900 truncate">
+            <h2 dir="auto" className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
               {subject.title}
             </h2>
           </div>
@@ -329,7 +331,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+              className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -337,7 +339,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         </div>
 
         {/* B. Compact Shared Configuration Bar */}
-        <div className="p-3 sm:p-4 bg-zinc-50/80 border-b border-zinc-200/80 space-y-2.5 sm:space-y-3 flex-shrink-0">
+        <div className="p-3 sm:p-4 bg-zinc-50/80 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800 space-y-2.5 sm:space-y-3 flex-shrink-0">
           {/* Row 1: Full-width Title Input */}
           <div>
             <input
@@ -346,7 +348,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
               value={lectureTitle}
               onChange={e => setLectureTitle(e.target.value)}
               placeholder={isArabic ? 'عنوان المحاضرة (مثال: المحاضرة 1 - مقدمة في أنظمة التشغيل) — اختياري' : 'Lecture Title (e.g. Lecture 1 - Introduction) — optional'}
-              className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-zinc-200 bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 shadow-2xs font-medium"
+              className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 dark:focus:border-[#00bcff] shadow-2xs font-medium"
             />
           </div>
 

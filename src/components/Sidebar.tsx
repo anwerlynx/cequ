@@ -11,7 +11,9 @@ import {
   Database,
   X,
   LogIn,
-  LogOut
+  LogOut,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { Subject } from '../types/quiz';
 import { CequLogo } from './CequLogo';
@@ -37,6 +39,8 @@ interface SidebarProps {
   onRefreshSubjects?: () => void;
   language: 'en' | 'ar';
   onToggleLanguage: () => void;
+  theme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
   isCollapsed: boolean;
   onToggleCollapsed: () => void;
   isMobileOpen?: boolean;
@@ -58,6 +62,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRefreshSubjects,
   language,
   onToggleLanguage,
+  theme = 'dark',
+  onToggleTheme,
   isCollapsed,
   onToggleCollapsed,
   isMobileOpen = false,
@@ -422,19 +428,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )
         )}
 
-        {/* Language Switcher */}
-        <button
-          onClick={onToggleLanguage}
-          className={`transition-colors cursor-pointer ${
-            collapsed
-              ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 border border-zinc-200/80'
-              : 'w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 border border-zinc-200/80'
-          }`}
-          title={isArabic ? 'English (LTR)' : 'العربية (RTL)'}
-        >
-          <Globe className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
-          {!collapsed && <span>{isArabic ? 'English (LTR)' : 'العربية (RTL)'}</span>}
-        </button>
+        {/* Theme & Language Switchers */}
+        <div className={`flex items-center gap-1.5 ${collapsed ? 'flex-col' : 'flex-row'}`}>
+          {onToggleTheme && (
+            <button
+              onClick={onToggleTheme}
+              className={`transition-colors cursor-pointer ${
+                collapsed
+                  ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800'
+                  : 'flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-50 dark:hover:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-800'
+              }`}
+              title={theme === 'dark' ? (isArabic ? 'الوضع الفاتح' : 'Light Mode') : (isArabic ? 'الوضع الداكن' : 'Dark Mode')}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 flex-shrink-0" />
+              )}
+              {!collapsed && <span>{theme === 'dark' ? (isArabic ? 'فاتح' : 'Light') : (isArabic ? 'داكن' : 'Dark')}</span>}
+            </button>
+          )}
+
+          <button
+            onClick={onToggleLanguage}
+            className={`transition-colors cursor-pointer ${
+              collapsed
+                ? 'w-9 h-9 mx-auto flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800'
+                : 'flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-50 dark:hover:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-800'
+            }`}
+            title={isArabic ? 'English (LTR)' : 'العربية (RTL)'}
+          >
+            <Globe className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 flex-shrink-0" />
+            {!collapsed && <span>{isArabic ? 'English' : 'عربي'}</span>}
+          </button>
+        </div>
       </div>
     </>
   );
@@ -443,7 +470,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* 1. Desktop Persistent Sidebar */}
       <aside
-        className={`fixed top-0 bottom-0 z-40 bg-white border-e border-zinc-200/80 transition-all duration-300 hidden md:flex flex-col justify-between ${
+        className={`fixed top-0 bottom-0 z-40 bg-white dark:bg-[#09090b] border-e border-zinc-200/80 dark:border-zinc-800 transition-all duration-300 hidden md:flex flex-col justify-between ${
           isArabic ? 'right-0' : 'left-0'
         } ${isCollapsed ? 'w-20' : 'w-64'}`}
       >
@@ -460,7 +487,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* 3. Mobile Slide-Over Drawer */}
       <aside
-        className={`fixed top-0 bottom-0 z-50 bg-white border-e border-zinc-200/80 transition-transform duration-300 ease-in-out flex flex-col justify-between w-72 max-w-[85vw] md:hidden shadow-2xl ${
+        className={`fixed top-0 bottom-0 z-50 bg-white dark:bg-[#09090b] border-e border-zinc-200/80 dark:border-zinc-800 transition-transform duration-300 ease-in-out flex flex-col justify-between w-72 max-w-[85vw] md:hidden shadow-2xl ${
           isArabic ? 'right-0' : 'left-0'
         } ${
           isMobileOpen

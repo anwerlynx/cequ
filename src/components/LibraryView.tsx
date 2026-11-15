@@ -79,8 +79,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-3.5 py-4 sm:px-6 sm:py-6 md:px-8 space-y-4 sm:space-y-6">
       {/* 1. Header - Clean without redundant subtitles */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-zinc-200/80">
-        <h1 className="text-lg sm:text-2xl font-bold text-zinc-900 tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+        <h1 className="text-lg sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
           {filterType === 'mistakes'
             ? (isArabic ? 'بنك الأخطاء والأسئلة المتعثرة' : 'Mistakes Bank & Review')
             : (isArabic ? 'المكتبة والمواد الدراسية' : 'Study Sets & Library')}
@@ -99,14 +99,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onClick={onOpenCreateSubject}
             className="btn-tactile-secondary h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-none"
           >
-            <Plus className="w-4 h-4 text-zinc-500" />
+            <Plus className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
             <span>{isArabic ? 'مادة جديدة' : 'New Subject'}</span>
           </button>
         </div>
       </div>
 
       {/* 2. Sleek Filter & Search Bar with Segmented Control */}
-      <div className="p-3 sm:p-3.5 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5 sm:space-y-3">
+      <div className="p-3 sm:p-3.5 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5 sm:space-y-3">
         <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-2.5">
           {/* Search Input */}
           <div className="relative flex-1 w-full">
@@ -116,7 +116,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder={isArabic ? 'ابحث في المواد، عناوين المحاضرات، أو المفاهيم...' : 'Search courses, lectures, or topics...'}
-              className="w-full py-1.5 px-8 rounded-lg border border-zinc-200 bg-zinc-50 text-xs sm:text-sm text-zinc-900 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors"
+              className="w-full py-1.5 px-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-zinc-900 dark:focus:border-zinc-100 transition-colors"
             />
           </div>
 
@@ -124,7 +124,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <select
             value={selectedSubjectFilter}
             onChange={e => setSelectedSubjectFilter(e.target.value)}
-            className="w-full sm:w-52 py-1.5 px-3 rounded-lg border border-zinc-200 bg-zinc-50 text-xs sm:text-sm font-medium text-zinc-700 focus:outline-none focus:border-zinc-900"
+            className="w-full sm:w-52 py-1.5 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100"
           >
             <option value="all">{isArabic ? 'جميع المواد' : 'All Courses'}</option>
             {subjects.map(s => (
@@ -134,7 +134,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
 
         {/* Clean Segmented Control (Raycast / Linear Style) */}
-        <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
+        <div className="flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-zinc-800">
           <div className="segmented-control">
             <button
               onClick={() => setFilterType('all')}
@@ -160,7 +160,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {/* 3. Subjects Overview (Only when viewing all and no specific subject filter) */}
       {filterType === 'all' && selectedSubjectFilter === 'all' && !searchQuery.trim() && (
         <div className="space-y-3">
-          <h2 className="text-sm font-bold text-zinc-900">
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
             {isArabic ? 'المواد والمقررات' : 'Study Courses'} ({filteredSubjects.length})
           </h2>
 
@@ -172,13 +172,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <div
                   key={subject.id}
                   onClick={() => onSelectSubject(subject)}
-                  className="group relative bg-white rounded-xl border border-zinc-200/90 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
+                  className="group relative bg-white dark:bg-[#18181b] rounded-xl border border-zinc-200/90 dark:border-zinc-800 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subject.color || '#18181b' }} />
-                        <span className="text-xs text-zinc-500 font-medium">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
                           {stats.totalQuizzes} {isArabic ? 'محاضرات' : 'lectures'}
                         </span>
                       </div>
@@ -191,20 +191,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             onDeleteSubject(subject.id);
                           }
                         }}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
-                    <h3 dir="auto" className="text-sm font-bold text-zinc-900 mb-1 text-start">
+                    <h3 dir="auto" className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-1 text-start">
                       {subject.title}
                     </h3>
                   </div>
 
-                  <div className="pt-2.5 border-t border-zinc-100 flex items-center justify-between text-xs font-medium text-zinc-500">
+                  <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs font-medium text-zinc-500 dark:text-zinc-400">
                     <span>{stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'}</span>
-                    <div className="flex items-center gap-1 text-zinc-900 font-semibold">
+                    <div className="flex items-center gap-1 text-zinc-900 dark:text-zinc-100 font-semibold">
                       <span>{isArabic ? 'فتح' : 'Open'}</span>
                       <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
                     </div>
@@ -218,7 +218,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       {/* 4. Quizzes / Mistakes Section */}
       <div className="space-y-3">
-        <h2 className="text-sm font-bold text-zinc-900">
+        <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
           {filterType === 'mistakes'
             ? (isArabic ? 'محاضرات بها أخطاء بحاجة للمراجعة' : 'Lectures with Missed Questions')
             : (isArabic ? 'المحاضرات والاختبارات' : 'Lecture Quizzes')}
@@ -226,8 +226,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </h2>
 
         {(filterType === 'mistakes' ? quizzesWithMistakes : filteredQuizzes).length === 0 ? (
-          <div className="p-8 text-center rounded-xl bg-white border border-zinc-200 text-xs text-zinc-500">
-            <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
+          <div className="p-8 text-center rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
+            <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />
             <p className="font-medium">
               {filterType === 'mistakes'
                 ? (isArabic ? 'رائع! لا توجد أسئلة متعثرة بحاجة للمراجعة حالياً.' : 'All clear! No missed questions currently need review.')
@@ -245,45 +245,45 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               return (
                 <div
                   key={quiz.id}
-                  className="p-4 rounded-xl bg-white border border-zinc-200/90 hover:border-zinc-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col justify-between"
+                  className="p-4 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
                       {parentSubj && (
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-700">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
                           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: parentSubj.color || '#18181b' }} />
                           <span>{parentSubj.title}</span>
                         </div>
                       )}
 
-                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 text-zinc-600 capitalize">
+                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 capitalize">
                         {quiz.difficulty}
                       </span>
                     </div>
 
-                    <h3 dir="auto" className="text-sm font-bold text-zinc-900 mb-1 line-clamp-1 text-start">
+                    <h3 dir="auto" className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-1 line-clamp-1 text-start">
                       {quiz.title}
                     </h3>
 
-                    <div className="flex items-center gap-2 text-xs text-zinc-500 mb-3">
+                    <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mb-3">
                       <span>{quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'}</span>
                       <span>•</span>
                       {lastAttempt ? (
-                        <span className="text-zinc-700 font-medium">
+                        <span className="text-zinc-700 dark:text-zinc-300 font-medium">
                           {isArabic ? `آخر نتيجة: ${lastAttempt.score}/${lastAttempt.totalQuestions}` : `Score: ${lastAttempt.score}/${lastAttempt.totalQuestions}`}
                         </span>
                       ) : (
-                        <span className="text-zinc-400">{isArabic ? 'لم يُختبر بعد' : 'Unattempted'}</span>
+                        <span className="text-zinc-400 dark:text-zinc-500">{isArabic ? 'لم يُختبر بعد' : 'Unattempted'}</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-zinc-100 flex items-center justify-between gap-2">
+                  <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
                     <button
                       onClick={() => onViewSummary(quiz)}
                       className="btn-tactile-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
-                      <BookOpen className="w-3.5 h-3.5 text-zinc-500" />
+                      <BookOpen className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                       <span>{isArabic ? 'الملخص' : 'Summary'}</span>
                     </button>
 
@@ -291,9 +291,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       {missedIds.length > 0 && (
                         <button
                           onClick={() => onStartQuiz(quiz, missedIds)}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-900 dark:text-amber-300 transition-colors cursor-pointer flex items-center gap-1"
                         >
-                          <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
+                          <RotateCcw className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                           <span>{isArabic ? `الأخطاء (${missedIds.length})` : `Missed (${missedIds.length})`}</span>
                         </button>
                       )}

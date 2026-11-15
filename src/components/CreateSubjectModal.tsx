@@ -75,8 +75,8 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in">
-      <div className="relative bg-white rounded-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 border border-zinc-200/90 shadow-xl">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 dark:bg-zinc-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in">
+      <div className="relative bg-white dark:bg-[#18181b] rounded-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 border border-zinc-200/90 dark:border-zinc-800 shadow-xl">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
             <span
@@ -84,10 +84,10 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
               style={{ backgroundColor: selectedColor }}
             />
             <div>
-              <h3 className="text-base font-semibold text-zinc-900">
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
                 {isArabic ? 'إضافة مادة دراسية جديدة' : 'Create New Subject'}
               </h3>
-              <p className="text-xs text-zinc-500 font-normal">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 font-normal">
                 {isArabic ? 'قم بتنظيم محاضراتك واختباراتك في مساحة مخصصة' : 'Organize lectures and quizzes under a topic'}
               </p>
             </div>
@@ -95,7 +95,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -103,7 +103,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
 
         {/* Quick Suggestion Chips */}
         <div className="mb-4">
-          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block mb-1.5">
+          <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block mb-1.5">
             {isArabic ? 'اقتراحات سريعة:' : 'Quick suggestions:'}
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -112,7 +112,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
                 key={idx}
                 type="button"
                 onClick={() => handleApplySuggestion(sug)}
-                className="text-[11px] font-medium px-2 py-0.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 transition-colors cursor-pointer"
+                className="text-[11px] font-medium px-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
               >
                 {isArabic ? sug.ar : sug.en}
               </button>
@@ -122,7 +122,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-700 mb-1">
+            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {isArabic ? 'اسم المادة أو الكورس' : 'Course Title'}
             </label>
             <input
@@ -131,12 +131,12 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
               value={title}
               onChange={e => setTitle(e.target.value)}
               placeholder={isArabic ? 'مثال: الذكاء الاصطناعي (AI)' : 'e.g. Operating Systems'}
-              className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-zinc-200 focus:outline-none focus:border-zinc-900 bg-white text-zinc-900"
+              className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-400 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-700 mb-1">
+            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {isArabic ? 'وصف مختصر (اختياري)' : 'Description (Optional)'}
             </label>
             <textarea
@@ -144,13 +144,13 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
               value={description}
               onChange={e => setDescription(e.target.value)}
               placeholder={isArabic ? 'وصف أو ملخص لموضوعات المادة...' : 'Brief description of the topics covered...'}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-200 focus:outline-none focus:border-zinc-900 bg-white text-zinc-900 resize-none"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-400 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 resize-none"
             />
           </div>
 
           {/* Color Selector */}
           <div>
-            <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
               {isArabic ? 'لون التمييز' : 'Accent Color'}
             </label>
             <div className="flex items-center gap-2">
@@ -160,7 +160,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
                   type="button"
                   onClick={() => setSelectedColor(c)}
                   className={`w-6 h-6 rounded-full transition-all cursor-pointer ${
-                    selectedColor === c ? 'ring-2 ring-zinc-900 ring-offset-2' : 'hover:opacity-80'
+                    selectedColor === c ? 'ring-2 ring-zinc-900 dark:ring-white ring-offset-2 dark:ring-offset-zinc-900' : 'hover:opacity-80'
                   }`}
                   style={{ backgroundColor: c }}
                 />
@@ -173,7 +173,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 cursor-pointer"
+              className="px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
             >
               {isArabic ? 'إلغاء' : 'Cancel'}
             </button>

@@ -328,11 +328,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     return (
       <div
         dir={appIsArabic ? 'rtl' : 'ltr'}
-        className={`min-h-screen bg-[#FAFAFA] text-zinc-900 flex flex-col justify-between ${
+        className={`min-h-screen bg-[#FAFAFA] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 flex flex-col justify-between ${
           appIsArabic ? 'font-arabic' : 'font-sans'
         }`}
       >
-        <header className="px-4 sm:px-8 py-3.5 border-b border-zinc-200/80 bg-white sticky top-0 z-30">
+        <header className="px-4 sm:px-8 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#09090b] sticky top-0 z-30">
           <div className="max-w-4xl mx-auto flex items-center justify-between">
             <button
               onClick={onExit}
@@ -342,7 +342,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               <span>{appIsArabic ? 'الخروج إلى المادة' : 'Back to Course'}</span>
             </button>
 
-            <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-zinc-100 border border-zinc-200/60 text-zinc-700">
+            <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/60 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
               {appIsArabic ? 'نتيجة الاختبار' : 'Quiz Results'}
             </span>
           </div>
@@ -350,25 +350,25 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
         <main className="max-w-3xl mx-auto px-3.5 py-6 sm:px-4 sm:py-10 w-full space-y-4 sm:space-y-6">
           {/* Score Header Card */}
-          <div className="p-4 sm:p-8 rounded-xl bg-white border border-zinc-200/80 shadow-xs text-center space-y-3 sm:space-y-4">
+          <div className="p-4 sm:p-8 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 shadow-xs text-center space-y-3 sm:space-y-4">
             <div>
-              <span className="text-4xl sm:text-6xl font-bold tracking-tight text-zinc-900">
+              <span className="text-4xl sm:text-6xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                 {completedAttempt.accuracy}%
               </span>
-              <p className="text-[11px] sm:text-xs text-zinc-500 font-medium uppercase tracking-wider mt-1">
+              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 font-medium uppercase tracking-wider mt-1">
                 {completedAttempt.score} / {completedAttempt.totalQuestions} {appIsArabic ? 'إجابات صحيحة' : 'correct answers'}
               </p>
             </div>
 
             <div className="max-w-md mx-auto">
-              <h2 className="text-base sm:text-xl font-semibold text-zinc-900">
+              <h2 className="text-base sm:text-xl font-semibold text-zinc-900 dark:text-zinc-100">
                 {completedAttempt.accuracy >= 80
                   ? (appIsArabic ? 'أداء ممتاز ومتقن! 🏆' : 'Excellent Mastery! 🏆')
                   : completedAttempt.accuracy >= 50
                     ? (appIsArabic ? 'بداية جيدة! استمر في التطور 👏' : 'Good Effort! Keep Improving 👏')
                     : (appIsArabic ? 'تحتاج إلى مراجعة المحاضرة 📚' : 'Review Needed — Practice Again 📚')}
               </h2>
-              <p className="text-xs text-zinc-500 mt-1">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                 {appIsArabic
                   ? `أكملت اختبار "${quiz.title}" في ${formatTime(completedAttempt.timeSpentSeconds)} دقيقة.`
                   : `Completed in ${formatTime(completedAttempt.timeSpentSeconds)}.`}
@@ -376,18 +376,18 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-sm mx-auto pt-2 border-t border-zinc-100 text-center">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-sm mx-auto pt-2 border-t border-zinc-100 dark:border-zinc-800 text-center">
               <div>
-                <span className="text-[10px] sm:text-[11px] text-zinc-400 block">{appIsArabic ? 'الصحيحة' : 'Correct'}</span>
-                <span className="text-sm sm:text-base font-semibold text-emerald-700">{completedAttempt.score}</span>
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 dark:text-zinc-500 block">{appIsArabic ? 'الصحيحة' : 'Correct'}</span>
+                <span className="text-sm sm:text-base font-semibold text-emerald-700 dark:text-emerald-400">{completedAttempt.score}</span>
               </div>
               <div>
-                <span className="text-[10px] sm:text-[11px] text-zinc-400 block">{appIsArabic ? 'الخاطئة' : 'Incorrect'}</span>
-                <span className="text-sm sm:text-base font-semibold text-rose-700">{completedAttempt.totalQuestions - completedAttempt.score}</span>
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 dark:text-zinc-500 block">{appIsArabic ? 'الخاطئة' : 'Incorrect'}</span>
+                <span className="text-sm sm:text-base font-semibold text-rose-700 dark:text-rose-400">{completedAttempt.totalQuestions - completedAttempt.score}</span>
               </div>
               <div>
-                <span className="text-[10px] sm:text-[11px] text-zinc-400 block">{appIsArabic ? 'الوقت' : 'Time'}</span>
-                <span className="text-sm sm:text-base font-semibold text-zinc-800">{formatTime(completedAttempt.timeSpentSeconds)}</span>
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 dark:text-zinc-500 block">{appIsArabic ? 'الوقت' : 'Time'}</span>
+                <span className="text-sm sm:text-base font-semibold text-zinc-800 dark:text-zinc-200">{formatTime(completedAttempt.timeSpentSeconds)}</span>
               </div>
             </div>
 
@@ -539,12 +539,12 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   return (
     <div
       dir={quizIsArabic ? 'rtl' : 'ltr'}
-      className={`min-h-[100dvh] bg-[#FAFAFA] flex flex-col justify-between ${
+      className={`min-h-[100dvh] bg-[#FAFAFA] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 flex flex-col justify-between ${
         quizIsArabic ? 'font-arabic' : 'font-sans'
       }`}
     >
       {/* 1. Header Bar: Progress, Mode Pill, Shuffle Toggle, Timer */}
-      <header className="sticky top-0 bg-white/95 backdrop-blur-xs border-b border-zinc-200/80 py-2 sm:py-2.5 px-3.5 sm:px-8 z-30">
+      <header className="sticky top-0 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-b border-zinc-200/80 dark:border-zinc-800 py-2 sm:py-2.5 px-3.5 sm:px-8 z-30">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           {/* Exit */}
           <button
@@ -558,20 +558,20 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
           {/* Central Progress Bar & Counter */}
           <div className="flex-1 max-w-xs sm:max-w-md flex flex-col items-center gap-1">
-            <div className="w-full bg-zinc-100 rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
               <div
-                className="bg-zinc-900 h-full rounded-full transition-all duration-300 ease-out"
+                className="bg-zinc-900 dark:bg-[#00bcff] h-full rounded-full transition-all duration-300 ease-out"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
-            <div className="text-[11px] font-medium text-zinc-500 flex items-center gap-2">
+            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
               <span>
                 {quizIsArabic
                   ? `السؤال ${currentIndex + 1} من ${totalQuestions}`
                   : `Question ${currentIndex + 1} of ${totalQuestions}`}
               </span>
               {filterQuestionIds && (
-                <span className="bg-amber-100 text-amber-800 text-[10px] font-semibold px-1.5 rounded">
+                <span className="bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 text-[10px] font-semibold px-1.5 rounded">
                   {quizIsArabic ? 'الأخطاء' : 'Missed'}
                 </span>
               )}
@@ -670,35 +670,35 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               const isSelected = selectedOption === optIndex;
               const isCorrectAnswer = optIndex === currentQuestion.correct_index;
 
-              let cardClasses = 'bg-white border border-zinc-200/90 border-b-2 border-b-zinc-300/80 hover:bg-zinc-50/80 hover:border-zinc-300 active:translate-y-[1px] text-zinc-800';
-              let badgeClasses = 'text-zinc-600';
-              let textClasses = 'text-zinc-800 font-normal';
+              let cardClasses = 'bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 border-b-2 border-b-zinc-300/80 dark:border-b-zinc-700 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 active:translate-y-[1px] text-zinc-800 dark:text-zinc-200';
+              let badgeClasses = 'text-zinc-600 dark:text-zinc-400';
+              let textClasses = 'text-zinc-800 dark:text-zinc-200 font-normal';
               let animationClass = '';
 
               if (feedbackMode === 'end') {
                 if (isSelected) {
-                  cardClasses = 'bg-zinc-900/[0.03] border border-zinc-900 border-b-2 border-b-zinc-900 ring-1 ring-zinc-900 text-zinc-950 font-semibold';
-                  badgeClasses = 'bg-zinc-900 text-white border-zinc-900 border-b-zinc-950';
-                  textClasses = 'text-zinc-950 font-semibold';
+                  cardClasses = 'bg-zinc-900/[0.03] dark:bg-[#00bcff]/10 border border-zinc-900 dark:border-[#00bcff] border-b-2 border-b-zinc-900 dark:border-b-[#00bcff] ring-1 ring-zinc-900 dark:ring-[#00bcff] text-zinc-950 dark:text-white font-semibold';
+                  badgeClasses = 'bg-zinc-900 dark:bg-[#00bcff] text-white border-zinc-900 dark:border-[#00bcff]';
+                  textClasses = 'text-zinc-950 dark:text-white font-semibold';
                 }
               } else {
                 if (!isAnswerSubmitted) {
                   if (isSelected) {
-                    cardClasses = 'bg-zinc-900/[0.03] border border-zinc-900 border-b-2 border-b-zinc-900 ring-1 ring-zinc-900 text-zinc-950 font-semibold';
-                    badgeClasses = 'bg-zinc-900 text-white border-zinc-900 border-b-zinc-950';
-                    textClasses = 'text-zinc-950 font-semibold';
+                    cardClasses = 'bg-zinc-900/[0.03] dark:bg-[#00bcff]/10 border border-zinc-900 dark:border-[#00bcff] border-b-2 border-b-zinc-900 dark:border-b-[#00bcff] ring-1 ring-zinc-900 dark:ring-[#00bcff] text-zinc-950 dark:text-white font-semibold';
+                    badgeClasses = 'bg-zinc-900 dark:bg-[#00bcff] text-white border-zinc-900 dark:border-[#00bcff]';
+                    textClasses = 'text-zinc-950 dark:text-white font-semibold';
                   }
                 } else {
                   if (isCorrectAnswer) {
-                    cardClasses = 'bg-emerald-50/60 border border-emerald-600 border-b-2 border-b-emerald-700 text-emerald-950 font-semibold';
-                    badgeClasses = 'bg-emerald-600 text-white border-emerald-700 border-b-emerald-800';
-                    textClasses = 'text-emerald-950 font-semibold';
+                    cardClasses = 'bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-600 dark:border-emerald-500 border-b-2 border-b-emerald-700 dark:border-b-emerald-600 text-emerald-950 dark:text-emerald-200 font-semibold';
+                    badgeClasses = 'bg-emerald-600 text-white border-emerald-700';
+                    textClasses = 'text-emerald-950 dark:text-emerald-200 font-semibold';
                   } else if (isSelected && !isCorrectAnswer) {
-                    cardClasses = 'bg-rose-50/60 border border-rose-600 border-b-2 border-b-rose-700 text-rose-950 font-semibold animate-answer-nudge';
-                    badgeClasses = 'bg-rose-600 text-white border-rose-700 border-b-rose-800';
-                    textClasses = 'text-rose-950 font-semibold';
+                    cardClasses = 'bg-rose-50/60 dark:bg-rose-950/40 border border-rose-600 dark:border-rose-500 border-b-2 border-b-rose-700 dark:border-b-rose-600 text-rose-950 dark:text-rose-200 font-semibold animate-answer-nudge';
+                    badgeClasses = 'bg-rose-600 text-white border-rose-700';
+                    textClasses = 'text-rose-950 dark:text-rose-200 font-semibold';
                   } else {
-                    cardClasses = 'border border-zinc-200/60 bg-white/60 opacity-40 cursor-not-allowed';
+                    cardClasses = 'border border-zinc-200/60 dark:border-zinc-800/60 bg-white/60 dark:bg-zinc-900/40 opacity-40 cursor-not-allowed text-zinc-500 dark:text-zinc-500';
                   }
                 }
               }
@@ -741,21 +741,21 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
           {/* 4. Explanation Box & Immediate Mobile Action Button */}
           {feedbackMode === 'instant' && isAnswerSubmitted && (
-            <div className="mt-2.5 sm:mt-4 p-3 sm:p-4 rounded-xl bg-zinc-100/90 border border-zinc-200 text-zinc-800 text-xs sm:text-sm animate-slide-up-fade text-start space-y-2">
-              <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900">
+            <div className="mt-2.5 sm:mt-4 p-3 sm:p-4 rounded-xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm animate-slide-up-fade text-start space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900 dark:text-zinc-100">
                 {selectedOption === currentQuestion.correct_index ? (
                   <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">{quizIsArabic ? 'إجابة صحيحة' : 'Correct Answer'}</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-emerald-700 dark:text-emerald-400">{quizIsArabic ? 'إجابة صحيحة' : 'Correct Answer'}</span>
                   </>
                 ) : (
                   <>
-                    <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                    <span className="text-rose-700">{quizIsArabic ? 'إجابة غير صحيحة' : 'Incorrect Answer'}</span>
+                    <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                    <span className="text-rose-700 dark:text-rose-400">{quizIsArabic ? 'إجابة غير صحيحة' : 'Incorrect Answer'}</span>
                   </>
                 )}
               </div>
-              <p dir="auto" className="text-xs text-zinc-600 leading-relaxed m-0 font-normal">
+              <p dir="auto" className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed m-0 font-normal">
                 {currentQuestion.explanation}
               </p>
 
@@ -779,7 +779,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       </main>
 
       {/* 5. Bottom Navigation Bar */}
-      <footer className="sticky bottom-0 bg-white/95 backdrop-blur-xs border-t border-zinc-200/80 py-2 sm:py-2.5 px-3 sm:px-8 z-20 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <footer className="sticky bottom-0 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-t border-zinc-200/80 dark:border-zinc-800 py-2 sm:py-2.5 px-3 sm:px-8 z-20 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 font-normal">
             {feedbackMode === 'end' ? (

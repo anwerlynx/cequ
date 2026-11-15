@@ -271,23 +271,23 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-70 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-70 bg-zinc-900/40 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
     >
       <div
         dir={isArabic ? 'rtl' : 'ltr'}
-        className="relative bg-white rounded-xl max-w-lg w-full max-h-[90dvh] overflow-y-auto border border-zinc-200/90 shadow-xl flex flex-col"
+        className="relative bg-white dark:bg-[#18181b] rounded-xl max-w-lg w-full max-h-[90dvh] overflow-y-auto border border-zinc-200/90 dark:border-zinc-800 shadow-xl flex flex-col"
       >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50">
+        <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/50">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center font-bold">
               <Database className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-zinc-900">
+              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                 {isArabic ? 'ربط قاعدة بيانات Supabase (Cloud)' : 'Supabase Cloud Integration'}
               </h3>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 {isConnected
                   ? (isArabic ? '🟢 متصل بسيرفر Supabase' : '🟢 Connected to Supabase')
                   : (isArabic ? '⚪ وضع التخزين المحلي (Local)' : '⚪ Local Storage Mode')}
@@ -296,7 +296,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -309,14 +309,14 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
             <div
               className={`p-3 rounded-lg text-xs leading-relaxed flex items-center gap-2 ${
                 statusMessage.ok
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : 'bg-rose-50 text-rose-800 border border-rose-200'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+                  : 'bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60'
               }`}
             >
               {statusMessage.ok ? (
-                <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0" />
               )}
               <span>{statusMessage.text}</span>
             </div>
@@ -325,7 +325,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
           {/* Configuration Inputs */}
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1 text-start">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 text-start">
                 {isArabic ? 'رابط مشروع Supabase (Project URL)' : 'Project URL'}
               </label>
               <input
@@ -334,12 +334,12 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://xyzcompany.supabase.co"
-                className="w-full px-3 py-2 rounded-lg border border-zinc-200 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-zinc-900 bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1 text-start">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 text-start">
                 {isArabic ? 'مفتاح الوصول العام (Anon Public Key)' : 'Anon Public Key'}
               </label>
               <input
@@ -348,7 +348,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
                 value={anonKey}
                 onChange={(e) => setAnonKey(e.target.value)}
                 placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                className="w-full px-3 py-2 rounded-lg border border-zinc-200 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-zinc-900 bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"
               />
             </div>
           </div>
@@ -370,7 +370,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
                 <button
                   type="button"
                   onClick={handleDisconnect}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 cursor-pointer"
                 >
                   {isArabic ? 'فصل الاتصال' : 'Disconnect'}
                 </button>
@@ -383,9 +383,9 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
                   type="button"
                   onClick={handleSyncLocalToCloud}
                   disabled={isSyncing || isPulling}
-                  className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 text-emerald-800 border-emerald-300 bg-emerald-50/50"
+                  className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${isSyncing ? 'animate-spin' : ''}`} />
                   <span>{isArabic ? 'رفع البيانات للسحابة' : 'Upload to Cloud'}</span>
                 </button>
 
@@ -393,9 +393,9 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
                   type="button"
                   onClick={handlePullFromCloud}
                   disabled={isSyncing || isPulling}
-                  className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 text-blue-800 border-blue-300 bg-blue-50/50"
+                  className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 text-blue-800 dark:text-blue-300 border-blue-300 dark:border-blue-800/80 bg-blue-50/50 dark:bg-blue-950/30"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${isPulling ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${isPulling ? 'animate-spin' : ''}`} />
                   <span>{isArabic ? 'سحب البيانات من السحابة' : 'Pull from Cloud'}</span>
                 </button>
               </div>
@@ -403,12 +403,12 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
           </div>
 
           {/* Collapsible SQL Schema Viewer */}
-          <div className="pt-2 border-t border-zinc-100">
+          <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800">
             <div className="flex items-center justify-between text-xs">
               <button
                 type="button"
                 onClick={() => setShowSql(!showSql)}
-                className="text-zinc-600 hover:text-zinc-900 font-semibold cursor-pointer flex items-center gap-1"
+                className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 font-semibold cursor-pointer flex items-center gap-1"
               >
                 <span>{showSql ? '▼' : '▶'}</span>
                 <span>{isArabic ? 'كود إنشاء الجداول في Supabase (SQL Migration)' : 'View Database SQL Schema'}</span>
@@ -419,7 +419,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
                 onClick={handleCopySql}
                 className="btn-tactile-secondary px-2.5 py-1 rounded text-[11px] font-medium flex items-center gap-1 cursor-pointer"
               >
-                {copiedSql ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-zinc-500" />}
+                {copiedSql ? <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />}
                 <span>{copiedSql ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ SQL' : 'Copy SQL')}</span>
               </button>
             </div>
@@ -443,12 +443,12 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-2.5 bg-zinc-50/50 border-t border-zinc-100 flex items-center justify-between text-xs">
+        <div className="px-5 py-2.5 bg-zinc-50/50 dark:bg-zinc-900/50 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
           <a
             href="https://supabase.com/dashboard"
             target="_blank"
             rel="noreferrer"
-            className="text-zinc-500 hover:text-zinc-900 inline-flex items-center gap-1 font-medium"
+            className="text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 inline-flex items-center gap-1 font-medium"
           >
             <span>Supabase Dashboard</span>
             <ExternalLink className="w-3 h-3" />

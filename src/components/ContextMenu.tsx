@@ -79,10 +79,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         ref={menuRef}
         dir={isArabic ? 'rtl' : 'ltr'}
         style={{ top: `${clampedY}px`, left: `${clampedX}px` }}
-        className="fixed z-60 w-56 rounded-xl bg-white border border-zinc-200/90 shadow-lg shadow-zinc-950/5 py-1.5 text-xs text-zinc-800 animate-slide-up-fade font-sans select-none"
+        className="fixed z-60 w-56 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 shadow-xl shadow-zinc-950/10 dark:shadow-zinc-950/40 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 animate-slide-up-fade font-sans select-none"
       >
       {title && (
-        <div className="px-3 py-1.5 border-b border-zinc-100 text-[11px] font-semibold text-zinc-400 truncate max-w-full">
+        <div className="px-3 py-1.5 border-b border-zinc-100 dark:border-zinc-800 text-[11px] font-semibold text-zinc-400 dark:text-zinc-500 truncate max-w-full">
           {title}
         </div>
       )}
@@ -97,7 +97,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               onClose();
               action.onClick();
             }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100/80 transition-colors text-start cursor-pointer font-medium"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 transition-colors text-start cursor-pointer font-medium"
           >
             {action.icon}
             <span>{action.label}</span>
@@ -111,9 +111,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             onClose();
             onRename();
           }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100/80 transition-colors text-start cursor-pointer font-medium"
+          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 transition-colors text-start cursor-pointer font-medium"
         >
-          <Edit3 className="w-3.5 h-3.5 text-zinc-500" />
+          <Edit3 className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
           <span>{isArabic ? 'إعادة التسمية' : 'Rename'}</span>
         </button>
 
@@ -125,9 +125,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               onClose();
               onChangeIcon();
             }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100/80 transition-colors text-start cursor-pointer font-medium"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 transition-colors text-start cursor-pointer font-medium"
           >
-            <ImageIcon className="w-3.5 h-3.5 text-zinc-500" />
+            <ImageIcon className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
             <span>{isArabic ? 'تغيير الأيقونة' : 'Change Icon'}</span>
           </button>
         )}
@@ -140,7 +140,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               onClose();
               onAutoMatchIcon();
             }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100/80 transition-colors text-start cursor-pointer font-medium"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 transition-colors text-start cursor-pointer font-medium"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             <span>{isArabic ? 'أيقونة ذكية تلقائية' : 'Auto-Match Icon'}</span>
@@ -148,7 +148,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         )}
       </div>
 
-      <div className="my-1 border-t border-zinc-100" />
+      <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
 
       {/* Delete Action */}
       <div className="p-1">
@@ -158,9 +158,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             onClose();
             onDelete();
           }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors text-start cursor-pointer font-medium"
+          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-300 transition-colors text-start cursor-pointer font-medium"
         >
-          <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+          <Trash2 className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
           <span>{isArabic ? 'حذف' : 'Delete'}</span>
         </button>
       </div>

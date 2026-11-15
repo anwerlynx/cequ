@@ -33,6 +33,7 @@ export interface Quiz {
   tldr_points?: string[];
   custom_notes?: LectureNoteItem[];
   attachments?: LectureAttachment[];
+  smart_prompt?: string;
   questions: Question[];
   difficulty: Difficulty;
   language: Language;

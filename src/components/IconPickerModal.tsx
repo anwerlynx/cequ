@@ -47,34 +47,34 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-70 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-70 bg-zinc-900/40 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
     >
       <div
         dir={isArabic ? 'rtl' : 'ltr'}
-        className="relative bg-white rounded-xl max-w-md w-full max-h-[85dvh] border border-zinc-200/90 shadow-xl overflow-hidden flex flex-col"
+        className="relative bg-white dark:bg-[#18181b] rounded-xl max-w-md w-full max-h-[85dvh] border border-zinc-200/90 dark:border-zinc-800 shadow-xl overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50">
+        <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/50">
           <div>
-            <h3 className="text-sm font-bold text-zinc-900">
+            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
               {isArabic ? 'اختر أيقونة المادة' : 'Select Course Icon'}
             </h3>
             {itemTitle && (
-              <p dir="auto" className="text-[11px] text-zinc-500 truncate max-w-xs">
+              <p dir="auto" className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate max-w-xs">
                 {itemTitle}
               </p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Search Input */}
-        <div className="p-3 border-b border-zinc-100">
+        <div className="p-3 border-b border-zinc-100 dark:border-zinc-800/80">
           <div className="relative">
             <Search className={`w-3.5 h-3.5 text-zinc-400 absolute top-1/2 -translate-y-1/2 ${isArabic ? 'right-2.5' : 'left-2.5'}`} />
             <input
@@ -82,7 +82,7 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={isArabic ? 'بحث عن أيقونة (مثال: Brain, Code, Cpu)...' : 'Search icon...'}
-              className={`w-full py-1.5 rounded-lg border border-zinc-200 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-900 ${
+              className={`w-full py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 ${
                 isArabic ? 'pr-8 pl-3' : 'pl-8 pr-3'
               }`}
             />
@@ -104,13 +104,13 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
                 }}
                 className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer text-center group ${
                   isSelected
-                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs font-semibold'
-                    : 'border-zinc-200/80 bg-white hover:bg-zinc-50 hover:border-zinc-300 text-zinc-700'
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900 shadow-xs font-semibold'
+                    : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-700 dark:text-zinc-300'
                 }`}
                 title={`${label} (${labelAr})`}
               >
-                <IconComponent className={`w-5 h-5 ${isSelected ? 'text-white' : 'text-zinc-700 group-hover:scale-110 transition-transform'}`} />
-                <span className={`text-[10px] truncate max-w-full ${isSelected ? 'text-zinc-200' : 'text-zinc-500'}`}>
+                <IconComponent className={`w-5 h-5 ${isSelected ? 'text-white dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300 group-hover:scale-110 transition-transform'}`} />
+                <span className={`text-[10px] truncate max-w-full ${isSelected ? 'text-zinc-200 dark:text-zinc-800' : 'text-zinc-500 dark:text-zinc-400'}`}>
                   {name}
                 </span>
               </button>
@@ -119,7 +119,7 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2.5 bg-zinc-50/50 border-t border-zinc-100 flex justify-end">
+        <div className="px-4 py-2.5 bg-zinc-50/50 dark:bg-zinc-900/50 border-t border-zinc-100 dark:border-zinc-800/80 flex justify-end">
           <button
             onClick={onClose}
             className="btn-tactile-secondary px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer"

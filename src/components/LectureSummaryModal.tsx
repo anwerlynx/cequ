@@ -15,11 +15,13 @@ import {
   Lightbulb,
   Maximize2,
   Sparkles,
-  Paperclip
+  Paperclip,
+  Code2
 } from 'lucide-react';
 import type { Quiz, LectureNoteItem, LectureAttachment, LectureNoteTag } from '../types/quiz';
 import { storageService } from '../services/storage';
 import { compressImage, extractImageFile } from '../services/imageCompression';
+import { SmartCodeModal } from './SmartCodeModal';
 
 interface LectureSummaryModalProps {
   quiz: Quiz | null;
@@ -236,6 +238,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
   const [activeTab, setActiveTab] = useState<'summary' | 'notes' | 'attachments'>('summary');
   const [currentQuiz, setCurrentQuiz] = useState<Quiz | null>(initialQuiz);
   const [copied, setCopied] = useState(false);
+  const [showSmartCode, setShowSmartCode] = useState(false);
 
   // Summary Edit state
   const [isEditingSummary, setIsEditingSummary] = useState(false);
@@ -456,13 +459,22 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+            <button
+              onClick={() => setShowSmartCode(true)}
+              className="btn-tactile-secondary h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              title={appIsArabic ? 'عرض البرومبت الذكي وكود المحاضرة' : 'View Smart Prompt & Code'}
+            >
+              <Code2 className="w-3.5 h-3.5 text-[#00bcff]" />
+              <span className="hidden sm:inline">{appIsArabic ? 'البرومبت الذكي' : 'Smart Code'}</span>
+            </button>
+
             {activeTab === 'summary' && !isEditingSummary && (
               <button
                 onClick={handleCopySummary}
                 className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
                 title={appIsArabic ? 'نسخ الملخص' : 'Copy Summary'}
               >
-                {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-zinc-600" />}
+                {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />}
               </button>
             )}
             <button
@@ -470,7 +482,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
               className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
               title={appIsArabic ? 'إغلاق' : 'Close'}
             >
-              <X className="w-4 h-4 text-zinc-600" />
+              <X className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
             </button>
           </div>
         </div>
@@ -916,6 +928,14 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
           </div>
         </div>
       )}
+
+      {/* Smart Code View Modal */}
+      <SmartCodeModal
+        quiz={currentQuiz}
+        isOpen={showSmartCode}
+        onClose={() => setShowSmartCode(false)}
+        isArabic={appIsArabic}
+      />
     </div>
   );
 };

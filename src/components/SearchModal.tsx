@@ -84,10 +84,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-24 px-3 sm:px-4 animate-fade-in">
-      <div className="relative bg-white rounded-xl max-w-2xl w-full max-h-[85dvh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 dark:bg-zinc-950/70 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-24 px-3 sm:px-4 animate-fade-in">
+      <div className="relative bg-white dark:bg-[#18181b] rounded-xl max-w-2xl w-full max-h-[85dvh] flex flex-col border border-zinc-200/90 dark:border-zinc-800 shadow-xl overflow-hidden">
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-zinc-100">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-zinc-100 dark:border-zinc-800">
           <Search className="w-4 h-4 text-zinc-400 flex-shrink-0" />
           <input
             ref={inputRef}
@@ -114,17 +114,17 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 ? 'ابحث في المواد، الاختبارات، الأسئلة، أو المحاضرات...'
                 : 'Search subjects, lectures, quizzes, or notes...'
             }
-            className="flex-1 bg-transparent text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+            className="flex-1 bg-transparent text-sm font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
           />
           {query ? (
             <button
               onClick={() => setQuery('')}
-              className="p-1 rounded-md text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100"
+              className="p-1 rounded-md text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           ) : (
-            <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-[10px] font-mono text-zinc-500">
+            <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
               ESC
             </kbd>
           )}
@@ -156,8 +156,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     onMouseEnter={() => setSelectedIndex(idx)}
                     className={`w-full flex items-center justify-between p-2.5 rounded-lg text-start transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-zinc-100 text-zinc-950 font-medium'
-                        : 'hover:bg-zinc-50 text-zinc-800'
+                        ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white font-medium'
+                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/50 text-zinc-800 dark:text-zinc-200'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -168,7 +168,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       <div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs sm:text-sm font-semibold">{subj.title}</span>
-                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 text-zinc-600">
+                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                             {isArabic ? 'مادة' : 'Subject'}
                           </span>
                         </div>
@@ -198,8 +198,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     onMouseEnter={() => setSelectedIndex(idx)}
                     className={`w-full flex items-center justify-between p-2.5 rounded-lg text-start transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-zinc-100 text-zinc-950 font-medium'
-                        : 'hover:bg-zinc-50 text-zinc-800'
+                        ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white font-medium'
+                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/50 text-zinc-800 dark:text-zinc-200'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -207,7 +207,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       <div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs sm:text-sm font-semibold">{quiz.title}</span>
-                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 text-zinc-600">
+                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                             {isArabic ? 'محاضرة' : 'Lecture'}
                           </span>
                           {parentSubj && (

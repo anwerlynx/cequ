@@ -8,13 +8,17 @@ import {
   FileQuestion,
   History,
   MoreVertical,
-  Play
+  Play,
+  Code2,
+  Layers
 } from 'lucide-react';
 import type { Subject, Quiz, QuizAttempt } from '../types/quiz';
 import { storageService } from '../services/storage';
 import { ContextMenu } from './ContextMenu';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { DynamicIcon } from '../services/iconService';
+import { SmartCodeModal } from './SmartCodeModal';
+import { MixedExamModal } from './MixedExamModal';
 
 interface SubjectWorkspaceProps {
   subject: Subject;
@@ -54,6 +58,12 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
   // Lecture Delete Confirm State
   const [deletingQuiz, setDeletingQuiz] = useState<Quiz | null>(null);
+
+  // Smart Code View Modal State
+  const [smartCodeQuiz, setSmartCodeQuiz] = useState<Quiz | null>(null);
+
+  // Mixed Exam Modal State
+  const [isMixedExamOpen, setIsMixedExamOpen] = useState(false);
 
   const stats = storageService.getSubjectStats(subject.id);
 
@@ -140,7 +150,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
       </div>
 
       {/* Subject Header Banner */}
-      <div className="p-4 sm:p-6 rounded-xl bg-white border border-zinc-200/90 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5">
+      <div className="p-4 sm:p-6 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5">
         <div className="flex items-center gap-3 sm:gap-3.5 flex-1">
           <div
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 font-bold text-base shadow-xs"
@@ -151,32 +161,43 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
           <div>
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-0.5">
-              <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                 {isArabic ? 'مادة دراسية' : 'Course Workspace'}
               </span>
-              <span className="text-zinc-300">•</span>
-              <span className="text-[11px] sm:text-xs text-zinc-500 font-medium">
+              <span className="text-zinc-300 dark:text-zinc-700">•</span>
+              <span className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 font-medium">
                 {stats.totalQuizzes} {isArabic ? 'محاضرات' : 'lectures'} ({stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'})
               </span>
             </div>
 
-            <h1 dir="auto" className="text-lg sm:text-2xl font-bold text-zinc-900 tracking-tight">
+            <h1 dir="auto" className="text-lg sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
               {subject.title}
             </h1>
           </div>
         </div>
 
         {/* Header Right Actions */}
-        <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto">
+        <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto flex-wrap">
           {stats.avgMastery > 0 && (
-            <div className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-zinc-50 border border-zinc-200/80 text-start">
-              <span className="text-[9px] sm:text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
+            <div className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-start">
+              <span className="text-[9px] sm:text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block">
                 {isArabic ? 'الإتقان' : 'Mastery'}
               </span>
-              <span className="text-xs sm:text-sm font-bold text-zinc-900">
+              <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100">
                 {stats.avgMastery}%
               </span>
             </div>
+          )}
+
+          {quizzes.length >= 2 && (
+            <button
+              onClick={() => setIsMixedExamOpen(true)}
+              className="btn-tactile-secondary h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 md:flex-none"
+              title={isArabic ? 'توليد امتحان يخلط بين أكثر من محاضرة' : 'Generate mixed exam from multiple lectures'}
+            >
+              <Layers className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+              <span>{isArabic ? 'امتحان مجمع (Mix)' : 'Mixed Exam'}</span>
+            </button>
           )}
 
           <button
@@ -216,9 +237,9 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
       {activeTab === 'lectures' && (
         <div className="space-y-3">
           {quizzes.length === 0 ? (
-            <div className="p-8 sm:p-12 text-center rounded-xl bg-white border border-dashed border-zinc-300 space-y-3">
-              <FileQuestion className="w-9 h-9 sm:w-10 sm:h-10 text-zinc-300 mx-auto" />
-              <h3 className="text-sm font-semibold text-zinc-800">
+            <div className="p-8 sm:p-12 text-center rounded-xl bg-white dark:bg-[#18181b] border border-dashed border-zinc-300 dark:border-zinc-800 space-y-3">
+              <FileQuestion className="w-9 h-9 sm:w-10 sm:h-10 text-zinc-300 dark:text-zinc-600 mx-auto" />
+              <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
                 {isArabic ? 'لا توجد محاضرات محفوظة بعد في هذه المادة' : 'No lectures or quizzes added yet'}
               </h3>
               <button
@@ -243,23 +264,23 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                 <div
                   key={quiz.id}
                   onContextMenu={(e) => handleOpenLectureContextMenu(quiz, e)}
-                  className="group p-3.5 sm:p-5 rounded-xl bg-white border border-zinc-200/90 hover:border-zinc-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4"
+                  className="group p-3.5 sm:p-5 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4"
                 >
                   <div className="flex-1 min-w-0">
                     {/* Ordered Lecture Tag & Metadata */}
                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1.5">
-                      <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-100 text-zinc-800">
+                      <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">
                         {isArabic ? `المحاضرة ${index + 1}` : `Lecture ${index + 1}`}
                       </span>
 
-                      <span className="text-[10px] sm:text-[11px] text-zinc-500 font-medium">
+                      <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">
                         {quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'}
                       </span>
 
-                      <span className="text-zinc-300">•</span>
+                      <span className="text-zinc-300 dark:text-zinc-700">•</span>
 
                       {/* Attempts count */}
-                      <span className="text-[10px] sm:text-[11px] text-zinc-500 font-medium">
+                      <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">
                         {quizAttempts.length === 0
                           ? (isArabic ? 'لم يُختبر بعد' : 'Not tested yet')
                           : (isArabic ? `تم الاختبار ${quizAttempts.length} مرات` : `Tested ${quizAttempts.length} times`)}
@@ -268,11 +289,11 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                       {/* Best Score */}
                       {bestScore !== null && (
                         <>
-                          <span className="text-zinc-300">•</span>
+                          <span className="text-zinc-300 dark:text-zinc-700">•</span>
                           <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded ${
                             bestScore >= 80
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-zinc-100 text-zinc-700'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
                           }`}>
                             {isArabic ? `أعلى نتيجة: ${bestScore}%` : `Best Score: ${bestScore}%`}
                           </span>
@@ -282,8 +303,8 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                       {/* Notebook Indicators: Custom Notes & Attachments */}
                       {quiz.custom_notes && quiz.custom_notes.length > 0 && (
                         <>
-                          <span className="text-zinc-300">•</span>
-                          <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70 inline-flex items-center gap-1">
+                          <span className="text-zinc-300 dark:text-zinc-700">•</span>
+                          <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800 inline-flex items-center gap-1">
                             <span>💡</span>
                             <span>{quiz.custom_notes.length} {isArabic ? 'ملاحظات' : 'notes'}</span>
                           </span>
@@ -292,8 +313,8 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
                       {quiz.attachments && quiz.attachments.length > 0 && (
                         <>
-                          <span className="text-zinc-300">•</span>
-                          <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200/70 inline-flex items-center gap-1">
+                          <span className="text-zinc-300 dark:text-zinc-700">•</span>
+                          <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800 inline-flex items-center gap-1">
                             <span>🖼️</span>
                             <span>{quiz.attachments.length} {isArabic ? 'مرفقات' : 'attachments'}</span>
                           </span>
@@ -314,14 +335,14 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                             if (e.key === 'Escape') setRenamingQuizId(null);
                           }}
                           onBlur={() => handleSaveRename(quiz.id)}
-                          className="w-full px-2.5 py-1 text-sm sm:text-base font-bold text-zinc-900 bg-white border border-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
+                          className="w-full px-2.5 py-1 text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 bg-white dark:bg-zinc-900 border border-zinc-900 dark:border-zinc-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00bcff]/20"
                         />
-                        <p className="text-[10px] text-zinc-400 mt-1">
+                        <p className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-1">
                           {isArabic ? 'اضغط Enter للحفظ أو Esc للإلغاء' : 'Press Enter to save, Esc to cancel'}
                         </p>
                       </div>
                     ) : (
-                      <h3 dir="auto" className="text-sm sm:text-base font-bold text-zinc-900 text-start truncate">
+                      <h3 dir="auto" className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 text-start truncate">
                         {quiz.title}
                       </h3>
                     )}
@@ -463,13 +484,18 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
             ? [
                 {
                   label: isArabic ? 'بدء الاختبار' : 'Practice Quiz',
-                  icon: <Play className="w-3.5 h-3.5 text-zinc-600" />,
+                  icon: <Play className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />,
                   onClick: () => onStartQuiz(contextMenuState.quiz!, undefined, true),
                 },
                 {
                   label: isArabic ? 'فتح الدفتر والملخص' : 'Open Notebook',
-                  icon: <BookOpen className="w-3.5 h-3.5 text-zinc-600" />,
+                  icon: <BookOpen className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />,
                   onClick: () => onViewSummary(contextMenuState.quiz!),
+                },
+                {
+                  label: isArabic ? 'عرض البرومبت الذكي (Smart Code)' : 'View Smart Prompt / Code',
+                  icon: <Code2 className="w-3.5 h-3.5 text-[#00bcff]" />,
+                  onClick: () => setSmartCodeQuiz(contextMenuState.quiz!),
                 },
               ]
             : undefined
@@ -488,6 +514,25 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
         }
         onConfirm={handleConfirmDelete}
         onClose={() => setDeletingQuiz(null)}
+        isArabic={isArabic}
+      />
+
+      {/* Smart Code View Modal */}
+      <SmartCodeModal
+        quiz={smartCodeQuiz}
+        subject={subject}
+        isOpen={!!smartCodeQuiz}
+        onClose={() => setSmartCodeQuiz(null)}
+        isArabic={isArabic}
+      />
+
+      {/* Mixed Exam Modal */}
+      <MixedExamModal
+        isOpen={isMixedExamOpen}
+        onClose={() => setIsMixedExamOpen(false)}
+        subjects={[subject]}
+        initialSubjectId={subject.id}
+        onStartMixedQuiz={(mixed) => onStartQuiz(mixed, undefined, true)}
         isArabic={isArabic}
       />
     </div>

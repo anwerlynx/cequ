@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, Plus, Home, Search, Menu, LogIn, LogOut, User as UserIcon } from 'lucide-react';
+import { Globe, Plus, Home, Search, Menu, LogIn, LogOut, Sun, Moon } from 'lucide-react';
 import { CequLogo } from './CequLogo';
 import type { AuthUser } from '../services/authService';
 
@@ -11,6 +11,8 @@ interface NavbarProps {
   onToggleMobileMenu?: () => void;
   language: 'en' | 'ar';
   onToggleLanguage: () => void;
+  theme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
   user?: AuthUser | null;
   onOpenAuth?: () => void;
   onSignOut?: () => void;
@@ -24,6 +26,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleMobileMenu,
   language,
   onToggleLanguage,
+  theme = 'dark',
+  onToggleTheme,
   user,
   onOpenAuth,
   onSignOut,
@@ -31,14 +35,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isArabic = language === 'ar';
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-zinc-200/80">
+    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-b border-zinc-200/80 dark:border-zinc-800">
       <div className="max-w-7xl mx-auto px-3 sm:px-4 h-13 sm:h-14 flex items-center justify-between">
         {/* Leading: Mobile Hamburger Menu & Brand */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
           {onToggleMobileMenu && (
             <button
               onClick={onToggleMobileMenu}
-              className="w-9 h-9 flex items-center justify-center rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               title={isArabic ? 'القائمة الجانبية' : 'Open Menu'}
               aria-label="Open menu"
             >
@@ -50,14 +54,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onNavigateHome}
             className="flex items-center gap-2 text-left focus:outline-none rounded-lg p-1 cursor-pointer"
           >
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-900 flex items-center justify-center text-white p-1.5 flex-shrink-0 shadow-2xs">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-900 dark:bg-zinc-800 border border-zinc-800 dark:border-zinc-700 flex items-center justify-center text-white p-1.5 flex-shrink-0 shadow-2xs">
               <CequLogo className="w-full h-full text-white" />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-base sm:text-lg text-zinc-900 tracking-tight lowercase">
+              <span className="font-semibold text-base sm:text-lg text-zinc-900 dark:text-zinc-100 tracking-tight lowercase">
                 cequ
               </span>
-              <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
+              <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
                 AI
               </span>
             </div>
@@ -69,7 +73,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {onOpenSearch && (
             <button
               onClick={onOpenSearch}
-              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               title={isArabic ? 'بحث' : 'Search'}
             >
               <Search className="w-4 h-4" />
@@ -79,7 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {currentView !== 'home' && (
             <button
               onClick={onNavigateHome}
-              className="h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+              className="h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               <Home className="w-3.5 h-3.5" />
               <span className="hidden xs:inline">{isArabic ? 'الرئيسية' : 'Home'}</span>
@@ -94,20 +98,35 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>{isArabic ? 'مادة' : 'New'}</span>
           </button>
 
+          {/* Theme Toggle Button */}
+          {onToggleTheme && (
+            <button
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? (isArabic ? 'التحويل للوضع الفاتح' : 'Switch to Light Mode') : (isArabic ? 'التحويل للوضع الداكن' : 'Switch to Dark Mode')}
+              className="h-8 sm:h-9 px-2 sm:px-2.5 flex items-center justify-center rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />
+              )}
+            </button>
+          )}
+
           <button
             onClick={onToggleLanguage}
             title={isArabic ? 'Switch to English' : 'التحويل للعربية'}
-            className="h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1 rounded-lg text-xs font-medium border border-zinc-200 hover:bg-zinc-50 text-zinc-700 transition-colors cursor-pointer"
+            className="h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
           >
-            <Globe className="w-3.5 h-3.5 text-zinc-500" />
+            <Globe className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
             <span>{isArabic ? 'EN' : 'عربي'}</span>
           </button>
 
           {/* User Auth Strip (Shotbase Electric Blue Button or Profile Dropdown) */}
           {user ? (
-            <div className="flex items-center gap-1 sm:gap-1.5 ps-1 border-s border-zinc-200">
+            <div className="flex items-center gap-1 sm:gap-1.5 ps-1 border-s border-zinc-200 dark:border-zinc-800">
               <div
-                className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-100 border border-zinc-200/80 text-xs font-semibold text-zinc-800"
+                className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
                 title={user.email}
               >
                 <div className="w-5 h-5 rounded-full bg-[#00bcff] text-white flex items-center justify-center text-[10px] font-bold">
@@ -123,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   onClick={onSignOut}
                   title={isArabic ? 'تسجيل الخروج' : 'Sign Out'}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </button>

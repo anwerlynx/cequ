@@ -17,10 +17,12 @@ import { AuthModal } from './components/auth/AuthModal';
 import { AuthPage } from './components/auth/AuthPage';
 import { CequLogo } from './components/CequLogo';
 import { authService, AuthUser } from './services/authService';
+import { getInitialTheme, toggleTheme, applyTheme, ThemeMode } from './services/theme';
 
 export type AppView = 'home' | 'library' | 'subject' | 'quiz';
 
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [language, setLanguage] = useState<'ar' | 'en'>('ar');
   const [currentView, setCurrentView] = useState<AppView>('home');
   const [libraryInitialFilter, setLibraryInitialFilter] = useState<'all' | 'mistakes'>('all');
@@ -140,6 +142,16 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Apply Theme on change
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    const next = toggleTheme();
+    setTheme(next);
+  };
+
   const toggleLanguage = () => {
     setLanguage(prev => (prev === 'ar' ? 'en' : 'ar'));
   };
@@ -256,7 +268,7 @@ export function App() {
       : 'home';
 
   return (
-    <div className={`min-h-screen bg-canvas-subtle text-zinc-900 ${isArabic ? 'font-arabic' : 'font-sans'}`}>
+    <div className={`min-h-screen bg-canvas-subtle text-zinc-900 dark:text-zinc-100 dark:bg-[#09090b] ${isArabic ? 'font-arabic' : 'font-sans'}`}>
       {/* Sleek Collapsible Sidebar (Desktop) & Slide-Over Drawer (Mobile) */}
       {currentView !== 'quiz' && (
         <Sidebar
@@ -271,6 +283,8 @@ export function App() {
           onRefreshSubjects={handleRefreshSubjects}
           language={language}
           onToggleLanguage={toggleLanguage}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapsed={() => setIsSidebarCollapsed(prev => !prev)}
           isMobileOpen={isMobileDrawerOpen}
@@ -302,6 +316,8 @@ export function App() {
               onToggleMobileMenu={() => setIsMobileDrawerOpen(prev => !prev)}
               language={language}
               onToggleLanguage={toggleLanguage}
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
               user={user}
               onOpenAuth={() => setIsAuthModalOpen(true)}
               onSignOut={handleSignOut}
