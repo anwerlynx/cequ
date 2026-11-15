@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PromptConfig, Question } from '../types/quiz';
+import { Flashcard, PromptConfig, Question } from '../types/quiz';
 import { generateSmartPrompt, parseSmartQuizJSON } from './smartPrompt';
 
 const GEMINI_KEY_STORAGE = '@cequ_gemini_api_key';
@@ -100,6 +100,7 @@ export async function generateQuizWithFallback(
     title: string;
     lecture_summary: string;
     questions: Question[];
+    flashcards?: Flashcard[];
   };
   error?: string;
   modelUsed?: string;

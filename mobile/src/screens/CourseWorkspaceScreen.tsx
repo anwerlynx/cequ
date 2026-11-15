@@ -11,7 +11,8 @@ import {
   StatusBar as RNStatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { theme } from '../theme/theme';
+import { theme, useAppTheme } from '../theme/theme';
+import { useLanguage, BackIcon } from '../theme/localization';
 import { Subject, Quiz, QuizAttempt, Question } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
 import {
@@ -24,6 +25,7 @@ import {
 } from '../services/storage';
 import { SmartPromptModal } from '../components/SmartPromptModal';
 import { CourseModal } from '../components/CourseModal';
+import { MixedExamModal } from '../components/MixedExamModal';
 import { ItemContextMenuModal } from '../components/ItemContextMenuModal';
 import { RenameModal } from '../components/RenameModal';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
@@ -39,13 +41,19 @@ import {
   Settings,
   History,
   CheckCircle,
+  Layers,
 } from 'lucide-react-native';
 
 interface CourseWorkspaceScreenProps {
   course: Subject;
   onBack: () => void;
   onSelectLecture: (lecture: Quiz) => void;
-  onStartQuiz?: (quiz: Quiz, customQuestions?: Question[], isMistakes?: boolean) => void;
+  onStartQuiz?: (
+    quiz: Quiz,
+    customQuestions?: Question[],
+    isMistakes?: boolean,
+    timeLimitMinutes?: number
+  ) => void;
   onCourseUpdated: (course: Subject) => void;
   onCourseDeleted: (courseId: string) => void;
 }
@@ -58,6 +66,9 @@ export function CourseWorkspaceScreen({
   onCourseUpdated,
   onCourseDeleted,
 }: CourseWorkspaceScreenProps) {
+  const { isDark, colors } = useAppTheme();
+  const { t, isRTL } = useLanguage();
+
   const [lectures, setLectures] = useState<Quiz[]>([]);
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [activeTab, setActiveTab] = useState<'lectures' | 'history'>('lectures');
@@ -72,6 +83,7 @@ export function CourseWorkspaceScreen({
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditCourseModal, setShowEditCourseModal] = useState(false);
+  const [showMixedExamModal, setShowMixedExamModal] = useState(false);
 
   // Context Menu & action modals for lectures
   const [contextMenuLecture, setContextMenuLecture] = useState<Quiz | null>(null);
@@ -131,8 +143,10 @@ export function CourseWorkspaceScreen({
             style={styles.backBtn}
             activeOpacity={0.7}
           >
-            <ArrowRight size={16} color={theme.colors.textPrimary} />
-            <Text style={styles.backBtnText}>العودة لجميع المواد</Text>
+            <BackIcon size={16} color={theme.colors.textPrimary} />
+            <Text style={styles.backBtnText}>
+              {t('العودة لجميع المواد', 'Back to Courses')}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -164,10 +178,12 @@ export function CourseWorkspaceScreen({
 
               <View style={styles.bannerInfo}>
                 <View style={styles.bannerMetaRow}>
-                  <Text style={styles.bannerCategory}>مادة دراسية</Text>
+                  <Text style={styles.bannerCategory}>
+                    {t('مادة دراسية', 'Course')}
+                  </Text>
                   <Text style={styles.dot}>•</Text>
                   <Text style={styles.bannerCountText}>
-                    {courseStats.totalQuizzes} محاضرات ({courseStats.totalQuestions} سؤالاً)
+                    {courseStats.totalQuizzes} {t('محاضرات', 'lectures')} ({courseStats.totalQuestions} {t('سؤالاً', 'questions')})
                   </Text>
                 </View>
 
@@ -181,27 +197,40 @@ export function CourseWorkspaceScreen({
             <View style={styles.bannerBottom}>
               {courseStats.avgMastery > 0 ? (
                 <View style={styles.masteryBadge}>
-                  <Text style={styles.masteryLabel}>الإتقان</Text>
+                  <Text style={styles.masteryLabel}>{t('الإتقان', 'Mastery')}</Text>
                   <Text style={styles.masteryValue}>
                     {courseStats.avgMastery}%
                   </Text>
                 </View>
               ) : (
                 <View style={styles.masteryBadgeNew}>
-                  <Text style={styles.masteryValueNew}>مادة جديدة</Text>
+                  <Text style={styles.masteryValueNew}>{t('مادة جديدة', 'New Course')}</Text>
                 </View>
               )}
 
-              <TouchableOpacity
-                onPress={() => setShowAddModal(true)}
-                style={styles.smartPromptBannerBtn}
-                activeOpacity={0.8}
-              >
-                <Zap size={14} color="#ffffff" />
-                <Text style={styles.smartPromptBannerBtnText}>
-                  اختبار ذكي عبر البرومبت
-                </Text>
-              </TouchableOpacity>
+              <View style={styles.bannerActionsRow}>
+                <TouchableOpacity
+                  onPress={() => setShowMixedExamModal(true)}
+                  style={styles.mixedExamBannerBtn}
+                  activeOpacity={0.8}
+                >
+                  <Layers size={13} color="#ffffff" />
+                  <Text style={styles.mixedExamBannerBtnText}>
+                    {t('امتحان مجمع', 'Mix')}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setShowAddModal(true)}
+                  style={styles.smartPromptBannerBtn}
+                  activeOpacity={0.8}
+                >
+                  <Zap size={14} color="#ffffff" />
+                  <Text style={styles.smartPromptBannerBtnText}>
+                    {t('اختبار ذكي', 'AI Quiz')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 
@@ -522,6 +551,21 @@ export function CourseWorkspaceScreen({
           }}
           onClose={() => setShowEditCourseModal(false)}
         />
+
+        {/* 6. Mixed Exam Modal */}
+        <MixedExamModal
+          visible={showMixedExamModal}
+          courses={[course]}
+          initialCourseId={course.id}
+          onClose={() => setShowMixedExamModal(false)}
+          onStartMixedQuiz={(mixedQuiz, timeLimit) => {
+            setShowMixedExamModal(false);
+            loadData();
+            if (onStartQuiz) {
+              onStartQuiz(mixedQuiz, undefined, false, timeLimit);
+            }
+          }}
+        />
       </View>
     </View>
   );
@@ -669,6 +713,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: theme.colors.textMuted,
+  },
+  bannerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  mixedExamBannerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: theme.radii.lg,
+    backgroundColor: '#7c3aed',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.4)',
+  },
+  mixedExamBannerBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#ffffff',
   },
   smartPromptBannerBtn: {
     flex: 1,

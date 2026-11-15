@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,9 +11,23 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
-import { Quiz, Question } from '../types/quiz';
+import { useLanguage, BackIcon } from '../theme/localization';
+import { Quiz, Question, Flashcard } from '../types/quiz';
 import { MarkdownView } from '../components/MarkdownView';
-import { getMistakesForLecture, deleteLectureLocalAndSync } from '../services/storage';
+import {
+  getMistakesForLecture,
+  deleteLectureLocalAndSync,
+  updateFlashcardLocalAndSync,
+  saveFlashcardsLocalAndSync,
+} from '../services/storage';
+import {
+  calculateSM2,
+  isDueForReview,
+  formatIntervalDays,
+  generateFlashcardsFromQuestions,
+  calculateDeckStats,
+  SpacedRepetitionRating,
+} from '../services/spacedRepetition';
 import {
   ArrowRight,
   BookOpen,
@@ -23,6 +37,11 @@ import {
   Sparkles,
   Trash2,
   ListOrdered,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  Shuffle,
+  Eye,
 } from 'lucide-react-native';
 
 interface LectureDetailScreenProps {
@@ -40,21 +59,75 @@ export function LectureDetailScreen({
   onStartQuiz,
   onLectureDeleted,
 }: LectureDetailScreenProps) {
-  const [activeTab, setActiveTab] = useState<'summary' | 'questions' | 'mistakes'>('summary');
+  const { t, isRTL } = useLanguage();
+  const [activeTab, setActiveTab] = useState<'summary' | 'flashcards' | 'questions' | 'mistakes'>('summary');
   const [mistakes, setMistakes] = useState<Question[]>([]);
+
+  // Flashcards state
+  const [flashcards, setFlashcards] = useState<Flashcard[]>(() => {
+    if (lecture.flashcards && lecture.flashcards.length > 0) {
+      return lecture.flashcards;
+    }
+    return generateFlashcardsFromQuestions(lecture.questions || []);
+  });
+  const [activeCardIdx, setActiveCardIdx] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
 
   useEffect(() => {
     getMistakesForLecture(lecture.id).then(setMistakes);
   }, [lecture.id]);
 
+  // Persist auto-generated flashcards if not present
+  useEffect(() => {
+    if ((!lecture.flashcards || lecture.flashcards.length === 0) && flashcards.length > 0) {
+      saveFlashcardsLocalAndSync(lecture.id, flashcards).catch(() => {});
+    }
+  }, [lecture.id, lecture.flashcards, flashcards]);
+
+  const deckStats = useMemo(() => calculateDeckStats(flashcards), [flashcards]);
+  const currentCard = flashcards[activeCardIdx] || null;
+
+  const handleRateCard = async (rating: SpacedRepetitionRating) => {
+    if (!currentCard) return;
+
+    const sm2 = calculateSM2(rating, currentCard);
+    const updatedCard: Flashcard = {
+      ...currentCard,
+      easeFactor: sm2.easeFactor,
+      interval: sm2.interval,
+      repetitions: sm2.repetitions,
+      nextReviewDate: sm2.nextReviewDate,
+    };
+
+    const newCards = flashcards.map(c => c.id === currentCard.id ? updatedCard : c);
+    setFlashcards(newCards);
+    setIsFlipped(false);
+
+    // Advance to next card
+    if (activeCardIdx < flashcards.length - 1) {
+      setActiveCardIdx(prev => prev + 1);
+    } else {
+      setActiveCardIdx(0);
+    }
+
+    await updateFlashcardLocalAndSync(lecture.id, updatedCard);
+  };
+
+  const handleShuffleDeck = () => {
+    const copy = [...flashcards].sort(() => Math.random() - 0.5);
+    setFlashcards(copy);
+    setActiveCardIdx(0);
+    setIsFlipped(false);
+  };
+
   const handleDelete = () => {
     Alert.alert(
-      'حذف المحاضرة',
-      `هل أنت متأكد من رغبتك في حذف محاضرة "${lecture.title}"؟`,
+      t('حذف المحاضرة', 'Delete Lecture'),
+      t(`هل أنت متأكد من رغبتك في حذف محاضرة "${lecture.title}"؟`, `Are you sure you want to delete lecture "${lecture.title}"?`),
       [
-        { text: 'إلغاء', style: 'cancel' },
+        { text: t('إلغاء', 'Cancel'), style: 'cancel' },
         {
-          text: 'حذف',
+          text: t('حذف', 'Delete'),
           style: 'destructive',
           onPress: async () => {
             await deleteLectureLocalAndSync(lecture.id);
@@ -93,40 +166,53 @@ export function LectureDetailScreen({
           </TouchableOpacity>
         </View>
 
-        {/* Segmented Control: Summary | Questions | Mistakes Bank */}
-        <View style={styles.tabsRow}>
-          <TouchableOpacity
-            onPress={() => setActiveTab('summary')}
-            style={[styles.tabBtn, activeTab === 'summary' && styles.tabBtnActive]}
-            activeOpacity={0.8}
-          >
-            <BookOpen size={14} color={activeTab === 'summary' ? '#ffffff' : theme.colors.textMuted} />
-            <Text style={[styles.tabText, activeTab === 'summary' && styles.tabTextActive]}>
-              الملخص
-            </Text>
-          </TouchableOpacity>
+        {/* Segmented Control: Summary | Flashcards | Questions | Mistakes Bank */}
+        <View style={styles.tabsWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+            <TouchableOpacity
+              onPress={() => setActiveTab('summary')}
+              style={[styles.tabBtn, activeTab === 'summary' && styles.tabBtnActive]}
+              activeOpacity={0.8}
+            >
+              <BookOpen size={14} color={activeTab === 'summary' ? '#ffffff' : theme.colors.textMuted} />
+              <Text style={[styles.tabText, activeTab === 'summary' && styles.tabTextActive]}>
+                {t('الملخص', 'Summary')}
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => setActiveTab('questions')}
-            style={[styles.tabBtn, activeTab === 'questions' && styles.tabBtnActive]}
-            activeOpacity={0.8}
-          >
-            <ListOrdered size={14} color={activeTab === 'questions' ? '#ffffff' : theme.colors.textMuted} />
-            <Text style={[styles.tabText, activeTab === 'questions' && styles.tabTextActive]}>
-              الأسئلة ({lecture.questions.length})
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setActiveTab('flashcards')}
+              style={[styles.tabBtn, activeTab === 'flashcards' && styles.tabBtnActive]}
+              activeOpacity={0.8}
+            >
+              <Layers size={14} color={activeTab === 'flashcards' ? '#ffffff' : theme.colors.textMuted} />
+              <Text style={[styles.tabText, activeTab === 'flashcards' && styles.tabTextActive]}>
+                {t('البطاقات', 'Flashcards')} ({flashcards.length})
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => setActiveTab('mistakes')}
-            style={[styles.tabBtn, activeTab === 'mistakes' && styles.tabBtnActive]}
-            activeOpacity={0.8}
-          >
-            <Sparkles size={14} color={activeTab === 'mistakes' ? '#ffffff' : theme.colors.textMuted} />
-            <Text style={[styles.tabText, activeTab === 'mistakes' && styles.tabTextActive]}>
-              بنك الأخطاء ({mistakes.length})
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setActiveTab('questions')}
+              style={[styles.tabBtn, activeTab === 'questions' && styles.tabBtnActive]}
+              activeOpacity={0.8}
+            >
+              <ListOrdered size={14} color={activeTab === 'questions' ? '#ffffff' : theme.colors.textMuted} />
+              <Text style={[styles.tabText, activeTab === 'questions' && styles.tabTextActive]}>
+                {t('الأسئلة', 'Questions')} ({lecture.questions.length})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setActiveTab('mistakes')}
+              style={[styles.tabBtn, activeTab === 'mistakes' && styles.tabBtnActive]}
+              activeOpacity={0.8}
+            >
+              <Sparkles size={14} color={activeTab === 'mistakes' ? '#ffffff' : theme.colors.textMuted} />
+              <Text style={[styles.tabText, activeTab === 'mistakes' && styles.tabTextActive]}>
+                {t('بنك الأخطاء', 'Mistakes')} ({mistakes.length})
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
         </View>
 
         {/* Tab Content */}
@@ -167,6 +253,136 @@ export function LectureDetailScreen({
                   بدء الاختبار التفاعلي الآن ({lecture.questions.length} أسئلة)
                 </Text>
               </TouchableOpacity>
+            </View>
+          )}
+
+          {/* 2. FLASHCARDS TAB */}
+          {activeTab === 'flashcards' && (
+            <View style={styles.flashcardsContainer}>
+              {/* Deck Stats & Top Toolbar */}
+              <View style={styles.deckStatsRow}>
+                <View style={styles.dueBadgeWrap}>
+                  <Text style={styles.dueBadgeText}>
+                    {deckStats.due > 0
+                      ? t(`${deckStats.due} بطاقات مستحقة للمراجعة اليوم`, `${deckStats.due} cards due today`)
+                      : t('تمت مراجعة جميع البطاقات! 🎉', 'All cards reviewed! 🎉')}
+                  </Text>
+                </View>
+
+                <TouchableOpacity onPress={handleShuffleDeck} style={styles.shuffleBtn} activeOpacity={0.7}>
+                  <Shuffle size={14} color={theme.colors.textMuted} />
+                  <Text style={styles.shuffleBtnText}>{t('خلط', 'Shuffle')}</Text>
+                </TouchableOpacity>
+              </View>
+
+              {currentCard && (
+                <View style={styles.cardPlayerWrap}>
+                  {/* Card Flip View */}
+                  <TouchableOpacity
+                    onPress={() => setIsFlipped(prev => !prev)}
+                    style={[styles.flashcardBox, isFlipped && styles.flashcardBoxFlipped]}
+                    activeOpacity={0.9}
+                  >
+                    <View style={styles.cardHeaderIndicator}>
+                      <Text style={styles.cardIndexLabel}>
+                        {activeCardIdx + 1} / {flashcards.length}
+                      </Text>
+                      <View style={styles.sidePill}>
+                        <Eye size={12} color={theme.colors.textSubtle} />
+                        <Text style={styles.sidePillText}>
+                          {isFlipped ? t('الظهر (الإجابة)', 'Back (Answer)') : t('الوجه (المفهوم)', 'Front (Prompt)')}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.cardContentMiddle}>
+                      {isFlipped ? (
+                        <Text style={styles.cardBackText}>{currentCard.back}</Text>
+                      ) : (
+                        <View style={styles.cardFrontContent}>
+                          <Text style={styles.cardFrontText}>{currentCard.front}</Text>
+                          {currentCard.term_en ? (
+                            <Text style={styles.termEnText}>({currentCard.term_en})</Text>
+                          ) : null}
+                        </View>
+                      )}
+                    </View>
+
+                    <Text style={styles.tapToFlipHint}>
+                      {t('اضغط على البطاقة لقلبها ↺', 'Tap card to flip ↺')}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {/* SM-2 Spaced Repetition Rating Buttons */}
+                  {isFlipped ? (
+                    <View style={styles.ratingButtonsWrap}>
+                      <TouchableOpacity
+                        onPress={() => handleRateCard('again')}
+                        style={[styles.ratingBtn, styles.ratingBtnAgain]}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.ratingBtnTitle}>{t('إعادة', 'Again')}</Text>
+                        <Text style={styles.ratingBtnSub}>1d</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={() => handleRateCard('good')}
+                        style={[styles.ratingBtn, styles.ratingBtnGood]}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.ratingBtnTitle}>{t('جيد', 'Good')}</Text>
+                        <Text style={styles.ratingBtnSub}>
+                          {formatIntervalDays(Math.max(1, Math.round((currentCard.interval || 1) * (currentCard.easeFactor || 2.5))), isRTL)}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={() => handleRateCard('easy')}
+                        style={[styles.ratingBtn, styles.ratingBtnEasy]}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.ratingBtnTitle}>{t('سهل', 'Easy')}</Text>
+                        <Text style={styles.ratingBtnSub}>
+                          {formatIntervalDays(Math.max(3, Math.round((currentCard.interval || 1) * (currentCard.easeFactor || 2.5) * 1.3)), isRTL)}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <View style={styles.cardNavRow}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (activeCardIdx > 0) setActiveCardIdx(prev => prev - 1);
+                          setIsFlipped(false);
+                        }}
+                        disabled={activeCardIdx === 0}
+                        style={[styles.navArrowBtn, activeCardIdx === 0 && styles.navBtnDisabled]}
+                      >
+                        <ChevronRight size={18} color={activeCardIdx === 0 ? theme.colors.textDisabled : theme.colors.textPrimary} />
+                        <Text style={styles.navBtnText}>{t('السابق', 'Prev')}</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={() => setIsFlipped(true)}
+                        style={styles.revealBtn}
+                      >
+                        <Text style={styles.revealBtnText}>{t('إظهار الإجابة', 'Show Answer')}</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (activeCardIdx < flashcards.length - 1) setActiveCardIdx(prev => prev + 1);
+                          setIsFlipped(false);
+                        }}
+                        disabled={activeCardIdx === flashcards.length - 1}
+                        style={[styles.navArrowBtn, activeCardIdx === flashcards.length - 1 && styles.navBtnDisabled]}
+                      >
+                        <Text style={styles.navBtnText}>{t('التالي', 'Next')}</Text>
+                        <ChevronLeft size={18} color={activeCardIdx === flashcards.length - 1 ? theme.colors.textDisabled : theme.colors.textPrimary} />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              )}
             </View>
           )}
 
@@ -375,17 +591,208 @@ const styles = StyleSheet.create({
     color: theme.colors.textSubtle,
     marginTop: 2,
   },
-  tabsRow: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.cardElevated,
+  tabsWrap: {
     marginHorizontal: theme.spacing.screenPx,
     marginTop: 10,
     marginBottom: 8,
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    backgroundColor: theme.colors.cardElevated,
     padding: 4,
     borderRadius: theme.radii.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
     gap: 4,
+  },
+  flashcardsContainer: {
+    gap: 14,
+  },
+  deckStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  dueBadgeWrap: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  dueBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
+  shuffleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  shuffleBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+  },
+  cardPlayerWrap: {
+    gap: 12,
+  },
+  flashcardBox: {
+    backgroundColor: theme.colors.card,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    minHeight: 240,
+    padding: 20,
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  flashcardBoxFlipped: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.cardElevated,
+  },
+  cardHeaderIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardIndexLabel: {
+    fontSize: 11,
+    fontFamily: 'monospace',
+    color: theme.colors.textMuted,
+    fontWeight: '600',
+  },
+  sidePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  sidePillText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+  },
+  cardContentMiddle: {
+    paddingVertical: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardFrontContent: {
+    alignItems: 'center',
+  },
+  cardFrontText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    textAlign: 'center',
+    lineHeight: 24,
+  },
+  termEnText: {
+    fontSize: 13,
+    fontFamily: 'monospace',
+    color: theme.colors.primary,
+    marginTop: 8,
+  },
+  cardBackText: {
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  tapToFlipHint: {
+    fontSize: 11,
+    color: theme.colors.textDisabled,
+    textAlign: 'center',
+  },
+  ratingButtonsWrap: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  ratingBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  ratingBtnAgain: {
+    borderColor: theme.colors.errorBorder,
+    backgroundColor: theme.colors.errorBg,
+  },
+  ratingBtnGood: {
+    borderColor: theme.colors.infoBorder,
+    backgroundColor: theme.colors.infoBg,
+  },
+  ratingBtnEasy: {
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successBg,
+  },
+  ratingBtnTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  ratingBtnSub: {
+    fontSize: 10,
+    fontFamily: 'monospace',
+    color: theme.colors.textMuted,
+    marginTop: 2,
+  },
+  cardNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  navArrowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  navBtnDisabled: {
+    opacity: 0.4,
+  },
+  navBtnText: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    fontWeight: '600',
+  },
+  revealBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: theme.colors.primary,
+  },
+  revealBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#ffffff',
   },
   tabBtn: {
     flex: 1,

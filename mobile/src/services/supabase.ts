@@ -114,6 +114,7 @@ export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz
       tldr_points: row.tldr_points || [],
       custom_notes: row.custom_notes || [],
       attachments: row.attachments || [],
+      flashcards: row.flashcards || [],
       questions: row.questions || [],
       difficulty: row.difficulty || 'medium',
       language: row.language || 'ar',
@@ -153,7 +154,7 @@ export async function upsertLectureInSupabase(lecture: Quiz): Promise<boolean> {
       }
     }
 
-    const { error } = await supabase.from('lectures').upsert({
+    const payload: any = {
       id: lecture.id,
       course_id: lecture.subjectId,
       title: lecture.title,
@@ -166,10 +167,58 @@ export async function upsertLectureInSupabase(lecture: Quiz): Promise<boolean> {
       language: lecture.language || 'ar',
       user_id: user.id,
       updated_at: new Date().toISOString(),
-    });
+    };
+
+    if (lecture.flashcards && lecture.flashcards.length > 0) {
+      payload.flashcards = lecture.flashcards;
+    }
+
+    let { error } = await supabase.from('lectures').upsert(payload);
+    if (error && error.message?.includes("'flashcards' column")) {
+      delete payload.flashcards;
+      const retry = await supabase.from('lectures').upsert(payload);
+      error = retry.error;
+    }
+
     return !error;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Uploads a lecture attachment file (image/pdf) to Supabase Storage bucket `lecture-attachments`.
+ */
+export async function uploadLectureAttachmentToStorage(
+  lectureId: string,
+  blobOrFile: any,
+  fileName: string,
+  contentType = 'image/jpeg'
+): Promise<string | null> {
+  try {
+    const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return null;
+
+    const ext = fileName.split('.').pop() || 'jpg';
+    const filePath = `${user.id}/${lectureId}/${Date.now()}_${Math.random().toString(36).substring(2, 6)}.${ext}`;
+
+    const { error } = await supabase.storage
+      .from('lecture-attachments')
+      .upload(filePath, blobOrFile, {
+        contentType,
+        upsert: true,
+      });
+
+    if (error) {
+      console.warn('Mobile Supabase storage upload error:', error.message);
+      return null;
+    }
+
+    const { data } = supabase.storage.from('lecture-attachments').getPublicUrl(filePath);
+    return data.publicUrl;
+  } catch (err) {
+    console.warn('uploadLectureAttachmentToStorage error:', err);
+    return null;
   }
 }
 

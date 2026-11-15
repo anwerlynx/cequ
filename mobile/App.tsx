@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Updates from 'expo-updates';
-import { colors } from './src/theme/colors';
+import { ThemeProvider, useAppTheme } from './src/theme/theme';
+import { LanguageProvider } from './src/theme/localization';
 import { Subject, Quiz, Question } from './src/types/quiz';
 import { AuthUser, authService } from './src/services/authService';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -25,14 +26,6 @@ import {
   setActiveUserId,
 } from './src/services/storage';
 
-// 1. Force global Arabic RTL architecture
-try {
-  I18nManager.allowRTL(true);
-  I18nManager.forceRTL(true);
-} catch (e) {
-  console.warn('Failed to configure I18nManager RTL:', e);
-}
-
 type ViewMode = 'home' | 'course_workspace' | 'lecture_detail' | 'quiz' | 'mistakes_global';
 
 interface NavEntry {
@@ -42,9 +35,11 @@ interface NavEntry {
   quiz?: Quiz | null;
   questions?: Question[];
   isMistakes?: boolean;
+  timeLimitMinutes?: number;
 }
 
-export default function App() {
+function MainNavigator() {
+  const { isDark, colors } = useAppTheme();
   const [navStack, setNavStack] = useState<NavEntry[]>([{ view: 'home' }]);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
@@ -128,11 +123,16 @@ export default function App() {
     navigateTo({ view: 'course_workspace', course });
   };
 
-  const handleSelectLecture = (lecture: Quiz) => {
-    navigateTo({ view: 'lecture_detail', course: selectedCourse, lecture });
+  const handleSelectLecture = (lecture: Quiz, course?: Subject | null) => {
+    navigateTo({ view: 'lecture_detail', course: course || selectedCourse, lecture });
   };
 
-  const handleStartQuiz = (quiz: Quiz, customQuestions?: Question[], isMistakes = false) => {
+  const handleStartQuiz = (
+    quiz: Quiz,
+    customQuestions?: Question[],
+    isMistakes = false,
+    timeLimitMinutes?: number
+  ) => {
     navigateTo({
       view: 'quiz',
       course: selectedCourse,
@@ -140,6 +140,7 @@ export default function App() {
       quiz,
       questions: customQuestions,
       isMistakes,
+      timeLimitMinutes,
     });
   };
 
@@ -171,104 +172,111 @@ export default function App() {
   // Splash loading state while checking session
   if (authChecking) {
     return (
-      <SafeAreaProvider style={styles.provider}>
-        <View style={[styles.container, styles.loadingCenter]}>
-          <StatusBar style="light" />
-          <ActivityIndicator size="large" color="#00bcff" />
-        </View>
-      </SafeAreaProvider>
+      <View style={[styles.container, styles.loadingCenter, { backgroundColor: colors.canvas }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <ActivityIndicator size="large" color="#00bcff" />
+      </View>
     );
   }
 
   // If user is not authenticated -> Show AuthScreen
   if (!currentUser) {
     return (
-      <SafeAreaProvider style={styles.provider}>
-        <View style={styles.container}>
-          <StatusBar style="light" />
-          <AuthScreen
-            onSuccess={async user => {
-              setActiveUserId(user.id);
-              setCurrentUser(user);
-              await cleanAndSyncUserFromSupabase(user.id);
-            }}
-          />
-        </View>
-      </SafeAreaProvider>
+      <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <AuthScreen
+          onSuccess={async user => {
+            setActiveUserId(user.id);
+            setCurrentUser(user);
+            await cleanAndSyncUserFromSupabase(user.id);
+          }}
+        />
+      </View>
     );
   }
 
   return (
-    <SafeAreaProvider style={styles.provider}>
-      <View style={styles.container}>
-        <StatusBar style="light" />
+    <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
-        {currentView === 'home' && (
-          <HomeScreen
-            currentUser={currentUser}
-            onSelectCourse={handleSelectCourse}
-            onOpenMistakesGlobal={() => navigateTo({ view: 'mistakes_global' })}
-            onOpenAuth={() => {}}
-            onLoggedOut={() => {
-              setActiveUserId(null);
-              setCurrentUser(null);
-              setNavStack([{ view: 'home' }]);
-            }}
-          />
-        )}
+      {currentView === 'home' && (
+        <HomeScreen
+          currentUser={currentUser}
+          onSelectCourse={handleSelectCourse}
+          onSelectLecture={handleSelectLecture}
+          onStartQuiz={handleStartQuiz}
+          onOpenMistakesGlobal={() => navigateTo({ view: 'mistakes_global' })}
+          onOpenAuth={() => {}}
+          onLoggedOut={() => {
+            setActiveUserId(null);
+            setCurrentUser(null);
+            setNavStack([{ view: 'home' }]);
+          }}
+        />
+      )}
 
-        {currentView === 'course_workspace' && selectedCourse && (
-          <CourseWorkspaceScreen
-            course={selectedCourse}
-            onBack={goBack}
-            onSelectLecture={handleSelectLecture}
-            onStartQuiz={handleStartQuiz}
-            onCourseUpdated={handleCourseUpdated}
-            onCourseDeleted={handleCourseDeleted}
-          />
-        )}
+      {currentView === 'course_workspace' && selectedCourse && (
+        <CourseWorkspaceScreen
+          course={selectedCourse}
+          onBack={goBack}
+          onSelectLecture={handleSelectLecture}
+          onStartQuiz={handleStartQuiz}
+          onCourseUpdated={handleCourseUpdated}
+          onCourseDeleted={handleCourseDeleted}
+        />
+      )}
 
-        {currentView === 'lecture_detail' && selectedLecture && (
-          <LectureDetailScreen
-            lecture={selectedLecture}
-            courseTitle={selectedCourse?.title || 'المادة الدراسية'}
-            onBack={goBack}
-            onStartQuiz={handleStartQuiz}
-            onLectureDeleted={handleLectureDeleted}
-          />
-        )}
+      {currentView === 'lecture_detail' && selectedLecture && (
+        <LectureDetailScreen
+          lecture={selectedLecture}
+          courseTitle={selectedCourse?.title || 'المادة الدراسية'}
+          onBack={goBack}
+          onStartQuiz={handleStartQuiz}
+          onLectureDeleted={handleLectureDeleted}
+        />
+      )}
 
-        {currentView === 'quiz' && activeQuiz && (
-          <QuizScreen
-            quiz={activeQuiz}
-            customQuestions={activeQuizQuestions}
-            isMistakesMode={isMistakesQuiz}
-            onClose={handleCloseQuiz}
-            onRetestMistakes={mistakes => {
-              handleStartQuiz(activeQuiz, mistakes, true);
-            }}
-          />
-        )}
+      {currentView === 'quiz' && activeQuiz && (
+        <QuizScreen
+          quiz={activeQuiz}
+          customQuestions={activeQuizQuestions}
+          isMistakesMode={isMistakesQuiz}
+          initialTimeLimitMinutes={currentNav.timeLimitMinutes}
+          onClose={handleCloseQuiz}
+          onRetestMistakes={mistakes => {
+            handleStartQuiz(activeQuiz, mistakes, true, currentNav.timeLimitMinutes);
+          }}
+        />
+      )}
 
-        {currentView === 'mistakes_global' && (
-          <MistakesBankScreen
-            onBack={goBack}
-            onStartQuiz={handleStartQuiz}
-          />
-        )}
-      </View>
-    </SafeAreaProvider>
+      {currentView === 'mistakes_global' && (
+        <MistakesBankScreen
+          onBack={goBack}
+          onStartQuiz={handleStartQuiz}
+        />
+      )}
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <LanguageProvider>
+        <SafeAreaProvider style={styles.provider}>
+          <MainNavigator />
+        </SafeAreaProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
   provider: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   loadingCenter: {
     alignItems: 'center',

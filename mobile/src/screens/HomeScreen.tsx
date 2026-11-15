@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,14 +12,16 @@ import {
   StatusBar as RNStatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { theme } from '../theme/theme';
-import { Subject, Quiz, QuizAttempt } from '../types/quiz';
+import { theme, useAppTheme } from '../theme/theme';
+import { useLanguage } from '../theme/localization';
+import { Subject, Quiz, QuizAttempt, Question } from '../types/quiz';
 import { renderCourseIcon } from '../services/iconService';
 import { CequLogo } from '../components/CequLogo';
 import { AuthUser, authService } from '../services/authService';
 import { ProfileModal } from '../components/ProfileModal';
 import { CourseModal } from '../components/CourseModal';
 import { SmartPromptModal } from '../components/SmartPromptModal';
+import { MixedExamModal } from '../components/MixedExamModal';
 import { ItemContextMenuModal } from '../components/ItemContextMenuModal';
 import { RenameModal } from '../components/RenameModal';
 import { IconPickerModal } from '../components/IconPickerModal';
@@ -50,11 +52,19 @@ import {
   Zap,
   LogIn,
   LogOut,
+  Sun,
+  Moon,
+  Layers,
+  FileText,
+  HelpCircle,
+  ArrowRight,
 } from 'lucide-react-native';
 
 interface HomeScreenProps {
   currentUser: AuthUser | null;
   onSelectCourse: (course: Subject) => void;
+  onSelectLecture?: (lecture: Quiz, course?: Subject) => void;
+  onStartQuiz?: (quiz: Quiz, customQuestions?: Question[], isMistakes?: boolean, timeLimitMinutes?: number) => void;
   onOpenMistakesGlobal: () => void;
   onOpenAuth: () => void;
   onLoggedOut: () => void;
@@ -63,10 +73,15 @@ interface HomeScreenProps {
 export function HomeScreen({
   currentUser,
   onSelectCourse,
+  onSelectLecture,
+  onStartQuiz,
   onOpenMistakesGlobal,
   onOpenAuth,
   onLoggedOut,
 }: HomeScreenProps) {
+  const { isDark, toggleTheme, colors } = useAppTheme();
+  const { language, setLanguage, t, isRTL } = useLanguage();
+
   const [courses, setCourses] = useState<Subject[]>([]);
   const [lectures, setLectures] = useState<Quiz[]>([]);
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
@@ -85,6 +100,7 @@ export function HomeScreen({
   // Modals state
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showSmartPromptModal, setShowSmartPromptModal] = useState(false);
+  const [showMixedExamModal, setShowMixedExamModal] = useState(false);
   const [targetCourseForPrompt, setTargetCourseForPrompt] = useState<Subject | undefined>(undefined);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [courseToEdit, setCourseToEdit] = useState<Subject | null>(null);
@@ -190,14 +206,43 @@ export function HomeScreen({
     await loadLocalData();
   };
 
-  const filteredCourses = courses.filter(c => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      c.title.toLowerCase().includes(q) ||
-      (c.description && c.description.toLowerCase().includes(q))
+  const isSearching = searchQuery.trim().length > 0;
+  const qLower = searchQuery.trim().toLowerCase();
+
+  const filteredCourses = useMemo(() => {
+    if (!isSearching) return courses;
+    return courses.filter(
+      c =>
+        c.title.toLowerCase().includes(qLower) ||
+        (c.description && c.description.toLowerCase().includes(qLower))
     );
-  });
+  }, [courses, isSearching, qLower]);
+
+  const matchingLectures = useMemo(() => {
+    if (!isSearching) return [];
+    return lectures.filter(
+      l =>
+        l.title.toLowerCase().includes(qLower) ||
+        (l.lecture_summary && l.lecture_summary.toLowerCase().includes(qLower))
+    );
+  }, [lectures, isSearching, qLower]);
+
+  const matchingQuestions = useMemo(() => {
+    if (!isSearching) return [];
+    const list: { question: Question; lecture: Quiz; course?: Subject }[] = [];
+    lectures.forEach(l => {
+      l.questions?.forEach(q => {
+        if (
+          q.question_text.toLowerCase().includes(qLower) ||
+          (q.explanation && q.explanation.toLowerCase().includes(qLower))
+        ) {
+          const c = courses.find(course => course.id === l.subjectId);
+          list.push({ question: q, lecture: l, course: c });
+        }
+      });
+    });
+    return list;
+  }, [lectures, courses, isSearching, qLower]);
 
   const insets = useSafeAreaInsets();
   const topInset = Math.max(
@@ -223,8 +268,33 @@ export function HomeScreen({
             </View>
           </View>
 
-          {/* Trailing: Sync pill, user badge & logout / sign in */}
+          {/* Trailing: Theme, Lang, Sync pill, user badge & logout / sign in */}
           <View style={styles.headerTrailing}>
+            {/* Theme Toggle Button */}
+            <TouchableOpacity
+              onPress={toggleTheme}
+              style={styles.iconHeaderBtn}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              {isDark ? (
+                <Sun size={15} color="#fbbf24" />
+              ) : (
+                <Moon size={15} color={colors.textPrimary} />
+              )}
+            </TouchableOpacity>
+
+            {/* Language Toggle Pill */}
+            <TouchableOpacity
+              onPress={() => setLanguage(language === 'ar' ? 'en' : 'ar')}
+              style={styles.langPill}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.langPillText}>
+                {language === 'ar' ? 'EN' : 'عربي'}
+              </Text>
+            </TouchableOpacity>
+
             {/* Sync & Connectivity Pill */}
             <TouchableOpacity
               onPress={handleManualSync}
@@ -293,7 +363,7 @@ export function HomeScreen({
                 activeOpacity={0.8}
               >
                 <LogIn size={13} color="#ffffff" />
-                <Text style={styles.signInBtnText}>دخول</Text>
+                <Text style={styles.signInBtnText}>{t('دخول', 'Sign In')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -313,7 +383,9 @@ export function HomeScreen({
         >
           {/* Dashboard Sub-Header (matching HomeDashboard.tsx) */}
           <View style={styles.dashboardHeader}>
-            <Text style={styles.dashboardTitle}>المواد والمحاضرات الدراسية</Text>
+            <Text style={styles.dashboardTitle}>
+              {t('المواد والمحاضرات الدراسية', 'Courses & Lectures')}
+            </Text>
             <View style={styles.topActionsRow}>
               <TouchableOpacity
                 onPress={() => {
@@ -324,7 +396,18 @@ export function HomeScreen({
                 activeOpacity={0.75}
               >
                 <Plus size={14} color={theme.colors.textSecondary} />
-                <Text style={styles.newSubjectBtnText}>مادة جديدة</Text>
+                <Text style={styles.newSubjectBtnText}>{t('مادة جديدة', 'New Course')}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setShowMixedExamModal(true)}
+                style={styles.mixedExamTopBtn}
+                activeOpacity={0.8}
+              >
+                <Layers size={13} color="#ffffff" />
+                <Text style={styles.mixedExamTopBtnText}>
+                  {t('امتحان مجمع (Mix)', 'Mixed Exam')}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -336,7 +419,9 @@ export function HomeScreen({
                 activeOpacity={0.8}
               >
                 <Zap size={13} color="#ffffff" />
-                <Text style={styles.smartPromptTopBtnText}>اختبار ذكي عبر البرومبت</Text>
+                <Text style={styles.smartPromptTopBtnText}>
+                  {t('اختبار ذكي', 'AI Quiz')}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -383,7 +468,7 @@ export function HomeScreen({
           <View style={styles.searchBar}>
             <TextInput
               style={styles.searchInput}
-              placeholder="ابحث عن مادة دراسية..."
+              placeholder={t('ابحث في المواد، المحاضرات، أو الأسئلة...', 'Search courses, lectures, or questions...')}
               placeholderTextColor={theme.colors.textDisabled}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -391,130 +476,309 @@ export function HomeScreen({
             <Search size={15} color={theme.colors.textSubtle} />
           </View>
 
-          {/* Courses List Section */}
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
-              قائمة المواد ({filteredCourses.length})
-            </Text>
-            <Text style={styles.sectionSubtitle}>
-              اضغط على أي مادة لفتحها أو اضغط مطولاً لخيارات التعديل
-            </Text>
-          </View>
+          {isSearching ? (
+            /* Global Search Results */
+            <View style={styles.searchResultsContainer}>
+              {filteredCourses.length === 0 &&
+              matchingLectures.length === 0 &&
+              matchingQuestions.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Search size={36} color={theme.colors.textDisabled} />
+                  <Text style={styles.emptyTitle}>
+                    {t('لا توجد نتائج مطابقة', 'No matching results')}
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    {t(
+                      `لم نتمكن من العثور على أي مواد أو محاضرات أو أسئلة مطابقة لـ "${searchQuery}"`,
+                      `No courses, lectures, or questions found matching "${searchQuery}"`
+                    )}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {/* Matching Courses */}
+                  {filteredCourses.length > 0 && (
+                    <View style={styles.searchSection}>
+                      <Text style={styles.searchSectionTitle}>
+                        {t('المواد الدراسية', 'Courses')} ({filteredCourses.length})
+                      </Text>
+                      <View style={styles.coursesList}>
+                        {filteredCourses.map(course => {
+                          const courseLectures = lectures.filter(l => l.subjectId === course.id);
+                          return (
+                            <TouchableOpacity
+                              key={course.id}
+                              onPress={() => onSelectCourse(course)}
+                              onLongPress={() => handleOpenContextMenu(course)}
+                              style={styles.courseCard}
+                              activeOpacity={0.75}
+                            >
+                              <View style={styles.courseCardTop}>
+                                <View style={styles.courseHeaderLeading}>
+                                  <View
+                                    style={[
+                                      styles.courseIconBox,
+                                      { backgroundColor: course.color || '#18181b' },
+                                    ]}
+                                  >
+                                    {renderCourseIcon(course.icon, 16, '#ffffff')}
+                                  </View>
+                                  <View style={styles.lectureCountBadge}>
+                                    <Text style={styles.lectureCountText}>
+                                      {courseLectures.length} {t('محاضرات', 'lectures')}
+                                    </Text>
+                                  </View>
+                                </View>
+                              </View>
+                              <Text style={styles.courseTitle} numberOfLines={2}>
+                                {course.title}
+                              </Text>
+                              {course.description ? (
+                                <Text style={styles.courseDesc} numberOfLines={2}>
+                                  {course.description}
+                                </Text>
+                              ) : null}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
 
-          {filteredCourses.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <BookOpen size={36} color={theme.colors.textDisabled} />
-              <Text style={styles.emptyTitle}>لا توجد مواد دراسية بعد</Text>
-              <Text style={styles.emptySubtitle}>
-                أنشئ مادتك الأولى أو استورد اختباراً ذكياً للبدء فوراً.
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setCourseToEdit(null);
-                  setShowCourseModal(true);
-                }}
-                style={styles.emptyActionBtn}
-                activeOpacity={0.8}
-              >
-                <Plus size={15} color="#ffffff" />
-                <Text style={styles.emptyActionText}>إنشاء مادة الآن</Text>
-              </TouchableOpacity>
+                  {/* Matching Lectures */}
+                  {matchingLectures.length > 0 && (
+                    <View style={styles.searchSection}>
+                      <Text style={styles.searchSectionTitle}>
+                        {t('المحاضرات والملخصات', 'Lectures & Summaries')} ({matchingLectures.length})
+                      </Text>
+                      <View style={styles.searchItemsList}>
+                        {matchingLectures.map(lecture => {
+                          const parentCourse = courses.find(c => c.id === lecture.subjectId);
+                          return (
+                            <TouchableOpacity
+                              key={lecture.id}
+                              onPress={() => {
+                                if (onSelectLecture) {
+                                  onSelectLecture(lecture, parentCourse);
+                                } else if (parentCourse) {
+                                  onSelectCourse(parentCourse);
+                                }
+                              }}
+                              style={styles.searchResultCard}
+                              activeOpacity={0.75}
+                            >
+                              <View style={styles.searchResultHeader}>
+                                <FileText size={15} color={theme.colors.primary} />
+                                <Text style={styles.searchResultTitle} numberOfLines={1}>
+                                  {lecture.title}
+                                </Text>
+                                {parentCourse && (
+                                  <View style={styles.searchResultBadge}>
+                                    <Text style={styles.searchResultBadgeText}>
+                                      {parentCourse.title}
+                                    </Text>
+                                  </View>
+                                )}
+                              </View>
+                              {lecture.lecture_summary ? (
+                                <Text style={styles.searchResultSnippet} numberOfLines={2}>
+                                  {lecture.lecture_summary.replace(/#|\*|`|\[|\]/g, ' ')}
+                                </Text>
+                              ) : null}
+                              <View style={styles.searchResultFooter}>
+                                <Text style={styles.searchResultMeta}>
+                                  {lecture.questions?.length || 0} {t('أسئلة', 'questions')}
+                                </Text>
+                                <View style={styles.searchResultOpenBtn}>
+                                  <Text style={styles.searchResultOpenBtnText}>
+                                    {t('فتح المحاضرة', 'Open Lecture')}
+                                  </Text>
+                                </View>
+                              </View>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Matching Questions */}
+                  {matchingQuestions.length > 0 && (
+                    <View style={styles.searchSection}>
+                      <Text style={styles.searchSectionTitle}>
+                        {t('الأسئلة', 'Questions')} ({matchingQuestions.length})
+                      </Text>
+                      <View style={styles.searchItemsList}>
+                        {matchingQuestions.slice(0, 15).map((item, idx) => (
+                          <TouchableOpacity
+                            key={`${item.lecture.id}-${item.question.id}-${idx}`}
+                            onPress={() => {
+                              if (onStartQuiz) {
+                                onStartQuiz(item.lecture, [item.question]);
+                              } else if (onSelectLecture) {
+                                onSelectLecture(item.lecture, item.course);
+                              }
+                            }}
+                            style={styles.searchResultCard}
+                            activeOpacity={0.75}
+                          >
+                            <View style={styles.searchResultHeader}>
+                              <HelpCircle size={15} color="#818cf8" />
+                              <Text style={styles.searchResultTitle} numberOfLines={2}>
+                                {item.question.question_text}
+                              </Text>
+                            </View>
+                            <View style={styles.searchResultFooter}>
+                              <Text style={styles.searchResultMeta} numberOfLines={1}>
+                                {item.course?.title ? `${item.course.title} • ` : ''}
+                                {item.lecture.title}
+                              </Text>
+                              <View style={styles.searchResultOpenBtn}>
+                                <Text style={styles.searchResultOpenBtnText}>
+                                  {t('تدرب على السؤال', 'Practice')}
+                                </Text>
+                              </View>
+                            </View>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                </>
+              )}
             </View>
           ) : (
-            <View style={styles.coursesList}>
-              {filteredCourses.map(course => {
-                const courseLectures = lectures.filter(l => l.subjectId === course.id);
-                const totalQuestions = courseLectures.reduce(
-                  (sum, l) => sum + (l.questions?.length || 0),
-                  0
-                );
-                const courseAttempts = attempts.filter(a =>
-                  courseLectures.some(l => l.id === a.quizId)
-                );
-                const avgMastery =
-                  courseAttempts.length > 0
-                    ? Math.round(
-                      courseAttempts.reduce(
-                        (sum, a) => sum + (a.accuracy || 0),
-                        0
-                      ) / courseAttempts.length
-                    )
-                    : 0;
+            <>
+              {/* Courses List Section */}
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>
+                  {t('قائمة المواد', 'Courses List')} ({filteredCourses.length})
+                </Text>
+                <Text style={styles.sectionSubtitle}>
+                  {t('اضغط على أي مادة لفتحها أو اضغط مطولاً لخيارات التعديل', 'Tap any course to open or hold for options')}
+                </Text>
+              </View>
 
-                return (
+              {filteredCourses.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <BookOpen size={36} color={theme.colors.textDisabled} />
+                  <Text style={styles.emptyTitle}>
+                    {t('لا توجد مواد دراسية بعد', 'No courses added yet')}
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    {t('أنشئ مادتك الأولى أو استورد اختباراً ذكياً للبدء فوراً.', 'Create your first course or import an AI quiz.')}
+                  </Text>
                   <TouchableOpacity
-                    key={course.id}
-                    onPress={() => onSelectCourse(course)}
-                    onLongPress={() => handleOpenContextMenu(course)}
-                    style={styles.courseCard}
-                    activeOpacity={0.75}
+                    onPress={() => {
+                      setCourseToEdit(null);
+                      setShowCourseModal(true);
+                    }}
+                    style={styles.emptyActionBtn}
+                    activeOpacity={0.8}
                   >
-                    {/* Top Row: Icon + Lecture count badge + Context Menu button */}
-                    <View style={styles.courseCardTop}>
-                      <View style={styles.courseHeaderLeading}>
-                        <View
-                          style={[
-                            styles.courseIconBox,
-                            { backgroundColor: course.color || '#18181b' },
-                          ]}
-                        >
-                          {renderCourseIcon(course.icon, 16, '#ffffff')}
-                        </View>
-                        <View style={styles.lectureCountBadge}>
-                          <Text style={styles.lectureCountText}>
-                            {courseLectures.length} محاضرات
-                          </Text>
-                        </View>
-                      </View>
-
-                      <TouchableOpacity
-                        onPress={() => handleOpenContextMenu(course)}
-                        style={styles.moreBtn}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      >
-                        <MoreVertical size={16} color={theme.colors.textSubtle} />
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Title & Description */}
-                    <Text style={styles.courseTitle} numberOfLines={2}>
-                      {course.title}
+                    <Plus size={15} color="#ffffff" />
+                    <Text style={styles.emptyActionText}>
+                      {t('إنشاء مادة الآن', 'Create Course')}
                     </Text>
-                    {course.description ? (
-                      <Text style={styles.courseDesc} numberOfLines={2}>
-                        {course.description}
-                      </Text>
-                    ) : null}
-
-                    {/* Footer Controls matching HomeDashboard.tsx */}
-                    <View style={styles.courseCardBottom}>
-                      <Text style={styles.cardStatsText}>
-                        {totalQuestions} سؤالاً
-                        {avgMastery > 0 ? ` • ${avgMastery}% إتقان` : ' • جديد'}
-                      </Text>
-
-                      <View style={styles.cardActionsRow}>
-                        <TouchableOpacity
-                          onPress={() => {
-                            setTargetCourseForPrompt(course);
-                            setShowSmartPromptModal(true);
-                          }}
-                          style={styles.cardAddQuizBtn}
-                          activeOpacity={0.7}
-                        >
-                          <Zap size={11} color={theme.colors.textSecondary} />
-                          <Text style={styles.cardAddQuizText}>اختبار</Text>
-                        </TouchableOpacity>
-
-                        <View style={styles.cardOpenBtn}>
-                          <Text style={styles.cardOpenBtnText}>فتح</Text>
-                        </View>
-                      </View>
-                    </View>
                   </TouchableOpacity>
-                );
-              })}
-            </View>
+                </View>
+              ) : (
+                <View style={styles.coursesList}>
+                  {filteredCourses.map(course => {
+                    const courseLectures = lectures.filter(l => l.subjectId === course.id);
+                    const totalQuestions = courseLectures.reduce(
+                      (sum, l) => sum + (l.questions?.length || 0),
+                      0
+                    );
+                    const courseAttempts = attempts.filter(a =>
+                      courseLectures.some(l => l.id === a.quizId)
+                    );
+                    const avgMastery =
+                      courseAttempts.length > 0
+                        ? Math.round(
+                            courseAttempts.reduce(
+                              (sum, a) => sum + (a.accuracy || 0),
+                              0
+                            ) / courseAttempts.length
+                          )
+                        : 0;
+
+                    return (
+                      <TouchableOpacity
+                        key={course.id}
+                        onPress={() => onSelectCourse(course)}
+                        onLongPress={() => handleOpenContextMenu(course)}
+                        style={styles.courseCard}
+                        activeOpacity={0.75}
+                      >
+                        {/* Top Row: Icon + Lecture count badge + Context Menu button */}
+                        <View style={styles.courseCardTop}>
+                          <View style={styles.courseHeaderLeading}>
+                            <View
+                              style={[
+                                styles.courseIconBox,
+                                { backgroundColor: course.color || '#18181b' },
+                              ]}
+                            >
+                              {renderCourseIcon(course.icon, 16, '#ffffff')}
+                            </View>
+                            <View style={styles.lectureCountBadge}>
+                              <Text style={styles.lectureCountText}>
+                                {courseLectures.length} {t('محاضرات', 'lectures')}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <TouchableOpacity
+                            onPress={() => handleOpenContextMenu(course)}
+                            style={styles.moreBtn}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          >
+                            <MoreVertical size={16} color={theme.colors.textSubtle} />
+                          </TouchableOpacity>
+                        </View>
+
+                        {/* Title & Description */}
+                        <Text style={styles.courseTitle} numberOfLines={2}>
+                          {course.title}
+                        </Text>
+                        {course.description ? (
+                          <Text style={styles.courseDesc} numberOfLines={2}>
+                            {course.description}
+                          </Text>
+                        ) : null}
+
+                        {/* Footer Controls matching HomeDashboard.tsx */}
+                        <View style={styles.courseCardBottom}>
+                          <Text style={styles.cardStatsText}>
+                            {totalQuestions} {t('سؤالاً', 'questions')}
+                            {avgMastery > 0 ? ` • ${avgMastery}% ${t('إتقان', 'mastery')}` : ` • ${t('جديد', 'New')}`}
+                          </Text>
+
+                          <View style={styles.cardActionsRow}>
+                            <TouchableOpacity
+                              onPress={() => {
+                                setTargetCourseForPrompt(course);
+                                setShowSmartPromptModal(true);
+                              }}
+                              style={styles.cardAddQuizBtn}
+                              activeOpacity={0.7}
+                            >
+                              <Zap size={11} color={theme.colors.textSecondary} />
+                              <Text style={styles.cardAddQuizText}>{t('اختبار', 'Quiz')}</Text>
+                            </TouchableOpacity>
+
+                            <View style={styles.cardOpenBtn}>
+                              <Text style={styles.cardOpenBtnText}>{t('فتح', 'Open')}</Text>
+                            </View>
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
 
@@ -599,6 +863,20 @@ export function HomeScreen({
           onLoggedOut={onLoggedOut}
           onOpenAuth={onOpenAuth}
         />
+
+        {/* 8. Mixed Exam Modal */}
+        <MixedExamModal
+          visible={showMixedExamModal}
+          courses={courses}
+          onClose={() => setShowMixedExamModal(false)}
+          onStartMixedQuiz={(mixedQuiz, timeLimit) => {
+            setShowMixedExamModal(false);
+            loadLocalData();
+            if (onStartQuiz) {
+              onStartQuiz(mixedQuiz, undefined, false, timeLimit);
+            }
+          }}
+        />
       </View>
     </View>
   );
@@ -666,6 +944,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  iconHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  langPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  langPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
   },
   syncPill: {
     flexDirection: 'row',
@@ -791,6 +1092,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: theme.colors.textPrimary,
   },
+  mixedExamTopBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: theme.radii.lg,
+    backgroundColor: '#7c3aed',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.4)',
+  },
+  mixedExamTopBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
   smartPromptTopBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -798,7 +1115,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     height: 44,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderRadius: theme.radii.lg,
     backgroundColor: theme.colors.primary,
   },
@@ -806,6 +1123,87 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#ffffff',
+  },
+  searchResultsContainer: {
+    gap: 16,
+  },
+  searchSection: {
+    gap: 8,
+  },
+  searchSectionTitle: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    textAlign: 'auto',
+  },
+  searchItemsList: {
+    gap: 8,
+  },
+  searchResultCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 12,
+    gap: 8,
+  },
+  searchResultHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchResultTitle: {
+    flex: 1,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    textAlign: 'auto',
+  },
+  searchResultBadge: {
+    backgroundColor: theme.colors.cardElevated,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: theme.radii.xs,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  searchResultBadgeText: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+  },
+  searchResultSnippet: {
+    fontSize: 11,
+    color: theme.colors.textMuted,
+    lineHeight: 16,
+    textAlign: 'auto',
+  },
+  searchResultFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+  },
+  searchResultMeta: {
+    fontSize: 10,
+    color: theme.colors.textSubtle,
+    flex: 1,
+    textAlign: 'auto',
+  },
+  searchResultOpenBtn: {
+    backgroundColor: theme.colors.cardElevated,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: theme.radii.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  searchResultOpenBtnText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
   statsGrid: {
     flexDirection: 'row',

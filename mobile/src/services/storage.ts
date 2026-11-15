@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
-import { Subject, Quiz, QuizAttempt, Question, SyncQueueItem, SyncActionType } from '../types/quiz';
+import { Subject, Quiz, QuizAttempt, Question, SyncQueueItem, SyncActionType, Flashcard, LectureAttachment } from '../types/quiz';
 import {
   supabase,
   fetchCoursesFromSupabase,
@@ -508,6 +508,95 @@ export async function deleteLectureLocalAndSync(lectureId: string): Promise<void
   const filtered = list.filter(l => l.id !== lectureId);
   await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(filtered));
   await enqueueSync('delete_lecture', { id: lectureId });
+}
+
+export async function updateFlashcardLocalAndSync(
+  lectureId: string,
+  updatedCard: Flashcard
+): Promise<Quiz | null> {
+  const list = await getLocalLectures();
+  const existingIdx = list.findIndex(l => l.id === lectureId);
+  if (existingIdx === -1) return null;
+
+  const lecture = list[existingIdx];
+  const flashcards = (lecture.flashcards || []).map(c =>
+    c.id === updatedCard.id ? updatedCard : c
+  );
+  const updatedLecture: Quiz = {
+    ...lecture,
+    flashcards,
+    updatedAt: Date.now(),
+  };
+
+  list[existingIdx] = updatedLecture;
+  await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(list));
+  await enqueueSync('upsert_lecture', updatedLecture);
+  return updatedLecture;
+}
+
+export async function saveFlashcardsLocalAndSync(
+  lectureId: string,
+  flashcards: Flashcard[]
+): Promise<Quiz | null> {
+  const list = await getLocalLectures();
+  const existingIdx = list.findIndex(l => l.id === lectureId);
+  if (existingIdx === -1) return null;
+
+  const lecture = list[existingIdx];
+  const updatedLecture: Quiz = {
+    ...lecture,
+    flashcards,
+    updatedAt: Date.now(),
+  };
+
+  list[existingIdx] = updatedLecture;
+  await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(list));
+  await enqueueSync('upsert_lecture', updatedLecture);
+  return updatedLecture;
+}
+
+export async function addLectureAttachmentLocalAndSync(
+  lectureId: string,
+  attachment: LectureAttachment
+): Promise<Quiz | null> {
+  const list = await getLocalLectures();
+  const existingIdx = list.findIndex(l => l.id === lectureId);
+  if (existingIdx === -1) return null;
+
+  const lecture = list[existingIdx];
+  const attachments = [attachment, ...(lecture.attachments || [])];
+  const updatedLecture: Quiz = {
+    ...lecture,
+    attachments,
+    updatedAt: Date.now(),
+  };
+
+  list[existingIdx] = updatedLecture;
+  await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(list));
+  await enqueueSync('upsert_lecture', updatedLecture);
+  return updatedLecture;
+}
+
+export async function deleteLectureAttachmentLocalAndSync(
+  lectureId: string,
+  attachmentId: string
+): Promise<Quiz | null> {
+  const list = await getLocalLectures();
+  const existingIdx = list.findIndex(l => l.id === lectureId);
+  if (existingIdx === -1) return null;
+
+  const lecture = list[existingIdx];
+  const attachments = (lecture.attachments || []).filter(a => a.id !== attachmentId);
+  const updatedLecture: Quiz = {
+    ...lecture,
+    attachments,
+    updatedAt: Date.now(),
+  };
+
+  list[existingIdx] = updatedLecture;
+  await AsyncStorage.setItem(getStorageKey('lectures'), JSON.stringify(list));
+  await enqueueSync('upsert_lecture', updatedLecture);
+  return updatedLecture;
 }
 
 export async function getLocalAttempts(quizId?: string): Promise<QuizAttempt[]> {

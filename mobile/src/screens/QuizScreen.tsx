@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
+  TextInput,
   StyleSheet,
   StyleProp,
   ViewStyle,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/theme';
+import { useLanguage } from '../theme/localization';
 import { Quiz, Question, UserAnswer, QuizAttempt } from '../types/quiz';
 import { saveAttemptLocalAndSync, removeMistakeFromBank } from '../services/storage';
 import {
@@ -26,12 +28,14 @@ import {
   Sparkles,
   Shuffle,
   BookOpen,
+  Sliders,
 } from 'lucide-react-native';
 
 interface QuizScreenProps {
   quiz: Quiz;
   customQuestions?: Question[];
   isMistakesMode?: boolean;
+  initialTimeLimitMinutes?: number;
   onClose: () => void;
   onRetestMistakes?: (mistakes: Question[]) => void;
 }
@@ -40,9 +44,11 @@ export function QuizScreen({
   quiz,
   customQuestions,
   isMistakesMode = false,
+  initialTimeLimitMinutes,
   onClose,
   onRetestMistakes,
 }: QuizScreenProps) {
+  const { t, isRTL } = useLanguage();
   const questions: Question[] = customQuestions || quiz.questions;
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -50,9 +56,53 @@ export function QuizScreen({
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
-  const [startTime] = useState<number>(Date.now());
+  const [secondsElapsed, setSecondsElapsed] = useState(0);
   const [timeSpent, setTimeSpent] = useState(0);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect' | 'correct'>('all');
+
+  // Timer Configuration State: Untimed (0), 10, 20, 30, or custom minutes
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(() => {
+    return initialTimeLimitMinutes && initialTimeLimitMinutes > 0 ? initialTimeLimitMinutes : 0;
+  });
+  const [showTimerSelector, setShowTimerSelector] = useState<boolean>(() => {
+    return !initialTimeLimitMinutes || initialTimeLimitMinutes <= 0;
+  });
+  const [customMinutesInput, setCustomMinutesInput] = useState<string>('20');
+  const [isTimeExpired, setIsTimeExpired] = useState(false);
+
+  // Remaining Countdown Seconds (for pressure timer)
+  const remainingSeconds = useMemo(() => {
+    if (timeLimitMinutes <= 0) return 0;
+    return Math.max(0, timeLimitMinutes * 60 - secondsElapsed);
+  }, [timeLimitMinutes, secondsElapsed]);
+
+  const isTimeExpiringSoon = timeLimitMinutes > 0 && remainingSeconds <= 120 && remainingSeconds > 30;
+  const isTimeCritical = timeLimitMinutes > 0 && remainingSeconds <= 30;
+
+  // Active playing timer interval
+  useEffect(() => {
+    if (isCompleted) return;
+    const interval = setInterval(() => {
+      setSecondsElapsed(prev => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isCompleted]);
+
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
+  const formatCountdown = (secs: number) => {
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    if (h > 0) {
+      return `${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+    return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+  };
 
   const insets = useSafeAreaInsets();
   const topInset = Math.max(
@@ -84,6 +134,58 @@ export function QuizScreen({
     }
   };
 
+  // Auto-submit when time expires (00:00)
+  const handleTimeExpiredAutoSubmit = useCallback(async () => {
+    if (isCompleted) return;
+
+    // Combine answered questions with unanswered
+    const finalAnswers: UserAnswer[] = questions.map(q => {
+      const existing = userAnswers.find(a => a.questionId === q.id);
+      if (existing) return existing;
+      return {
+        questionId: q.id,
+        selectedIndex: -1,
+        isCorrect: false,
+      };
+    });
+
+    const correctCount = finalAnswers.filter(a => a.isCorrect).length;
+    const missedIds = finalAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
+
+    const attempt: QuizAttempt = {
+      id: `att-${Date.now()}`,
+      quizId: quiz.id,
+      timestamp: Date.now(),
+      totalQuestions: questions.length,
+      score: correctCount,
+      accuracy: Math.round((correctCount / questions.length) * 100),
+      timeSpentSeconds: timeLimitMinutes * 60,
+      userAnswers: finalAnswers,
+      missedQuestionIds: missedIds,
+      timeExpired: true,
+      timeLimitMinutes,
+    };
+
+    setTimeSpent(timeLimitMinutes * 60);
+    setUserAnswers(finalAnswers);
+    setIsTimeExpired(true);
+    setIsCompleted(true);
+
+    await saveAttemptLocalAndSync(attempt, questions);
+  }, [isCompleted, questions, userAnswers, quiz.id, timeLimitMinutes]);
+
+  useEffect(() => {
+    if (
+      timeLimitMinutes > 0 &&
+      remainingSeconds === 0 &&
+      !isCompleted &&
+      questions.length > 0 &&
+      secondsElapsed > 0
+    ) {
+      handleTimeExpiredAutoSubmit();
+    }
+  }, [timeLimitMinutes, remainingSeconds, isCompleted, questions.length, secondsElapsed, handleTimeExpiredAutoSubmit]);
+
   const handleNext = async () => {
     if (currentIndex < questions.length - 1) {
       setCurrentIndex(prev => prev + 1);
@@ -91,7 +193,7 @@ export function QuizScreen({
       setHasAnswered(false);
     } else {
       // Completed quiz!
-      const totalElapsed = Math.round((Date.now() - startTime) / 1000);
+      const totalElapsed = secondsElapsed;
       setTimeSpent(totalElapsed);
       setIsCompleted(true);
 
@@ -108,6 +210,8 @@ export function QuizScreen({
         timeSpentSeconds: totalElapsed,
         userAnswers,
         missedQuestionIds: missedIds,
+        timeExpired: false,
+        timeLimitMinutes: timeLimitMinutes > 0 ? timeLimitMinutes : undefined,
       };
 
       // Automatically logs missed questions to the user's mistakes table with offline sync to Supabase
@@ -152,6 +256,26 @@ export function QuizScreen({
           </View>
 
           <ScrollView style={styles.scrollContent} contentContainerStyle={styles.resultInner}>
+            {/* Time Expired Notice */}
+            {isTimeExpired && (
+              <View style={styles.timeExpiredBanner}>
+                <View style={styles.timeExpiredIconBox}>
+                  <Clock size={18} color={theme.colors.error} />
+                </View>
+                <View style={styles.timeExpiredTextWrap}>
+                  <Text style={styles.timeExpiredTitle}>
+                    {t('انتهى الوقت المحدد للاختبار!', 'Time Limit Reached!')}
+                  </Text>
+                  <Text style={styles.timeExpiredSubtitle}>
+                    {t(
+                      `تم تسليم إجاباتك واحتساب النتيجة تلقائياً عند انتهاء مدة (${timeLimitMinutes}) دقيقة.`,
+                      `Your exam was automatically submitted when the ${timeLimitMinutes} minute timer elapsed.`
+                    )}
+                  </Text>
+                </View>
+              </View>
+            )}
+
             {/* Score Card matching QuizPlayer.tsx */}
             <View style={styles.resultCard}>
               <View
@@ -398,7 +522,7 @@ export function QuizScreen({
   return (
     <View style={[styles.safeArea, { paddingTop: topInset }]}>
       <View style={styles.container}>
-        {/* Header with Exit & Progress */}
+        {/* Header with Exit, Progress & Countdown Pill */}
         <View style={styles.topBar}>
           <TouchableOpacity onPress={onClose} style={styles.iconBtn} activeOpacity={0.7}>
             <X size={18} color={theme.colors.textMuted} />
@@ -406,12 +530,45 @@ export function QuizScreen({
 
           <View style={styles.progressContainer}>
             <Text style={styles.progressText}>
-              سؤال {currentIndex + 1} من {questions.length}
+              {t(`سؤال ${currentIndex + 1} من ${questions.length}`, `Question ${currentIndex + 1} of ${questions.length}`)}
             </Text>
             <View style={styles.progressBarTrack}>
               <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
             </View>
           </View>
+
+          {/* Live Countdown Timer Pill with pressure styling */}
+          <TouchableOpacity
+            onPress={() => setShowTimerSelector(prev => !prev)}
+            style={[
+              styles.timerPill,
+              timeLimitMinutes > 0 && isTimeCritical && styles.timerPillCritical,
+              timeLimitMinutes > 0 && isTimeExpiringSoon && styles.timerPillWarning,
+            ]}
+            activeOpacity={0.75}
+          >
+            <Clock
+              size={12}
+              color={
+                timeLimitMinutes > 0
+                  ? isTimeCritical
+                    ? theme.colors.error
+                    : isTimeExpiringSoon
+                      ? theme.colors.warning
+                      : theme.colors.textPrimary
+                  : theme.colors.textMuted
+              }
+            />
+            <Text
+              style={[
+                styles.timerPillText,
+                timeLimitMinutes > 0 && isTimeCritical && styles.timerPillTextCritical,
+                timeLimitMinutes > 0 && isTimeExpiringSoon && styles.timerPillTextWarning,
+              ]}
+            >
+              {timeLimitMinutes > 0 ? formatCountdown(remainingSeconds) : formatTime(secondsElapsed)}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <ScrollView
@@ -419,6 +576,85 @@ export function QuizScreen({
           contentContainerStyle={styles.contentInner}
           showsVerticalScrollIndicator={false}
         >
+          {/* Timer Configuration Bar (Segmented Selector) */}
+          {showTimerSelector && (
+            <View style={styles.timerSelectorCard}>
+              <View style={styles.timerSelectorHeader}>
+                <View style={styles.timerHeaderLeft}>
+                  <Clock size={13} color={theme.colors.primary} />
+                  <Text style={styles.timerSelectorTitle}>
+                    {t('ضبط وقت الاختبار ومحاكاة الضغط:', 'Exam Timer & Pressure:')}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setShowTimerSelector(false)}>
+                  <Text style={styles.closeTimerText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.timerChipsRow}>
+                {[
+                  { value: 0, label: '∞' },
+                  { value: 10, label: '10m' },
+                  { value: 20, label: '20m' },
+                  { value: 30, label: '30m' },
+                  { value: -1, label: t('مخصص', 'Custom') },
+                ].map(item => {
+                  const isSelected = item.value === -1
+                    ? (timeLimitMinutes > 0 && ![10, 20, 30].includes(timeLimitMinutes))
+                    : timeLimitMinutes === item.value;
+
+                  return (
+                    <TouchableOpacity
+                      key={item.value}
+                      onPress={() => {
+                        if (item.value === -1) {
+                          const parsed = parseInt(customMinutesInput, 10);
+                          const mins = parsed > 0 && parsed <= 300 ? parsed : 20;
+                          setTimeLimitMinutes(mins);
+                          setSecondsElapsed(0);
+                        } else {
+                          setTimeLimitMinutes(item.value);
+                          setSecondsElapsed(0);
+                          if (item.value > 0) setShowTimerSelector(false);
+                        }
+                      }}
+                      style={[styles.timerChip, isSelected && styles.timerChipActive]}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.timerChipText, isSelected && styles.timerChipTextActive]}>
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+
+                {(timeLimitMinutes > 0 && ![10, 20, 30].includes(timeLimitMinutes)) && (
+                  <View style={styles.customMinutesBox}>
+                    <TextInput
+                      style={styles.customMinInput}
+                      keyboardType="numeric"
+                      value={customMinutesInput}
+                      onChangeText={setCustomMinutesInput}
+                      maxLength={3}
+                    />
+                    <TouchableOpacity
+                      onPress={() => {
+                        const parsed = parseInt(customMinutesInput, 10);
+                        if (parsed > 0 && parsed <= 300) {
+                          setTimeLimitMinutes(parsed);
+                          setSecondsElapsed(0);
+                          setShowTimerSelector(false);
+                        }
+                      }}
+                      style={styles.applyTimerBtn}
+                    >
+                      <Text style={styles.applyTimerText}>{t('تطبيق', 'Apply')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            </View>
+          )}
           {/* Question Tag & Heading Card */}
           <View style={styles.questionCard}>
             <View style={styles.qHeaderRow}>
@@ -619,6 +855,153 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.sm,
     fontWeight: '700',
     color: theme.colors.textPrimary,
+  },
+  timerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.cardElevated,
+  },
+  timerPillWarning: {
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningBg,
+  },
+  timerPillCritical: {
+    borderColor: theme.colors.errorBorder,
+    backgroundColor: theme.colors.errorBg,
+  },
+  timerPillText: {
+    fontSize: 11,
+    fontFamily: 'monospace',
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+  },
+  timerPillTextWarning: {
+    color: theme.colors.warning,
+  },
+  timerPillTextCritical: {
+    color: theme.colors.error,
+  },
+  timerSelectorCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 12,
+    marginBottom: 12,
+    gap: 8,
+  },
+  timerSelectorHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  timerHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  timerSelectorTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+  },
+  closeTimerText: {
+    fontSize: 12,
+    color: theme.colors.textMuted,
+    paddingHorizontal: 4,
+  },
+  timerChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    alignItems: 'center',
+  },
+  timerChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.cardElevated,
+  },
+  timerChipActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primary,
+  },
+  timerChipText: {
+    fontSize: 11,
+    color: theme.colors.textSecondary,
+    fontWeight: '500',
+  },
+  timerChipTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  customMinutesBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  customMinInput: {
+    width: 44,
+    height: 28,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.cardElevated,
+    color: theme.colors.textPrimary,
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  applyTimerBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: theme.colors.primary,
+  },
+  applyTimerText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  timeExpiredBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.colors.errorBorder,
+    backgroundColor: theme.colors.errorBg,
+    marginBottom: 12,
+  },
+  timeExpiredIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeExpiredTextWrap: {
+    flex: 1,
+  },
+  timeExpiredTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.error,
+  },
+  timeExpiredSubtitle: {
+    fontSize: 11,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
   },
   content: {
     flex: 1,

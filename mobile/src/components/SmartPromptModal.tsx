@@ -11,7 +11,9 @@ import {
   Alert,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import * as DocumentPicker from 'expo-document-picker';
 import { theme } from '../theme/theme';
+import { useLanguage } from '../theme/localization';
 import { PromptConfig, Difficulty, Language, Quiz, Subject } from '../types/quiz';
 import { generateSmartPrompt, parseSmartQuizJSON } from '../services/smartPrompt';
 import {
@@ -28,6 +30,8 @@ import {
   Sliders,
   X,
   ClipboardPaste,
+  FileText,
+  UploadCloud,
 } from 'lucide-react-native';
 
 interface SmartPromptModalProps {
@@ -50,6 +54,7 @@ export function SmartPromptModal({
   const activeCourseId = defaultSubject?.id || courseId || '';
   const activeCourseTitle = defaultSubject?.title || courseTitle || 'المادة الدراسية';
 
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'prompt' | 'paste' | 'ai'>('prompt');
 
   // Prompt configuration
@@ -57,6 +62,7 @@ export function SmartPromptModal({
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [language, setLanguage] = useState<Language>('ar');
   const [copied, setCopied] = useState(false);
+  const [pickedFile, setPickedFile] = useState<{ name: string; size?: number } | null>(null);
 
   // Manual Paste
   const [jsonInput, setJsonInput] = useState('');
@@ -67,6 +73,24 @@ export function SmartPromptModal({
   const [lectureText, setLectureText] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiStatusMessage, setAiStatusMessage] = useState('');
+
+  const handlePickDocument = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'text/plain', 'text/markdown'],
+        copyToCacheDirectory: true,
+      });
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        const file = res.assets[0];
+        setPickedFile({ name: file.name, size: file.size });
+        setLectureText(prev =>
+          prev ? `${prev}\n\n[ملف مرفق: ${file.name}]` : `[ملف مرفق: ${file.name}]`
+        );
+      }
+    } catch {
+      Alert.alert(t('خطأ', 'Error'), t('تعذر اختيار الملف', 'Failed to pick file'));
+    }
+  };
 
   useEffect(() => {
     if (visible) {
@@ -114,6 +138,19 @@ export function SmartPromptModal({
       lecture_summary: parsed.data.lecture_summary,
       tldr_points: [],
       questions: parsed.data.questions,
+      flashcards: parsed.data.flashcards || [],
+      attachments: pickedFile
+        ? [
+            {
+              id: `att-${Date.now()}`,
+              name: pickedFile.name,
+              url: '',
+              size: pickedFile.size || 0,
+              type: pickedFile.name.endsWith('.pdf') ? 'pdf' : 'doc',
+              createdAt: new Date().toISOString(),
+            },
+          ]
+        : [],
       difficulty,
       language,
       createdAt: Date.now(),
@@ -122,24 +159,25 @@ export function SmartPromptModal({
 
     await saveLectureLocalAndSync(newQuiz);
     setJsonInput('');
+    setPickedFile(null);
     onLectureCreated(newQuiz);
     onClose();
-    Alert.alert('تم بنجاح', `تمت إضافة المحاضرة "${newQuiz.title}" مع ${newQuiz.questions.length} سؤالاً`);
+    Alert.alert(t('تم بنجاح', 'Success'), t(`تمت إضافة المحاضرة "${newQuiz.title}" مع ${newQuiz.questions.length} سؤالاً`, `Added lecture "${newQuiz.title}" with ${newQuiz.questions.length} questions`));
   };
 
   const handleGenerateAI = async () => {
     if (!geminiKey.trim()) {
-      Alert.alert('تنبيه', 'يرجى إدخال مفتاح Gemini API للمتابعة');
+      Alert.alert(t('تنبيه', 'Notice'), t('يرجى إدخال مفتاح Gemini API للمتابعة', 'Please enter your Gemini API key'));
       return;
     }
     if (!lectureText.trim()) {
-      Alert.alert('تنبيه', 'يرجى كتابة نص المحاضرة أو الموضوع المراد تلخيصه');
+      Alert.alert(t('تنبيه', 'Notice'), t('يرجى كتابة نص المحاضرة أو الموضوع المراد تلخيصه', 'Please enter lecture notes or text'));
       return;
     }
 
     await saveGeminiKey(geminiKey);
     setIsGenerating(true);
-    setAiStatusMessage('جارٍ بدء الاتصال بنماذج الذكاء الاصطناعي...');
+    setAiStatusMessage(t('جارٍ بدء الاتصال بنماذج الذكاء الاصطناعي...', 'Connecting to Gemini models...'));
 
     try {
       const result = await generateQuizWithFallback(
@@ -158,6 +196,19 @@ export function SmartPromptModal({
           lecture_summary: result.data.lecture_summary,
           tldr_points: [],
           questions: result.data.questions,
+          flashcards: result.data.flashcards || [],
+          attachments: pickedFile
+            ? [
+                {
+                  id: `att-${Date.now()}`,
+                  name: pickedFile.name,
+                  url: '',
+                  size: pickedFile.size || 0,
+                  type: pickedFile.name.endsWith('.pdf') ? 'pdf' : 'doc',
+                  createdAt: new Date().toISOString(),
+                },
+              ]
+            : [],
           difficulty,
           language,
           createdAt: Date.now(),
@@ -166,11 +217,12 @@ export function SmartPromptModal({
 
         await saveLectureLocalAndSync(newQuiz);
         setLectureText('');
+        setPickedFile(null);
         onLectureCreated(newQuiz);
         onClose();
         Alert.alert(
-          'تم التوليد بنجاح',
-          `تم بنجاح باستخدام نموذج ${result.modelUsed} (${newQuiz.questions.length} سؤالاً)`
+          t('تم التوليد بنجاح', 'Generated Successfully'),
+          t(`تم بنجاح باستخدام نموذج ${result.modelUsed} (${newQuiz.questions.length} سؤالاً)`, `Success using ${result.modelUsed} (${newQuiz.questions.length} questions)`)
         );
       } else {
         Alert.alert('فشل التوليد', result.error || 'تعذر توليد الاختبار');
@@ -298,6 +350,25 @@ export function SmartPromptModal({
                   ))}
                 </View>
 
+                {/* PDF & Document Picker Dropzone */}
+                <TouchableOpacity
+                  onPress={handlePickDocument}
+                  style={styles.filePickerBox}
+                  activeOpacity={0.75}
+                >
+                  <FileText size={18} color={theme.colors.primary} />
+                  <View style={styles.filePickerTextWrap}>
+                    <Text style={styles.filePickerTitle} numberOfLines={1}>
+                      {pickedFile ? pickedFile.name : t('إرفاق ملف PDF أو نص (.pdf, .txt, .md)', 'Attach PDF or text file (.pdf, .txt, .md)')}
+                    </Text>
+                    <Text style={styles.filePickerSub}>
+                      {pickedFile
+                        ? `${Math.round((pickedFile.size || 0) / 1024)} KB • ${t('اضغط لتغيير الملف', 'Tap to change file')}`
+                        : t('استخرج محتوى المحاضرة بسهولة', 'Extract lecture content easily')}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
                 {/* Prompt Preview */}
                 <View style={styles.previewBox}>
                   <Text style={styles.previewText} numberOfLines={7}>
@@ -376,11 +447,31 @@ export function SmartPromptModal({
                   onChangeText={setGeminiKey}
                 />
 
-                <Text style={styles.label}>نص المحاضرة أو الموضوع المراد تلخيصه:</Text>
+                <Text style={styles.label}>{t('نص المحاضرة أو إرفاق ملف:', 'Lecture Text or Attach File:')}</Text>
+
+                {/* PDF & Document Picker Dropzone */}
+                <TouchableOpacity
+                  onPress={handlePickDocument}
+                  style={styles.filePickerBox}
+                  activeOpacity={0.75}
+                >
+                  <FileText size={18} color={theme.colors.primary} />
+                  <View style={styles.filePickerTextWrap}>
+                    <Text style={styles.filePickerTitle} numberOfLines={1}>
+                      {pickedFile ? pickedFile.name : t('إرفاق ملف PDF أو نص (.pdf, .txt, .md)', 'Attach PDF or text file (.pdf, .txt, .md)')}
+                    </Text>
+                    <Text style={styles.filePickerSub}>
+                      {pickedFile
+                        ? `${Math.round((pickedFile.size || 0) / 1024)} KB • ${t('اضغط لتغيير الملف', 'Tap to change file')}`
+                        : t('استخرج محتوى المحاضرة بسهولة', 'Extract lecture content easily')}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
                 <TextInput
                   style={styles.topicTextArea}
                   multiline
-                  placeholder="الصق محتوى السلايدات أو نص المحاضرة هنا..."
+                  placeholder={t('الصق محتوى السلايدات أو نص المحاضرة هنا...', 'Paste slides or lecture content here...')}
                   placeholderTextColor={theme.colors.textDisabled}
                   value={lectureText}
                   onChangeText={setLectureText}
@@ -522,6 +613,31 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
     flexWrap: 'wrap',
+  },
+  filePickerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderStyle: 'dashed',
+    padding: 12,
+    marginVertical: 8,
+  },
+  filePickerTextWrap: {
+    flex: 1,
+  },
+  filePickerTitle: {
+    fontSize: theme.fontSize.xs,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+  },
+  filePickerSub: {
+    fontSize: 10,
+    color: theme.colors.textMuted,
+    marginTop: 2,
   },
   pillBtn: {
     paddingHorizontal: 12,

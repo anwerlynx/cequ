@@ -1,4 +1,5 @@
-import { PromptConfig, Question } from '../types/quiz';
+import { PromptConfig, Question, Flashcard } from '../types/quiz';
+import { generateFlashcardsFromQuestions } from './spacedRepetition';
 
 export interface ParseResult {
   success: boolean;
@@ -6,6 +7,7 @@ export interface ParseResult {
     title: string;
     lecture_summary: string;
     questions: Question[];
+    flashcards?: Flashcard[];
   };
   error?: string;
 }
@@ -149,12 +151,32 @@ export function parseSmartQuizJSON(rawInput: string): ParseResult {
     };
   }
 
+  // Parse or synthesize flashcards
+  let flashcards: Flashcard[] = [];
+  if (Array.isArray(parsed.flashcards) && parsed.flashcards.length > 0) {
+    flashcards = parsed.flashcards.map((fc: any, idx: number) => ({
+      id: fc.id || `fc-${Date.now()}-${idx}`,
+      front: String(fc.front || fc.question || fc.term || ''),
+      back: String(fc.back || fc.answer || fc.definition || ''),
+      term_en: fc.term_en ? String(fc.term_en) : undefined,
+      easeFactor: typeof fc.easeFactor === 'number' ? fc.easeFactor : 2.5,
+      interval: typeof fc.interval === 'number' ? fc.interval : 0,
+      repetitions: typeof fc.repetitions === 'number' ? fc.repetitions : 0,
+      nextReviewDate: typeof fc.nextReviewDate === 'number' ? fc.nextReviewDate : Date.now(),
+    })).filter((fc: Flashcard) => fc.front.trim() && fc.back.trim());
+  }
+
+  if (flashcards.length === 0) {
+    flashcards = generateFlashcardsFromQuestions(validQuestions);
+  }
+
   return {
     success: true,
     data: {
       title,
       lecture_summary,
       questions: validQuestions,
+      flashcards,
     },
   };
 }

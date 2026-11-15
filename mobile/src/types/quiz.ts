@@ -12,8 +12,12 @@ export interface LectureNoteItem {
 
 export interface LectureAttachment {
   id: string;
-  dataUrl: string;
-  caption: string;
+  dataUrl?: string;
+  caption?: string;
+  name?: string;
+  url?: string;
+  size?: number;
+  type?: string;
   createdAt: string;
 }
 
