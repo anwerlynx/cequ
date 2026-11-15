@@ -17,6 +17,17 @@ export interface LectureAttachment {
   createdAt: string;
 }
 
+export interface Flashcard {
+  id: string;
+  front: string;
+  back: string;
+  term_en?: string;
+  easeFactor: number;
+  interval: number;
+  repetitions: number;
+  nextReviewDate: number;
+}
+
 export interface Question {
   id: string;
   question_text: string;
@@ -33,6 +44,7 @@ export interface Quiz {
   tldr_points?: string[];
   custom_notes?: LectureNoteItem[];
   attachments?: LectureAttachment[];
+  flashcards?: Flashcard[];
   smart_prompt?: string;
   questions: Question[];
   difficulty: Difficulty;

@@ -200,6 +200,7 @@ export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz
       tldr_points: row.tldr_points || [],
       custom_notes: row.custom_notes || [],
       attachments: row.attachments || [],
+      flashcards: row.flashcards || [],
       questions: row.questions || [],
       difficulty: row.difficulty || 'medium',
       language: row.language || 'ar',
@@ -241,7 +242,7 @@ export async function upsertLectureInSupabase(quiz: Quiz): Promise<boolean> {
     }
 
     // 2. Upsert the lecture with full notebook details
-    const { error } = await client.from('lectures').upsert({
+    const payload: any = {
       id: quiz.id,
       course_id: quiz.subjectId,
       title: quiz.title,
@@ -254,7 +255,17 @@ export async function upsertLectureInSupabase(quiz: Quiz): Promise<boolean> {
       language: quiz.language || 'ar',
       user_id: userId,
       updated_at: new Date().toISOString(),
-    });
+    };
+    if (quiz.flashcards && quiz.flashcards.length > 0) {
+      payload.flashcards = quiz.flashcards;
+    }
+
+    let { error } = await client.from('lectures').upsert(payload);
+    if (error && error.message?.includes("'flashcards' column")) {
+      delete payload.flashcards;
+      const retry = await client.from('lectures').upsert(payload);
+      error = retry.error;
+    }
 
     if (error) {
       console.warn('upsertLectureInSupabase warning:', error.message);
@@ -567,13 +578,19 @@ export async function syncAllLocalDataToSupabase(data: {
         tldr_points: q.tldr_points || [],
         custom_notes: q.custom_notes || [],
         attachments: q.attachments || [],
+        flashcards: q.flashcards || [],
         questions: q.questions || [],
         difficulty: q.difficulty,
         language: q.language,
         user_id: userId,
         updated_at: new Date().toISOString(),
       }));
-      const { error: lErr } = await client.from('lectures').upsert(lectureRows);
+      let { error: lErr } = await client.from('lectures').upsert(lectureRows);
+      if (lErr && lErr.message?.includes("'flashcards' column")) {
+        const strippedRows = lectureRows.map(({ flashcards, ...rest }: any) => rest);
+        const retry = await client.from('lectures').upsert(strippedRows);
+        lErr = retry.error;
+      }
       if (lErr) throw new Error(`Lectures sync failed: ${lErr.message}`);
       quizCount = lectureRows.length;
     }

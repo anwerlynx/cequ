@@ -1,4 +1,4 @@
-import { PromptConfig, Question } from '../types/quiz';
+import { PromptConfig, Question, Flashcard } from '../types/quiz';
 import { parseAIQuizResponse } from './smartPrompt';
 
 export type AIProvider = 'gemini' | 'groq';
@@ -164,6 +164,7 @@ export interface AnalyzeResult {
   title: string;
   lecture_summary: string;
   questions: Question[];
+  flashcards?: Flashcard[];
 }
 
 export async function analyzeLectureWithAI(
@@ -185,7 +186,7 @@ export async function analyzeLectureWithAI(
   const targetTitle = lectureTitle?.trim() || `${subjectTitle} - Lecture`;
   const diffStr = config.difficulty === 'easy' ? 'Easy / Foundational' : config.difficulty === 'hard' ? 'Hard / Advanced' : 'Medium / Standard';
 
-  const systemPrompt = `You are a university professor and assessment designer.
+  const systemPrompt = `You are a distinguished university professor and pedagogical assessment designer.
 Analyze the following lecture notes for the course "${subjectTitle}" (Topic: "${targetTitle}").
 Language: ${isArabic ? 'Arabic' : 'English'}.
 Difficulty: ${diffStr}.
@@ -202,11 +203,19 @@ Return a STRICT JSON object with these EXACT keys:
       "correct_index": 0,
       "explanation": "Clear explanation of why this answer is correct"
     }
+  ],
+  "flashcards": [
+    {
+      "front": "Core concept, prompt, or technical question",
+      "back": "Concise, precise explanation or definition",
+      "term_en": "Optional technical English term"
+    }
   ]
 }
 
 - Every question must have exactly 4 non-empty options.
 - correct_index must be an integer from 0 to 3.
+- Generate 8 to 12 high-yield flashcards in the "flashcards" array for Spaced Repetition (SM-2).
 - Output ONLY valid JSON matching this schema.`;
 
   const fullPrompt = `${systemPrompt}\n\n--- LECTURE CONTENT ---\n${lectureText}`;

@@ -1,4 +1,4 @@
-import { PromptConfig, Question, Quiz } from '../types/quiz';
+import { PromptConfig, Question, Quiz, Flashcard } from '../types/quiz';
 
 export interface ParseResult {
   success: boolean;
@@ -6,6 +6,7 @@ export interface ParseResult {
     title: string;
     lecture_summary: string;
     questions: Question[];
+    flashcards: Flashcard[];
   };
   error?: string;
 }
@@ -16,16 +17,18 @@ export function generateSmartPrompt(config: PromptConfig, subjectTitle?: string)
   const difficultyLabelEn = config.difficulty === 'easy' ? 'Beginner / Fundamental' : config.difficulty === 'hard' ? 'Advanced / Analytical (Testing deep conceptual mastery)' : 'Intermediate / Balanced';
 
   if (isArabic) {
-    return `أنت أستاذ جامعي ومصمم اختبارات تعليمية ذكي متخصص في [${subjectTitle || 'المادة الدراسية'}].
+    return `أنت أستاذ جامعي ومصمم اختبارات وبطاقات استذكار تعليمية ذكية متخصص في [${subjectTitle || 'المادة الدراسية'}].
 
 المهمة المطلوبة:
-سأزودك بنص أو محتوى لمحاضرة دراسية (أو موضوع علمي). المطلوب منك قراءته وتحليله بدقة ثم تنفيذ الخطوتين التاليتين:
+سأزودك بنص أو محتوى لمحاضرة دراسية (أو موضوع علمي). المطلوب منك قراءته وتحليله بدقة ثم تنفيذ الخطوات الثلاث التالية:
 1. إعداد **ملخص شامل ومنظم للمحاضرة (Markdown)**:
    - تقسيم المحتوى إلى عناوين فرعية واضحة (## و ###).
    - استخدام النقاط المركزة (- أو *) لشرح المفاهيم الرئيسية.
    - الحفاظ على المصطلحات التقنية والإنجليزية الهامة بين قوسين مثل: (Process Control Block - PCB).
    - إبراز القوانين أو الملاحظات الهامة في صناديق ملاحظات (> ملحوظة: ...).
 2. إنشاء اختبار تفاعلي دقيق يتكون من **${config.numQuestions} أسئلة اختيار من متعدد (MCQ)** بمستوى صعوبة **[${difficultyLabelAr}]** باللغة العربية.
+3. إنشاء **8 إلى 12 بطاقة استذكار تعليمية عالية القيمة (Flashcards)** للمفاهيم والقوانين والمصطلحات الجوهرية لتدعيم التكرار المتباعد (Spaced Repetition):
+   - كل بطاقة تحتوي على \`front\` (السؤال أو المصطلح أو المفهوم)، \`back\` (الشرح المركز أو الإجابة النموذجية أو التعريف)، و \`term_en\` (المصطلح التقني الإنجليزي المقابل).
 
 ⚠️ قواعد وشروط الإخراج الصارمة (STRICT JSON ONLY):
 - يجب أن تكون الإجابة بصيغة JSON نقية فقط محاطة بكتلة كود \`\`\`json ... \`\`\`.
@@ -51,26 +54,35 @@ ${config.includeExplanations ? '- كتابة تفسير علمي دقيق وشا
       "correct_index": 0,
       "explanation": "شرح علمي مفصل يوضح سبب صحة هذا الخيار واستبعاد الخيارات الأخرى."
     }
+  ],
+  "flashcards": [
+    {
+      "front": "ما هو المفهوم الأساسي أو القانون الجوهري؟",
+      "back": "شرح مركز ودقيق يوضح التعريف، آلية العمل، أو الفائدة العملية.",
+      "term_en": "Technical English Term"
+    }
   ]
 }
 \`\`\`
 
 ---
-محتوى أو نص المحاضرة المراد تلخيصه وتوليد الاختبار منه:
+محتوى أو نص المحاضرة المراد تلخيصه وتوليد الاختبار والبطاقات منه:
 [ألصق نص أو مذكرات المحاضرة هنا]`;
   }
 
   // English Prompt
-  return `You are a distinguished university professor and pedagogical assessment specialist specializing in [${subjectTitle || 'Subject Area'}].
+  return `You are a distinguished university professor and assessment designer specializing in [${subjectTitle || 'Subject Area'}].
 
 Your Task:
-I will provide you with lecture notes, slides, or textbook excerpts. Please analyze the material thoroughly and execute the following two steps:
+I will provide you with lecture notes, slides, or textbook excerpts. Please analyze the material thoroughly and execute the following three steps:
 1. Formulate a **comprehensive, structured lecture summary (Markdown)**:
    - Organize content under clear hierarchical headers (## and ###).
    - Use bullet points (- or *) for core concepts, mechanisms, and key takeaways.
    - Retain technical terminology, standard acronyms, and formulas accurately.
    - Highlight high-yield exam insights using blockquotes (> Key takeaway: ...).
 2. Generate a high-quality pedagogical assessment of **${config.numQuestions} multiple-choice questions (MCQs)** at **[${difficultyLabelEn}]** difficulty level in academic English.
+3. Formulate **8 to 12 high-yield, bilingual/technical flashcards** capturing core terminology, definitions, formulas, and relationships for Spaced Repetition (SM-2):
+   - Each card features \`front\` (concept, prompt, or term), \`back\` (concise, high-yield explanation or definition), and optional \`term_en\`.
 
 ⚠️ STRICT OUTPUT RULES (VALID JSON ONLY):
 - Output MUST be strictly valid JSON enclosed within a single \`\`\`json ... \`\`\` code block.
@@ -95,6 +107,13 @@ Required JSON Schema:
       ],
       "correct_index": 0,
       "explanation": "Detailed pedagogical explanation clarifying why this choice is correct and addressing misconceptions."
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What is the core mechanism of ...?",
+      "back": "Concise, high-yield explanation of the principle and its operational trade-offs.",
+      "term_en": "Technical Term"
     }
   ]
 }
@@ -217,12 +236,37 @@ export function parseAIQuizResponse(rawText: string): ParseResult {
     return { success: false, error: 'Could not extract any valid questions from the provided input.' };
   }
 
+  // 5. Parse and validate Flashcards (with graceful fallback to [])
+  const rawFlashcards = parsed.flashcards || parsed.cards || parsed.deck || [];
+  const validatedFlashcards: Flashcard[] = [];
+  if (Array.isArray(rawFlashcards)) {
+    for (let i = 0; i < rawFlashcards.length; i++) {
+      const fc = rawFlashcards[i];
+      if (!fc || typeof fc !== 'object') continue;
+      const front = (fc.front || fc.term || fc.question || fc.q || '').toString().trim();
+      const back = (fc.back || fc.definition || fc.answer || fc.a || '').toString().trim();
+      if (!front || !back) continue;
+
+      validatedFlashcards.push({
+        id: 'fc-' + Date.now().toString(36) + '-' + (i + 1) + '-' + Math.random().toString(36).substring(2, 5),
+        front,
+        back,
+        term_en: fc.term_en ? fc.term_en.toString().trim() : undefined,
+        easeFactor: 2.5,
+        interval: 0,
+        repetitions: 0,
+        nextReviewDate: Date.now(),
+      });
+    }
+  }
+
   return {
     success: true,
     data: {
       title,
       lecture_summary,
-      questions: validatedQuestions
+      questions: validatedQuestions,
+      flashcards: validatedFlashcards,
     }
   };
 }

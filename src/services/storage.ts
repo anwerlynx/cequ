@@ -1,4 +1,4 @@
-import { Subject, Quiz, QuizAttempt, StudyTask, LectureNoteItem, LectureAttachment } from '../types/quiz';
+import { Subject, Quiz, QuizAttempt, StudyTask, LectureNoteItem, LectureAttachment, Flashcard } from '../types/quiz';
 import {
   upsertCourseInSupabase,
   deleteCourseFromSupabase,
@@ -478,6 +478,41 @@ export const storageService = {
     if (!quiz || !quiz.attachments) return null;
     const attachments = quiz.attachments.filter(a => a.id !== attachmentId);
     return this.updateQuiz(quizId, { attachments });
+  },
+
+  updateFlashcard(quizId: string, flashcardId: string, updates: Partial<Flashcard>): Quiz | null {
+    const quiz = this.getQuiz(quizId);
+    if (!quiz) return null;
+    const flashcards = (quiz.flashcards || []).map(fc => {
+      if (fc.id === flashcardId) {
+        return { ...fc, ...updates };
+      }
+      return fc;
+    });
+    return this.updateQuiz(quizId, { flashcards });
+  },
+
+  setFlashcards(quizId: string, flashcards: Flashcard[]): Quiz | null {
+    return this.updateQuiz(quizId, { flashcards });
+  },
+
+  addFlashcard(quizId: string, card: Omit<Flashcard, 'id'>): Quiz | null {
+    const quiz = this.getQuiz(quizId);
+    if (!quiz) return null;
+    const flashcards = quiz.flashcards ? [...quiz.flashcards] : [];
+    const newCard: Flashcard = {
+      ...card,
+      id: 'fc-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 6),
+    };
+    flashcards.push(newCard);
+    return this.updateQuiz(quizId, { flashcards });
+  },
+
+  deleteFlashcard(quizId: string, flashcardId: string): Quiz | null {
+    const quiz = this.getQuiz(quizId);
+    if (!quiz || !quiz.flashcards) return null;
+    const flashcards = quiz.flashcards.filter(c => c.id !== flashcardId);
+    return this.updateQuiz(quizId, { flashcards });
   },
 
   updateLectureSummary(quizId: string, summary: string, tldr_points?: string[]): Quiz | null {
