@@ -110,13 +110,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-2.5">
           {/* Search Input */}
           <div className="relative flex-1 w-full">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-2.5 sm:top-3 right-3 rtl:right-3 rtl:left-auto ltr:left-3 ltr:right-auto" />
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-1/2 -translate-y-1/2 start-3" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder={isArabic ? 'ابحث في المواد، عناوين المحاضرات، أو المفاهيم...' : 'Search courses, lectures, or topics...'}
-              className="w-full py-1.5 px-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-zinc-900 dark:focus:border-zinc-100 transition-colors"
+              className="w-full py-1.5 ps-8 pe-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-zinc-900 dark:focus:border-zinc-100 transition-colors"
             />
           </div>
 

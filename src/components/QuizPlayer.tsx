@@ -396,9 +396,9 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               {hasMissed && (
                 <button
                   onClick={handleRetakeMissed}
-                  className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-4 rounded-lg text-xs font-medium text-amber-900 border-amber-300/80 bg-amber-50/70 hover:bg-amber-100/70 cursor-pointer flex-1 sm:flex-none"
+                  className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-4 rounded-lg text-xs font-medium text-amber-900 dark:text-amber-300 border-amber-300/80 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100/70 dark:hover:bg-amber-900/50 cursor-pointer flex-1 sm:flex-none"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
+                  <RotateCcw className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                   <span>
                     {appIsArabic
                       ? `إعادة الخاطئة (${completedAttempt.missedQuestionIds.length})`
@@ -419,7 +419,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 onClick={() => onViewSummary(quiz)}
                 className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg text-xs font-medium cursor-pointer flex-1 sm:flex-none"
               >
-                <BookOpen className="w-3.5 h-3.5 text-zinc-500" />
+                <BookOpen className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                 <span>{appIsArabic ? 'الملخص' : 'Notes'}</span>
               </button>
             </div>
@@ -428,7 +428,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           {/* Detailed Question Review */}
           <div className="space-y-3 pt-2 text-start">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-zinc-900">
+              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {appIsArabic ? 'مراجعة وتفسير الأسئلة' : 'Question Breakdown & Explanations'}
               </h3>
 
@@ -445,7 +445,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 <button
                   onClick={() => setReviewFilter('incorrect')}
                   className={`px-2.5 py-1 text-xs cursor-pointer ${
-                    reviewFilter === 'incorrect' ? 'segmented-pill-active text-rose-700' : 'segmented-pill-inactive'
+                    reviewFilter === 'incorrect' ? 'segmented-pill-active text-rose-700 dark:text-rose-400' : 'segmented-pill-inactive'
                   }`}
                 >
                   {appIsArabic ? 'الخاطئة' : 'Missed'} ({completedAttempt.missedQuestionIds.length})
@@ -453,7 +453,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 <button
                   onClick={() => setReviewFilter('correct')}
                   className={`px-2.5 py-1 text-xs cursor-pointer ${
-                    reviewFilter === 'correct' ? 'segmented-pill-active text-emerald-700' : 'segmented-pill-inactive'
+                    reviewFilter === 'correct' ? 'segmented-pill-active text-emerald-700 dark:text-emerald-400' : 'segmented-pill-inactive'
                   }`}
                 >
                   {appIsArabic ? 'الصحيحة' : 'Correct'} ({completedAttempt.score})
@@ -469,24 +469,24 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 return (
                   <div
                     key={question.id || idx}
-                    className={`p-4 rounded-xl border bg-white space-y-3 ${
-                      isCorrect ? 'border-zinc-200/80' : 'border-rose-200'
+                    className={`p-4 rounded-xl border bg-white dark:bg-[#18181b] space-y-3 ${
+                      isCorrect ? 'border-zinc-200/80 dark:border-zinc-800' : 'border-rose-200 dark:border-rose-800/80'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
-                          isCorrect ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                          isCorrect ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
                         }`}>
                           {isCorrect ? (appIsArabic ? '✓ إجابة صحيحة' : '✓ Correct') : (appIsArabic ? '✕ إجابة خاطئة' : '✕ Missed')}
                         </span>
-                        <span className="text-xs text-zinc-400">
+                        <span className="text-xs text-zinc-400 dark:text-zinc-500">
                           #{idx + 1}
                         </span>
                       </div>
                     </div>
 
-                    <h4 dir="auto" className="text-sm font-semibold text-zinc-900 leading-snug">
+                    <h4 dir="auto" className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
                       {question.question_text}
                     </h4>
 
@@ -496,11 +496,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                         const isChosen = answer.selectedIndex === optIdx;
                         const isRightChoice = question.correct_index === optIdx;
 
-                        let optClasses = 'border-zinc-200 bg-white text-zinc-700';
+                        let optClasses = 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300';
                         if (isRightChoice) {
-                          optClasses = 'border-emerald-500 bg-emerald-50/60 text-emerald-950 font-medium';
+                          optClasses = 'border-emerald-500 dark:border-emerald-700 bg-emerald-50/60 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-200 font-medium';
                         } else if (isChosen && !isRightChoice) {
-                          optClasses = 'border-rose-400 bg-rose-50/60 text-rose-950 line-through';
+                          optClasses = 'border-rose-400 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/40 text-rose-950 dark:text-rose-200 line-through';
                         }
 
                         return (
@@ -509,16 +509,16 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                             className={`px-3 py-2 rounded-lg border flex items-center justify-between ${optClasses}`}
                           >
                             <span dir="auto">{optionLetters[optIdx]}. {opt}</span>
-                            {isRightChoice && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />}
-                            {isChosen && !isRightChoice && <XCircle className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />}
+                            {isRightChoice && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />}
+                            {isChosen && !isRightChoice && <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0" />}
                           </div>
                         );
                       })}
                     </div>
 
                     {/* Explanation */}
-                    <div className="p-3 rounded-lg bg-zinc-50 border border-zinc-200/80 text-xs text-zinc-700 leading-relaxed">
-                      <strong className="block text-zinc-900 mb-0.5 font-medium">{appIsArabic ? 'التفسير والتعليل:' : 'Explanation:'}</strong>
+                    <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                      <strong className="block text-zinc-900 dark:text-zinc-100 mb-0.5 font-medium">{appIsArabic ? 'التفسير والتعليل:' : 'Explanation:'}</strong>
                       <p dir="auto" className="m-0">{question.explanation}</p>
                     </div>
                   </div>
@@ -648,17 +648,17 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           {/* Question Title & Tag */}
           <div className="mb-2.5 sm:mb-4 text-start">
             <div className="flex items-center gap-2 mb-1 sm:mb-1.5">
-              <span className="text-[10px] sm:text-[11px] font-medium text-zinc-500 px-2 py-0.5 rounded bg-zinc-100">
+              <span className="text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400 px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">
                 {quiz.title}
               </span>
-              <span className="text-[10px] sm:text-[11px] text-zinc-400">
+              <span className="text-[10px] sm:text-[11px] text-zinc-400 dark:text-zinc-500">
                 {feedbackMode === 'end'
                   ? (quizIsArabic ? 'وضع الاختبار' : 'Exam Mode')
                   : (quizIsArabic ? 'وضع التدريب الفوري' : 'Instant Practice')}
               </span>
             </div>
 
-            <h1 dir="auto" className="text-base sm:text-xl font-semibold text-zinc-900 leading-snug sm:leading-relaxed">
+            <h1 dir="auto" className="text-base sm:text-xl font-semibold text-zinc-900 dark:text-zinc-100 leading-snug sm:leading-relaxed">
               {currentQuestion.question_text}
             </h1>
           </div>

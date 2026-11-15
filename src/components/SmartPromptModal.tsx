@@ -69,6 +69,11 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Sync language with isArabic when parent changes
+  useEffect(() => {
+    setLanguage(isArabic ? 'ar' : 'en');
+  }, [isArabic]);
+
   // Re-generate Prompt string when config changes
   const promptConfig: PromptConfig = useMemo(() => ({
     numQuestions,
@@ -290,11 +295,11 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 dark:bg-zinc-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-5 animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 dark:bg-zinc-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-5 lg:p-6 animate-fade-in"
     >
-      <div className="relative bg-white dark:bg-[#18181b] rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[90dvh] sm:max-h-[90vh] flex flex-col border border-zinc-200/90 dark:border-zinc-800 shadow-xl overflow-hidden">
+      <div className="relative bg-white dark:bg-[#18181b] rounded-t-2xl sm:rounded-xl max-w-3xl lg:max-w-4xl w-full max-h-[92dvh] sm:max-h-[88vh] flex flex-col border border-zinc-200/90 dark:border-zinc-800 shadow-xl overflow-hidden">
         {/* A. Header & Mode Switcher */}
-        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/40 flex-shrink-0">
+        <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/40 flex-shrink-0">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <span
               className="w-2.5 h-2.5 rounded-full flex-shrink-0"
@@ -339,7 +344,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         </div>
 
         {/* B. Compact Shared Configuration Bar */}
-        <div className="p-3 sm:p-4 bg-zinc-50/80 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800 space-y-2.5 sm:space-y-3 flex-shrink-0">
+        <div className="p-3.5 sm:p-5 bg-zinc-50/80 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800 space-y-3 flex-shrink-0">
           {/* Row 1: Full-width Title Input */}
           <div>
             <input
@@ -356,7 +361,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             {/* Question Count */}
             <div className="flex items-center gap-2">
-              <span className="text-zinc-500 font-medium">
+              <span className="text-zinc-500 dark:text-zinc-400 font-medium">
                 {isArabic ? 'الأسئلة:' : 'MCQs:'}
               </span>
               <div className="segmented-control">
@@ -376,7 +381,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
             {/* Difficulty */}
             <div className="flex items-center gap-2">
-              <span className="text-zinc-500 font-medium">
+              <span className="text-zinc-500 dark:text-zinc-400 font-medium">
                 {isArabic ? 'الصعوبة:' : 'Level:'}
               </span>
               <div className="segmented-control">
@@ -396,7 +401,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
             {/* Language */}
             <div className="flex items-center gap-2">
-              <span className="text-zinc-500 font-medium">
+              <span className="text-zinc-500 dark:text-zinc-400 font-medium">
                 {isArabic ? 'اللغة:' : 'Lang:'}
               </span>
               <div className="segmented-control">
@@ -417,30 +422,30 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
           {studioMode === 'bridge' ? (
             /* ==================================================== */
             /* C. MODE 1 VIEW: Smart Prompt Bridge (NO Black Box!)   */
             /* ==================================================== */
             <div className="space-y-4 animate-fade-in">
               {/* Step 1 Card: 1-Click Copy Action */}
-              <div className="p-4 rounded-xl bg-white border border-zinc-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-md bg-zinc-900 text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <span className="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
                     1
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-zinc-900">
+                    <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                       {isArabic ? 'انسخ البرومبت الذكي وأرسله لـ Gemini' : 'Copy Smart Prompt for ChatGPT / Gemini'}
                     </h3>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-xs text-zinc-500">
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
                         {isArabic ? 'مجهز لطلب ملخص شامل وعدد الأسئلة المحدد بدقة' : 'Formatted for structured summary + clean JSON MCQs'}
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowPromptPreview(!showPromptPreview)}
-                        className="text-[11px] font-semibold text-zinc-600 hover:text-zinc-900 underline flex items-center gap-0.5 cursor-pointer"
+                        className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 underline flex items-center gap-0.5 cursor-pointer"
                       >
                         <span>{showPromptPreview ? (isArabic ? 'إخفاء النص' : 'Hide') : (isArabic ? 'معاينة النص' : 'Preview')}</span>
                         {showPromptPreview ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -461,8 +466,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
               {/* Toast confirmation */}
               {copied && (
-                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-fade-in">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 animate-fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                   <span>
                     {isArabic
                       ? '✓ تم النسخ بنجاح! الصق هذا البرومبت في محادثة Google Gemini أو ChatGPT مع ملف المحاضرة.'
@@ -473,19 +478,19 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
               {/* Optional Collapsible Prompt Preview */}
               {showPromptPreview && (
-                <div className="p-3 rounded-lg bg-zinc-900 text-zinc-200 font-mono text-[11px] leading-relaxed max-h-36 overflow-y-auto animate-fade-in border border-zinc-800">
+                <div className="p-3.5 rounded-lg bg-zinc-900 dark:bg-zinc-950 text-zinc-200 dark:text-zinc-300 font-mono text-xs leading-relaxed min-h-[140px] max-h-60 sm:max-h-72 overflow-y-auto animate-fade-in border border-zinc-800">
                   <pre className="whitespace-pre-wrap">{promptText}</pre>
                 </div>
               )}
 
               {/* Step 2 Card: Dropzone with Instant Auto-Validation */}
-              <div className="p-4 rounded-xl bg-white border border-zinc-200/90 shadow-2xs space-y-3">
+              <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-md bg-zinc-100 text-zinc-700 text-xs font-bold flex items-center justify-center flex-shrink-0">
+                    <span className="w-6 h-6 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-bold flex items-center justify-center flex-shrink-0">
                       2
                     </span>
-                    <h3 className="text-sm font-bold text-zinc-900">
+                    <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                       {isArabic ? 'ألصق رد الذكاء الاصطناعي (JSON)' : 'Paste AI Output (JSON)'}
                     </h3>
                   </div>
@@ -497,14 +502,14 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                       className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       title="Paste from clipboard"
                     >
-                      <ClipboardPaste className="w-3.5 h-3.5 text-zinc-600" />
+                      <ClipboardPaste className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />
                       <span>{isArabic ? '📋 لصق سريع من الحافظة' : '📋 Paste from Clipboard'}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleLoadSample}
-                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-600"
+                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-600 dark:text-zinc-400"
                     >
                       <FileText className="w-3 h-3 text-zinc-400" />
                       <span>{isArabic ? 'تجربة نموذج' : 'Demo Sample'}</span>
@@ -519,26 +524,26 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     setAiOutput(e.target.value);
                     if (bridgeError) setBridgeError(null);
                   }}
-                  rows={6}
+                  rows={8}
                   placeholder={
                     isArabic
                       ? 'ألصق رد الذكاء الاصطناعي كاملاً هنا (يقوم النظام تلقائياً باستخراج كود الـ JSON والتحقق منه فورياً)...'
                       : 'Paste raw Gemini or ChatGPT response here (JSON block is automatically extracted and validated)...'
                   }
-                  className="w-full p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/90 text-xs font-mono text-zinc-800 leading-relaxed focus:bg-white focus:outline-none focus:border-zinc-900 shadow-2xs"
+                  className="w-full min-h-[200px] lg:min-h-[250px] p-3.5 sm:p-4 rounded-lg bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-700 text-xs sm:text-sm font-mono text-zinc-800 dark:text-zinc-200 leading-relaxed focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-500 shadow-2xs"
                 />
 
                 {/* Instant Validation Feedback Bar */}
                 {liveValidation && (
                   <div
-                    className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${liveValidation.valid
-                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border border-rose-200 text-rose-800'
+                    className={`p-3 rounded-lg text-xs flex items-center gap-2 ${liveValidation.valid
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300'
                       }`}
                   >
                     {liveValidation.valid ? (
                       <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                         <span className="font-medium">
                           {isArabic
                             ? `✓ جاهز للحفظ: تم استخراج الملخص بنجاح مع ${liveValidation.count} أسئلة تفاعلية.`
@@ -547,7 +552,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                       </>
                     ) : (
                       <>
-                        <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                        <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0" />
                         <span>{liveValidation.error || (isArabic ? 'صيغة غير صالحة' : 'Invalid JSON structure')}</span>
                       </>
                     )}
@@ -555,8 +560,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                 )}
 
                 {bridgeError && (
-                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                  <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0" />
                     <span>{bridgeError}</span>
                   </div>
                 )}
@@ -568,12 +573,12 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
             /* ==================================================== */
             <div className="space-y-4 animate-fade-in">
               {/* API Key Strip */}
-              <div className="p-3.5 rounded-xl bg-white border border-zinc-200/90 shadow-2xs space-y-2.5">
+              <div className="p-4 rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs space-y-2.5">
                 {!isEditingKey && aiConfig.apiKey ? (
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-xs">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span className="font-semibold text-zinc-900">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                         {aiConfig.provider === 'gemini'
                           ? (isArabic ? 'متصل بـ Google Gemini (تحديد تلقائي مع دعم Fallback)' : 'Connected to Google Gemini (Auto Fallback)')
                           : (isArabic ? 'متصل بـ Groq Llama 3.3 70B (فائق السرعة)' : 'Connected to Groq Llama 3.3 70B (Fast)')}
@@ -587,7 +592,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                         setTempProvider(aiConfig.provider);
                         setIsEditingKey(true);
                       }}
-                      className="text-xs font-semibold text-zinc-600 hover:text-zinc-900 underline cursor-pointer"
+                      className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 underline cursor-pointer"
                     >
                       {isArabic ? 'تغيير المفتاح' : 'Change Key'}
                     </button>
@@ -595,8 +600,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                 ) : (
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
-                        <Key className="w-3.5 h-3.5 text-zinc-500" />
+                      <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                         <span>{isArabic ? 'إعداد مفتاح API المجاني' : 'Configure Free API Key'}</span>
                       </span>
 
@@ -630,7 +635,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                             ? (isArabic ? 'ألصق Gemini API Key هنا (AIza...)' : 'Paste Gemini API Key here (AIza...)')
                             : (isArabic ? 'ألصق Groq API Key هنا (gsk_...)' : 'Paste Groq API Key here (gsk_...)')
                         }
-                        className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-zinc-200 bg-zinc-50 font-mono text-zinc-900 focus:outline-none focus:bg-white focus:border-zinc-900"
+                        className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-zinc-900 dark:focus:border-[#00bcff]"
                       />
 
                       <button
@@ -643,7 +648,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                       </button>
                     </div>
 
-                    <div className="text-[11px] text-zinc-500 flex items-center justify-between">
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between">
                       <span>
                         {isArabic
                           ? 'يُحفظ المفتاح بأمان داخل متصفحك (LocalStorage) ولا يُرسل لأي سيرفر وسيط.'
@@ -653,7 +658,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                         href={tempProvider === 'gemini' ? 'https://aistudio.google.com/app/apikey' : 'https://console.groq.com/keys'}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-zinc-700 hover:text-zinc-950 font-semibold inline-flex items-center gap-1 underline shrink-0 ms-2"
+                        className="text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-zinc-100 font-semibold inline-flex items-center gap-1 underline shrink-0 ms-2"
                       >
                         <span>{isArabic ? 'احصل على مفتاح مجاني' : 'Get Free Key'}</span>
                         <ExternalLink className="w-3 h-3" />
@@ -664,9 +669,9 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
               </div>
 
               {/* Lecture Content Input Box */}
-              <div className="p-4 rounded-xl bg-white border border-zinc-200/90 shadow-2xs space-y-3">
+              <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-zinc-900">
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                     {isArabic ? 'نص المحاضرة أو الملاحظات' : 'Lecture Content or Slides Text'}
                   </h3>
 
@@ -681,9 +686,9 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-700"
+                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-700 dark:text-zinc-300"
                     >
-                      <Upload className="w-3.5 h-3.5 text-zinc-500" />
+                      <Upload className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                       <span>{isArabic ? 'رفع ملف (txt/md)' : 'Upload File'}</span>
                     </button>
 
@@ -695,9 +700,9 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                           if (text) setLectureContent(text);
                         } catch { }
                       }}
-                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-700 dark:text-zinc-300"
                     >
-                      <ClipboardPaste className="w-3.5 h-3.5 text-zinc-500" />
+                      <ClipboardPaste className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                       <span>{isArabic ? '📋 لصق النص' : 'Paste Text'}</span>
                     </button>
                   </div>
@@ -709,18 +714,18 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     setLectureContent(e.target.value);
                     if (agentError) setAgentError(null);
                   }}
-                  rows={7}
+                  rows={8}
                   placeholder={
                     isArabic
                       ? 'ألصق شرح المحاضرة، محتوى السلايدز، أو ملخص نقاشك هنا ليقوم الـ Agent بتحليله وبناء الاختبار فوراً...'
                       : 'Paste lecture slides text, transcript, or study notes here for 1-click AI synthesis...'
                   }
-                  className="w-full p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/90 text-xs sm:text-sm text-zinc-900 leading-relaxed focus:bg-white focus:outline-none focus:border-zinc-900 shadow-2xs font-normal"
+                  className="w-full min-h-[200px] lg:min-h-[260px] p-3.5 sm:p-4 rounded-lg bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-700 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-500 shadow-2xs font-normal"
                 />
 
                 {agentError && (
-                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                  <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0" />
                     <span>{agentError}</span>
                   </div>
                 )}
@@ -730,7 +735,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="px-5 py-3 border-t border-zinc-100 bg-zinc-50/50 flex items-center justify-between flex-shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 flex items-center justify-between flex-shrink-0">
           <button
             onClick={onClose}
             className="btn-tactile-secondary px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"

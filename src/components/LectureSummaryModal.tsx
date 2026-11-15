@@ -46,7 +46,7 @@ function renderInlineContent(text: string): React.ReactNode {
       return (
         <strong
           key={idx}
-          className="font-semibold text-zinc-950 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200/60 mx-0.5 inline-flex items-center gap-1"
+          className="font-semibold text-zinc-950 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-200/60 dark:border-zinc-700 mx-0.5 inline-flex items-center gap-1"
         >
           {renderInlineContent(inner)}
         </strong>
@@ -59,7 +59,7 @@ function renderInlineContent(text: string): React.ReactNode {
         <code
           key={idx}
           dir="ltr"
-          className="inline-block font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-zinc-200 text-zinc-800 mx-0.5"
+          className="inline-block font-mono text-xs bg-white dark:bg-zinc-900 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 mx-0.5"
         >
           {part.slice(1, -1)}
         </code>
@@ -73,7 +73,7 @@ function renderInlineContent(text: string): React.ReactNode {
         <span
           key={idx}
           dir="ltr"
-          className="inline-block font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-zinc-200 text-zinc-800 mx-0.5 align-baseline"
+          className="inline-block font-mono text-xs bg-white dark:bg-zinc-900 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 mx-0.5 align-baseline"
         >
           {part}
         </span>
@@ -101,7 +101,7 @@ function renderStructuredMarkdown(content: string): React.ReactNode {
           <pre
             key={`code-${codeBlockKey++}`}
             dir="ltr"
-            className="my-3 p-3.5 rounded-lg bg-zinc-900 text-zinc-100 text-xs font-mono overflow-x-auto leading-relaxed border border-zinc-800"
+            className="my-3 p-3.5 rounded-lg bg-zinc-900 dark:bg-zinc-950 text-zinc-100 text-xs font-mono overflow-x-auto leading-relaxed border border-zinc-800"
           >
             <code>{codeBuffer.join('\n')}</code>
           </pre>
@@ -127,7 +127,7 @@ function renderStructuredMarkdown(content: string): React.ReactNode {
       elements.push(
         <div
           key={i}
-          className="my-3 p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/90 text-xs sm:text-sm text-zinc-700 leading-relaxed text-start flex items-start gap-2.5 shadow-2xs"
+          className="my-3 p-3.5 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/90 dark:border-zinc-800 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed text-start flex items-start gap-2.5 shadow-2xs"
         >
           <span className="text-sm select-none flex-shrink-0 mt-0.5">💡</span>
           <div className="flex-1">
@@ -143,9 +143,9 @@ function renderStructuredMarkdown(content: string): React.ReactNode {
       elements.push(
         <h3
           key={i}
-          className="text-sm sm:text-base font-bold text-zinc-800 mt-5 mb-2 pb-1 text-start flex items-center gap-2"
+          className="text-sm sm:text-base font-bold text-zinc-800 dark:text-zinc-200 mt-5 mb-2 pb-1 text-start flex items-center gap-2"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-zinc-600 inline-block flex-shrink-0" />
+          <span className="w-1.5 h-1.5 rounded-full bg-zinc-600 dark:bg-zinc-400 inline-block flex-shrink-0" />
           <span>{renderInlineContent(line.replace(/^###\s+/, ''))}</span>
         </h3>
       );
@@ -158,9 +158,9 @@ function renderStructuredMarkdown(content: string): React.ReactNode {
       elements.push(
         <h2
           key={i}
-          className="text-base sm:text-lg font-bold text-zinc-950 mt-6 mb-3 pb-2 border-b border-zinc-200/80 text-start flex items-center gap-2.5"
+          className="text-base sm:text-lg font-bold text-zinc-950 dark:text-zinc-100 mt-6 mb-3 pb-2 border-b border-zinc-200/80 dark:border-zinc-800 text-start flex items-center gap-2.5"
         >
-          <span className="w-1 h-4 rounded-full bg-zinc-900 inline-block flex-shrink-0" />
+          <span className="w-1 h-4 rounded-full bg-zinc-900 dark:bg-zinc-100 inline-block flex-shrink-0" />
           <span>{renderInlineContent(title)}</span>
         </h2>
       );
@@ -173,9 +173,9 @@ function renderStructuredMarkdown(content: string): React.ReactNode {
       elements.push(
         <div
           key={i}
-          className="py-2 px-3.5 my-1.5 rounded-lg bg-white hover:bg-zinc-50/70 border border-zinc-200/70 hover:border-zinc-300 transition-colors text-xs sm:text-sm text-zinc-700 leading-relaxed text-start flex items-start gap-2.5 shadow-2xs"
+          className="py-2 px-3.5 my-1.5 rounded-lg bg-white dark:bg-zinc-900/50 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/80 border border-zinc-200/70 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed text-start flex items-start gap-2.5 shadow-2xs"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 mt-2 flex-shrink-0" />
+          <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-500 mt-2 flex-shrink-0" />
           <div className="flex-1">
             {renderInlineContent(itemText)}
           </div>
@@ -190,9 +190,9 @@ function renderStructuredMarkdown(content: string): React.ReactNode {
       elements.push(
         <div
           key={i}
-          className="py-2 px-3.5 my-1.5 rounded-lg bg-white hover:bg-zinc-50/70 border border-zinc-200/70 hover:border-zinc-300 transition-colors text-xs sm:text-sm text-zinc-700 leading-relaxed text-start flex items-start gap-2.5 shadow-2xs"
+          className="py-2 px-3.5 my-1.5 rounded-lg bg-white dark:bg-zinc-900/50 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/80 border border-zinc-200/70 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed text-start flex items-start gap-2.5 shadow-2xs"
         >
-          <span className="font-mono text-[11px] font-bold text-zinc-600 bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200/80 mt-0.5 flex-shrink-0">
+          <span className="font-mono text-[11px] font-bold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-200/80 dark:border-zinc-700 mt-0.5 flex-shrink-0">
             {numMatch[1]}
           </span>
           <div className="flex-1">
@@ -205,7 +205,7 @@ function renderStructuredMarkdown(content: string): React.ReactNode {
 
     // Regular paragraph
     elements.push(
-      <p key={i} className="text-xs sm:text-sm text-zinc-700 leading-relaxed my-2 text-start">
+      <p key={i} className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed my-2 text-start">
         {renderInlineContent(line)}
       </p>
     );
@@ -430,29 +430,29 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto bg-zinc-900/40 dark:bg-zinc-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fade-in"
     >
-      <div className="relative bg-white rounded-t-2xl sm:rounded-xl max-w-3xl w-full max-h-[90dvh] sm:max-h-[90vh] flex flex-col border border-zinc-200/90 shadow-xl overflow-hidden">
+      <div className="relative bg-white dark:bg-[#18181b] rounded-t-2xl sm:rounded-xl max-w-3xl lg:max-w-4xl w-full max-h-[90dvh] sm:max-h-[90vh] flex flex-col border border-zinc-200/90 dark:border-zinc-800 shadow-xl overflow-hidden">
         {/* Top Header Bar */}
         <div
           dir={appIsArabic ? 'rtl' : 'ltr'}
-          className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-zinc-200/80 flex items-center justify-between bg-zinc-50/60 flex-shrink-0"
+          className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/60 dark:bg-zinc-900/40 flex-shrink-0"
         >
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shadow-2xs flex-shrink-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white flex items-center justify-center font-bold text-xs shadow-2xs flex-shrink-0">
               📓
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   {appIsArabic ? 'دفتر المحاضرة' : 'Lecture Notebook'}
                 </span>
-                <span className="text-zinc-300">•</span>
-                <span className="text-[11px] sm:text-xs text-zinc-500 font-medium">
+                <span className="text-zinc-300 dark:text-zinc-700">•</span>
+                <span className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 font-medium">
                   {quiz.questions.length} {appIsArabic ? 'أسئلة' : 'Questions'}
                 </span>
               </div>
-              <h3 dir="auto" className="text-xs sm:text-base font-bold text-zinc-900 truncate">
+              <h3 dir="auto" className="text-xs sm:text-base font-bold text-zinc-900 dark:text-zinc-100 truncate">
                 {quiz.title}
               </h3>
             </div>
@@ -474,7 +474,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                 className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
                 title={appIsArabic ? 'نسخ الملخص' : 'Copy Summary'}
               >
-                {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />}
+                {copied ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />}
               </button>
             )}
             <button
@@ -490,7 +490,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
         {/* Tab Navigation Strip (Segmented Control) */}
         <div
           dir={appIsArabic ? 'rtl' : 'ltr'}
-          className="px-3.5 sm:px-5 py-2 bg-zinc-50/30 border-b border-zinc-200/70 flex items-center justify-between gap-2 flex-wrap flex-shrink-0"
+          className="px-3.5 sm:px-5 py-2 bg-zinc-50/30 dark:bg-zinc-900/60 border-b border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between gap-2 flex-wrap flex-shrink-0"
         >
           <div className="segmented-control">
             <button
@@ -534,7 +534,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
 
           {/* Quick Notice Banner if recently compressed */}
           {lastCompressedNotice && (
-            <div className="text-[10px] sm:text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 animate-slide-up-fade">
+            <div className="text-[10px] sm:text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-800 animate-slide-up-fade">
               {lastCompressedNotice}
             </div>
           )}
@@ -546,9 +546,9 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
             {/* Action Bar for Summary */}
             <div
               dir={appIsArabic ? 'rtl' : 'ltr'}
-              className="px-6 py-2 border-b border-zinc-100 flex items-center justify-between bg-white text-xs"
+              className="px-6 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-white dark:bg-zinc-900/40 text-xs"
             >
-              <span className="text-zinc-400 font-medium">
+              <span className="text-zinc-400 dark:text-zinc-500 font-medium">
                 {isEditingSummary
                   ? (appIsArabic ? 'محرر ملخص المحاضرة (يدعم Markdown)' : 'Summary Markdown Editor')
                   : (appIsArabic ? 'الملخص الذكي للمحاضرة' : 'AI Structured Summary')}
@@ -578,7 +578,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                   onClick={() => setIsEditingSummary(true)}
                   className="btn-tactile-secondary px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1 cursor-pointer"
                 >
-                  <Edit3 className="w-3 h-3 text-zinc-500" />
+                  <Edit3 className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
                   <span>{appIsArabic ? 'تعديل الملخص' : 'Edit Summary'}</span>
                 </button>
               )}
@@ -587,7 +587,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
             {/* Content Area */}
             <div
               dir={quizIsArabic ? 'rtl' : 'ltr'}
-              className={`p-6 overflow-y-auto flex-1 text-zinc-800 ${
+              className={`p-6 overflow-y-auto flex-1 text-zinc-800 dark:text-zinc-200 ${
                 quizIsArabic ? 'font-arabic' : 'font-sans'
               }`}
             >
@@ -597,7 +597,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                   onChange={(e) => setEditedSummary(e.target.value)}
                   dir="auto"
                   placeholder={appIsArabic ? 'اكتب أو عدل ملخص المحاضرة هنا...' : 'Write or edit lecture summary here...'}
-                  className="w-full h-full min-h-[360px] p-4 rounded-xl border border-zinc-300 focus:outline-none focus:ring-1 focus:ring-zinc-900 font-mono text-xs sm:text-sm text-zinc-900 bg-zinc-50/40 leading-relaxed resize-none"
+                  className="w-full h-full min-h-[360px] p-4 rounded-xl border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-400 font-mono text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 bg-zinc-50/40 dark:bg-zinc-900 leading-relaxed resize-none"
                 />
               ) : (
                 <div className="max-w-2xl mx-auto space-y-2">
@@ -615,9 +615,9 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
             className="flex-1 flex flex-col overflow-hidden p-5 sm:p-6 space-y-4"
           >
             {/* Note Composer Card */}
-            <form onSubmit={handleAddNote} className="p-4 rounded-xl bg-zinc-50/80 border border-zinc-200/80 space-y-3">
+            <form onSubmit={handleAddNote} className="p-4 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-zinc-700 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                   <span>{appIsArabic ? 'إضافة تريكة / ملاحظة هامة للمحاضرة' : 'Add Exam Tip / Important Note'}</span>
                 </span>
@@ -629,8 +629,8 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                     onClick={() => setNoteTag('important')}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all ${
                       noteTag === 'important'
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold shadow-2xs'
-                        : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+                        ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-semibold shadow-2xs'
+                        : 'bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700'
                     }`}
                   >
                     🔥 {appIsArabic ? 'هام للامتحان' : 'High Yield'}
@@ -641,8 +641,8 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                     onClick={() => setNoteTag('tip')}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all ${
                       noteTag === 'tip'
-                        ? 'bg-sky-100 text-sky-900 border border-sky-300 font-semibold shadow-2xs'
-                        : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+                        ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-300 border border-sky-300 dark:border-sky-800 font-semibold shadow-2xs'
+                        : 'bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700'
                     }`}
                   >
                     💡 {appIsArabic ? 'فكرة / ملحوظة' : 'Tip / Insight'}
@@ -653,8 +653,8 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                     onClick={() => setNoteTag('formula')}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all ${
                       noteTag === 'formula'
-                        ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold shadow-2xs'
-                        : 'bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50'
+                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-semibold shadow-2xs'
+                        : 'bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700'
                     }`}
                   >
                     📐 {appIsArabic ? 'قانون / قاعدة' : 'Formula / Rule'}
@@ -674,7 +674,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                     ? (appIsArabic ? 'اكتب فكرة سريعة أو تبسيط للمفهوم...' : 'Write a quick shortcut or tip...')
                     : (appIsArabic ? 'اكتب قانون رياضي أو قاعدة لحل المسائل...' : 'Write a formula or rule...')
                 }
-                className="w-full p-2.5 rounded-lg border border-zinc-300 focus:outline-none focus:ring-1 focus:ring-zinc-900 text-xs sm:text-sm bg-white placeholder:text-zinc-400"
+                className="w-full p-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-400 text-xs sm:text-sm bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
               />
 
               <div className="flex justify-end">
@@ -690,14 +690,14 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
             </form>
 
             {/* Notes List */}
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+            <div className="flex-1 overflow-y-auto space-y-2.5 pe-1">
               {(!quiz.custom_notes || quiz.custom_notes.length === 0) ? (
-                <div className="p-8 text-center rounded-xl bg-zinc-50/50 border border-dashed border-zinc-200 text-zinc-500 text-xs space-y-1">
-                  <Lightbulb className="w-6 h-6 text-zinc-400 mx-auto mb-1" />
-                  <p className="font-semibold text-zinc-700">
+                <div className="p-8 text-center rounded-xl bg-zinc-50/50 dark:bg-zinc-900/40 border border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 text-xs space-y-1">
+                  <Lightbulb className="w-6 h-6 text-zinc-400 dark:text-zinc-500 mx-auto mb-1" />
+                  <p className="font-semibold text-zinc-700 dark:text-zinc-300">
                     {appIsArabic ? 'لا توجد ملاحظات مخصصة بعد' : 'No custom notes added yet'}
                   </p>
-                  <p className="text-zinc-400">
+                  <p className="text-zinc-400 dark:text-zinc-500">
                     {appIsArabic
                       ? 'أضف تريكات الامتحان، القوانين والملاحظات الهامة لتثبيتها ومراجعتها سريعاً.'
                       : 'Capture exam tips, formulas, and tricky points here for fast revision.'}
@@ -705,11 +705,11 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                 </div>
               ) : (
                 quiz.custom_notes.map((item) => {
-                  let badge = { text: '🔥 هام للامتحان', bg: 'bg-amber-100 text-amber-900 border-amber-300', cardBg: 'bg-amber-50/30 border-amber-200/70' };
+                  let badge = { text: '🔥 هام للامتحان', bg: 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800', cardBg: 'bg-amber-50/30 dark:bg-amber-950/20 border-amber-200/70 dark:border-amber-900/50' };
                   if (item.tag === 'tip') {
-                    badge = { text: '💡 فكرة / ملاحظة', bg: 'bg-sky-100 text-sky-900 border-sky-300', cardBg: 'bg-sky-50/30 border-sky-200/70' };
+                    badge = { text: '💡 فكرة / ملاحظة', bg: 'bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-300 border-sky-300 dark:border-sky-800', cardBg: 'bg-sky-50/30 dark:bg-sky-950/20 border-sky-200/70 dark:border-sky-900/50' };
                   } else if (item.tag === 'formula') {
-                    badge = { text: '📐 قانون / قاعدة', bg: 'bg-emerald-100 text-emerald-900 border-emerald-300', cardBg: 'bg-emerald-50/30 border-emerald-200/70' };
+                    badge = { text: '📐 قانون / قاعدة', bg: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800', cardBg: 'bg-emerald-50/30 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50' };
                   }
 
                   const formattedDate = new Date(item.createdAt).toLocaleDateString(appIsArabic ? 'ar-EG' : 'en-US', {
@@ -729,21 +729,21 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${badge.bg}`}>
                             {badge.text}
                           </span>
-                          <span className="text-[10px] text-zinc-400 font-mono">
+                          <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
                             {formattedDate}
                           </span>
                         </div>
 
                         <button
                           onClick={() => handleDeleteNote(item.id)}
-                          className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
                           title={appIsArabic ? 'حذف الملاحظة' : 'Delete Note'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
-                      <p dir="auto" className="text-xs sm:text-sm text-zinc-800 leading-relaxed whitespace-pre-wrap font-normal">
+                      <p dir="auto" className="text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap font-normal">
                         {item.text}
                       </p>
                     </div>
@@ -774,18 +774,18 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
               onClick={() => fileInputRef.current?.click()}
               className={`p-5 rounded-xl border-2 border-dashed transition-all cursor-pointer text-center space-y-2 ${
                 isDragging
-                  ? 'border-zinc-900 bg-zinc-100/80 scale-[1.01]'
-                  : 'border-zinc-300 hover:border-zinc-400 bg-zinc-50/50'
+                  ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-100/80 dark:bg-zinc-800/80 scale-[1.01]'
+                  : 'border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-600 bg-zinc-50/50 dark:bg-zinc-900/40'
               }`}
             >
-              <UploadCloud className="w-7 h-7 text-zinc-400 mx-auto" />
+              <UploadCloud className="w-7 h-7 text-zinc-400 dark:text-zinc-500 mx-auto" />
               <div>
-                <p className="text-xs sm:text-sm font-semibold text-zinc-800">
+                <p className="text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200">
                   {appIsArabic
                     ? 'اضغط لاختيار صورة، أو اسحبها هنا، أو الصق مباشرة بـ Ctrl+V'
                     : 'Click to upload, drag & drop, or paste directly with Ctrl+V'}
                 </p>
-                <p className="text-[11px] text-zinc-500 mt-0.5 flex items-center justify-center gap-1">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center justify-center gap-1">
                   <span>⚡</span>
                   <span>
                     {appIsArabic
@@ -796,21 +796,21 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
               </div>
 
               {isCompressing && (
-                <div className="text-xs font-semibold text-zinc-800 animate-pulse">
+                <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 animate-pulse">
                   {appIsArabic ? 'جاري ضغط ومعالجة الصورة...' : 'Compressing image via Canvas...'}
                 </div>
               )}
             </div>
 
             {/* Attachments Grid */}
-            <div className="flex-1 overflow-y-auto pr-1">
+            <div className="flex-1 overflow-y-auto pe-1">
               {(!quiz.attachments || quiz.attachments.length === 0) ? (
-                <div className="p-8 text-center rounded-xl bg-zinc-50/50 border border-dashed border-zinc-200 text-zinc-500 text-xs space-y-1">
-                  <Paperclip className="w-6 h-6 text-zinc-400 mx-auto mb-1" />
-                  <p className="font-semibold text-zinc-700">
+                <div className="p-8 text-center rounded-xl bg-zinc-50/50 dark:bg-zinc-900/40 border border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 text-xs space-y-1">
+                  <Paperclip className="w-6 h-6 text-zinc-400 dark:text-zinc-500 mx-auto mb-1" />
+                  <p className="font-semibold text-zinc-700 dark:text-zinc-300">
                     {appIsArabic ? 'لا توجد مخططات أو صور مرفقة بعد' : 'No attachments or diagrams yet'}
                   </p>
-                  <p className="text-zinc-400">
+                  <p className="text-zinc-400 dark:text-zinc-500">
                     {appIsArabic
                       ? 'التقط سكرين شوت لسلايد المحاضرة واضغط Ctrl+V هنا لتخزينها بجانب الشرح.'
                       : 'Take a screenshot of any slide and paste Ctrl+V here to keep it beside the lecture.'}
@@ -827,12 +827,12 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                     return (
                       <div
                         key={att.id}
-                        className="group relative rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col"
+                        className="group relative rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col"
                       >
                         {/* Image Preview Container */}
                         <div
                           onClick={() => setLightboxImage(att)}
-                          className="relative aspect-video bg-zinc-100 cursor-pointer overflow-hidden group-hover:opacity-95"
+                          className="relative aspect-video bg-zinc-100 dark:bg-zinc-800 cursor-pointer overflow-hidden group-hover:opacity-95"
                         >
                           <img
                             src={att.dataUrl}
@@ -847,17 +847,17 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                         {/* Caption and Meta */}
                         <div className="p-2.5 flex items-center justify-between gap-2 text-start flex-1">
                           <div className="min-w-0 flex-1">
-                            <p dir="auto" className="text-xs font-semibold text-zinc-800 truncate" title={att.caption}>
+                            <p dir="auto" className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 truncate" title={att.caption}>
                               {att.caption || (appIsArabic ? 'مخطط بدون عنوان' : 'Attachment')}
                             </p>
-                            <span className="text-[10px] text-zinc-400 font-mono">
+                            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
                               {formattedDate}
                             </span>
                           </div>
 
                           <button
                             onClick={() => handleDeleteAttachment(att.id)}
-                            className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer flex-shrink-0"
+                            className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer flex-shrink-0"
                             title={appIsArabic ? 'حذف المرفق' : 'Delete Attachment'}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -875,7 +875,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
         {/* Modal Bottom Footer */}
         <div
           dir={appIsArabic ? 'rtl' : 'ltr'}
-          className="px-5 py-3 border-t border-zinc-200/80 bg-zinc-50/50 flex items-center justify-between flex-shrink-0"
+          className="px-5 py-3 border-t border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 flex items-center justify-between flex-shrink-0"
         >
           <button
             onClick={onClose}

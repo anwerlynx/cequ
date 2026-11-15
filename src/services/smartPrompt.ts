@@ -12,27 +12,33 @@ export interface ParseResult {
 
 export function generateSmartPrompt(config: PromptConfig, subjectTitle?: string): string {
   const isArabic = config.language === 'ar';
-  
+  const difficultyLabelAr = config.difficulty === 'easy' ? 'سهل للمبتدئين' : config.difficulty === 'hard' ? 'متقدم وصعب (يقيس الفهم العميق والتحليل)' : 'متوسط متوازن';
+  const difficultyLabelEn = config.difficulty === 'easy' ? 'Beginner / Fundamental' : config.difficulty === 'hard' ? 'Advanced / Analytical (Testing deep conceptual mastery)' : 'Intermediate / Balanced';
+
   if (isArabic) {
-    return `أنت أستاذ جامعي ومصمم اختبارات تعليمية ذكي متخصص في مجال [${subjectTitle || 'المادة الدراسية'}].
+    return `أنت أستاذ جامعي ومصمم اختبارات تعليمية ذكي متخصص في [${subjectTitle || 'المادة الدراسية'}].
 
 المهمة المطلوبة:
-سأزودك بنص أو ملخص لمحاضرة دراسية (أو موضوع). المطلوب منك قراءته وتحليله بدقة ثم تنفيذ الخطوتين التاليتين:
-1. إعداد **ملخص شامل ومنظم للمحاضرة** يتضمن المفاهيم الأساسية، المصطلحات، والنقاط الجوهرية.
-2. إنشاء اختبار تفاعلي يتكون من **${config.numQuestions} أسئلة اختيار من متعدد (MCQ)** بمستوى صعوبة **[${config.difficulty === 'easy' ? 'سهل' : config.difficulty === 'hard' ? 'متقدم/صعب' : 'متوسط'}]** باللغة العربية.
+سأزودك بنص أو محتوى لمحاضرة دراسية (أو موضوع علمي). المطلوب منك قراءته وتحليله بدقة ثم تنفيذ الخطوتين التاليتين:
+1. إعداد **ملخص شامل ومنظم للمحاضرة (Markdown)**:
+   - تقسيم المحتوى إلى عناوين فرعية واضحة (## و ###).
+   - استخدام النقاط المركزة (- أو *) لشرح المفاهيم الرئيسية.
+   - الحفاظ على المصطلحات التقنية والإنجليزية الهامة بين قوسين مثل: (Process Control Block - PCB).
+   - إبراز القوانين أو الملاحظات الهامة في صناديق ملاحظات (> ملحوظة: ...).
+2. إنشاء اختبار تفاعلي دقيق يتكون من **${config.numQuestions} أسئلة اختيار من متعدد (MCQ)** بمستوى صعوبة **[${difficultyLabelAr}]** باللغة العربية.
 
 ⚠️ قواعد وشروط الإخراج الصارمة (STRICT JSON ONLY):
-- يجب أن تكون الإجابة بصيغة JSON نظيفة فقط، محاطة بكتلة كود \`\`\`json ... \`\`\`.
-- كل سؤال يجب أن يحتوي على 4 خيارات واضحة وغير مكررة.
-- تحديد \`correct_index\` كرقم صحيح يمثل مؤشر الإجابة الصحيحة بدءاً من الصفر (0 للخيار الأول، 1 للثاني، 2 للثالث، 3 للرابع).
-${config.includeExplanations ? '- كتابة تفسير علمي دقيق وواضح لسبب صحة الخيار في حقل `explanation`.' : '- ضع حقل `explanation` كنص موجز.'}
-- تجنب تماماً أي نصوص ترحيبية أو حوارية خارج كتلة الـ JSON.
+- يجب أن تكون الإجابة بصيغة JSON نقية فقط محاطة بكتلة كود \`\`\`json ... \`\`\`.
+- كل سؤال يجب أن يحتوي على 4 خيارات واضحة، منطقية وغير مكررة.
+- تحديد \`correct_index\` كرقم صحيح يمثل مؤشر الإجابة الصحيحة (0 للخيار الأول، 1 للثاني، 2 للثالث، 3 للرابع).
+${config.includeExplanations ? '- كتابة تفسير علمي دقيق وشامل في حقل `explanation` يوضح سبب صحة الإجابة ولماذا تم استبعاد الخيارات الأخرى.' : '- وضع شرح موجز في حقل `explanation`.'}
+- تجنب تماماً أي مقدمات ترحيبية أو تعليقات خارج كتلة الـ JSON.
 
-الصيغة المطلوبة (Schema):
+الصيغة المطلوبة (JSON Schema):
 \`\`\`json
 {
-  "quiz_title": "عنوان موجز وشيق للاختبار أو المحاضرة",
-  "lecture_summary": "ملخص شامل ومنسق للمحاضرة (استخدم التنسيق النقطي والعناوين الفرعية)",
+  "quiz_title": "عنوان موجز ودقيق للمحاضرة",
+  "lecture_summary": "ملخص شامل ومنسق للمحاضرة باستخدام عناوين Markdown والنقاط والمصطلحات التقنية",
   "questions": [
     {
       "question_text": "نص السؤال التعليمي الدقيق؟",
@@ -43,40 +49,44 @@ ${config.includeExplanations ? '- كتابة تفسير علمي دقيق ووا
         "الخيار د"
       ],
       "correct_index": 0,
-      "explanation": "شرح علمي يوضح سبب صحة هذا الخيار واستبعاد الخيارات الأخرى."
+      "explanation": "شرح علمي مفصل يوضح سبب صحة هذا الخيار واستبعاد الخيارات الأخرى."
     }
   ]
 }
 \`\`\`
 
 ---
-نص المحاضرة أو الموضوع المراد تلخيصه وتوليد الاختبار منه:
-[ألصق نص أو محتوى المحاضرة هنا]`;
+محتوى أو نص المحاضرة المراد تلخيصه وتوليد الاختبار منه:
+[ألصق نص أو مذكرات المحاضرة هنا]`;
   }
 
   // English Prompt
-  return `You are an expert university professor and pedagogical assessment designer specializing in [${subjectTitle || 'Subject Area'}].
+  return `You are a distinguished university professor and pedagogical assessment specialist specializing in [${subjectTitle || 'Subject Area'}].
 
 Your Task:
-I will provide you with lecture notes or study material. Please analyze it thoroughly and perform these two actions:
-1. Provide a **comprehensive, structured lecture summary** covering key concepts, technical terminology, and core takeaways.
-2. Generate an assessment of **${config.numQuestions} multiple-choice questions (MCQs)** at **[${config.difficulty.toUpperCase()}]** difficulty level in English.
+I will provide you with lecture notes, slides, or textbook excerpts. Please analyze the material thoroughly and execute the following two steps:
+1. Formulate a **comprehensive, structured lecture summary (Markdown)**:
+   - Organize content under clear hierarchical headers (## and ###).
+   - Use bullet points (- or *) for core concepts, mechanisms, and key takeaways.
+   - Retain technical terminology, standard acronyms, and formulas accurately.
+   - Highlight high-yield exam insights using blockquotes (> Key takeaway: ...).
+2. Generate a high-quality pedagogical assessment of **${config.numQuestions} multiple-choice questions (MCQs)** at **[${difficultyLabelEn}]** difficulty level in academic English.
 
-⚠️ STRICT OUTPUT RULES (JSON ONLY):
-- Output MUST be valid JSON wrapped in a single \`\`\`json ... \`\`\` code block.
-- Each question must have exactly 4 plausible, distinct options.
+⚠️ STRICT OUTPUT RULES (VALID JSON ONLY):
+- Output MUST be strictly valid JSON enclosed within a single \`\`\`json ... \`\`\` code block.
+- Each question must feature exactly 4 plausible, distinct, and non-trivial options.
 - \`correct_index\` must be an integer (0 for Option A, 1 for Option B, 2 for Option C, 3 for Option D).
-${config.includeExplanations ? '- Provide a clear, educational rationale in the `explanation` field explaining why the answer is correct.' : '- Provide a concise note in the `explanation` field.'}
-- Do NOT include conversational preamble or markdown chatter outside the JSON code block.
+${config.includeExplanations ? '- Provide a thorough pedagogical rationale in the `explanation` field clarifying why the correct choice is valid and addressing common student misconceptions.' : '- Provide a concise rationale in the `explanation` field.'}
+- Do NOT output any conversational preamble, greetings, or markdown chatter outside the JSON code block.
 
 Required JSON Schema:
 \`\`\`json
 {
-  "quiz_title": "Concise & Engaging Title for the Lecture/Quiz",
-  "lecture_summary": "Comprehensive markdown summary with bullet points and key takeaways",
+  "quiz_title": "Concise & Engaging Lecture Title",
+  "lecture_summary": "Comprehensive structured Markdown summary featuring subheadings, bullet points, and key takeaways",
   "questions": [
     {
-      "question_text": "Clear, concept-driven question text?",
+      "question_text": "Clear, concept-driven question text testing understanding?",
       "options": [
         "Option A",
         "Option B",
@@ -84,15 +94,15 @@ Required JSON Schema:
         "Option D"
       ],
       "correct_index": 0,
-      "explanation": "Detailed explanation clarifying why this choice is correct."
+      "explanation": "Detailed pedagogical explanation clarifying why this choice is correct and addressing misconceptions."
     }
   ]
 }
 \`\`\`
 
 ---
-Lecture Material / Study Content:
-[Paste your lecture notes or topic text here]`;
+Lecture Content / Study Material:
+[Paste your lecture notes, slides text, or topic content here]`;
 }
 
 /**

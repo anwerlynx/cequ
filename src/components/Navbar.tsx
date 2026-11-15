@@ -52,7 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             onClick={onNavigateHome}
-            className="flex items-center gap-2 text-left focus:outline-none rounded-lg p-1 cursor-pointer"
+            className="flex items-center gap-2 text-start focus:outline-none rounded-lg p-1 cursor-pointer"
           >
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-900 dark:bg-zinc-800 border border-zinc-800 dark:border-zinc-700 flex items-center justify-center text-white p-1.5 flex-shrink-0 shadow-2xs">
               <CequLogo className="w-full h-full text-white" />

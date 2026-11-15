@@ -76,15 +76,13 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
         {/* Search Input */}
         <div className="p-3 border-b border-zinc-100 dark:border-zinc-800/80">
           <div className="relative">
-            <Search className={`w-3.5 h-3.5 text-zinc-400 absolute top-1/2 -translate-y-1/2 ${isArabic ? 'right-2.5' : 'left-2.5'}`} />
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-1/2 -translate-y-1/2 start-2.5" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={isArabic ? 'بحث عن أيقونة (مثال: Brain, Code, Cpu)...' : 'Search icon...'}
-              className={`w-full py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 ${
-                isArabic ? 'pr-8 pl-3' : 'pl-8 pr-3'
-              }`}
+              className="w-full py-1.5 ps-8 pe-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100"
             />
           </div>
         </div>
