@@ -20,7 +20,7 @@ interface LibraryViewProps {
   onOpenCreateSubject: () => void;
   onDeleteSubject: (subjectId: string) => void;
   onOpenSmartPrompt: (subject?: Subject) => void;
-  onStartQuiz: (quiz: Quiz, missedIds?: string[]) => void;
+  onStartQuiz: (quiz: Quiz, missedIds?: string[], shouldShuffle?: boolean, timeLimitMinutes?: number) => void;
   onViewSummary: (quiz: Quiz) => void;
   isArabic: boolean;
 }

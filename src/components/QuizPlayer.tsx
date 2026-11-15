@@ -23,6 +23,7 @@ interface QuizPlayerProps {
   filterQuestionIds?: string[];
   initialMode?: FeedbackMode;
   initialShuffle?: boolean;
+  initialTimeLimitMinutes?: number;
   onExit: () => void;
   onViewSummary: (quiz: Quiz) => void;
   isArabic: boolean;
@@ -33,6 +34,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   filterQuestionIds,
   initialMode,
   initialShuffle = false,
+  initialTimeLimitMinutes,
   onExit,
   onViewSummary,
   isArabic: appIsArabic,
@@ -49,6 +51,15 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   // Default immediately into active quiz (no blocking pre-quiz screen)
   const [isShuffled, setIsShuffled] = useState(initialShuffle);
   const [shuffleSeed, setShuffleSeed] = useState(0);
+
+  // Timer Configuration State: Untimed (0), 10, 20, 30, or custom minutes
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(() => {
+    return initialTimeLimitMinutes && initialTimeLimitMinutes > 0 ? initialTimeLimitMinutes : 0;
+  });
+  const [showTimerSelector, setShowTimerSelector] = useState<boolean>(() => {
+    return !initialTimeLimitMinutes || initialTimeLimitMinutes <= 0;
+  });
+  const [customMinutesInput, setCustomMinutesInput] = useState<string>('20');
 
   // Filter questions if in "mistakes only" mode
   const baseQuestions: Question[] = useMemo(() => {
@@ -83,6 +94,15 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   const [secondsElapsed, setSecondsElapsed] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
   const [completedAttempt, setCompletedAttempt] = useState<QuizAttempt | null>(null);
+
+  // Remaining Countdown Seconds (for pressure timer)
+  const remainingSeconds = useMemo(() => {
+    if (timeLimitMinutes <= 0) return 0;
+    return Math.max(0, timeLimitMinutes * 60 - secondsElapsed);
+  }, [timeLimitMinutes, secondsElapsed]);
+
+  const isTimeExpiringSoon = timeLimitMinutes > 0 && remainingSeconds <= 120 && remainingSeconds > 30;
+  const isTimeCritical = timeLimitMinutes > 0 && remainingSeconds <= 30;
 
   // Review filter tab in completion screen
   const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect' | 'correct'>('all');
@@ -121,6 +141,16 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     const m = Math.floor(secs / 60);
     const s = secs % 60;
     return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
+  const formatCountdown = (secs: number) => {
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    if (h > 0) {
+      return `${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+    return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
   // Keep selectedOption in sync with answersMap when moving between questions in Exam mode
@@ -182,6 +212,8 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       timeSpentSeconds: secondsElapsed,
       userAnswers: finalAnswers,
       missedQuestionIds: missedIds,
+      timeExpired: false,
+      timeLimitMinutes: timeLimitMinutes > 0 ? timeLimitMinutes : undefined,
     });
 
     setUserAnswers(finalAnswers);
@@ -193,7 +225,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       }
     } catch {}
-  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed]);
+  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes]);
 
   // Instant Mode: Proceed to next question or complete
   const handleNextInstantQuestion = useCallback(() => {
@@ -210,6 +242,8 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         timeSpentSeconds: secondsElapsed,
         userAnswers,
         missedQuestionIds: missedIds,
+        timeExpired: false,
+        timeLimitMinutes: timeLimitMinutes > 0 ? timeLimitMinutes : undefined,
       });
 
       setCompletedAttempt(attempt);
@@ -225,7 +259,85 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       setSelectedOption(null);
       setIsAnswerSubmitted(false);
     }
-  }, [isLastQuestion, userAnswers, totalQuestions, quiz.id, secondsElapsed]);
+  }, [isLastQuestion, userAnswers, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes]);
+
+  // Countdown Timer: Auto-submit when time runs out (00:00)
+  const handleTimeExpiredAutoSubmit = useCallback(() => {
+    if (isCompleted) return;
+
+    let finalAnswers: UserAnswer[] = [];
+
+    if (feedbackMode === 'end') {
+      finalAnswers = activeQuestions.map(q => {
+        const selected = answersMap[q.id] ?? -1;
+        return {
+          questionId: q.id,
+          selectedIndex: selected,
+          isCorrect: selected !== -1 && selected === q.correct_index,
+        };
+      });
+    } else {
+      // Instant mode: combine answered questions with unanswered
+      finalAnswers = activeQuestions.map(q => {
+        const existing = userAnswers.find(a => a.questionId === q.id);
+        if (existing) return existing;
+        return {
+          questionId: q.id,
+          selectedIndex: -1,
+          isCorrect: false,
+        };
+      });
+    }
+
+    const correctCount = finalAnswers.filter(a => a.isCorrect).length;
+    const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+    const missedIds = finalAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
+
+    const attempt = storageService.saveAttempt({
+      quizId: quiz.id,
+      totalQuestions,
+      score: correctCount,
+      accuracy,
+      timeSpentSeconds: timeLimitMinutes * 60,
+      userAnswers: finalAnswers,
+      missedQuestionIds: missedIds,
+      timeExpired: true,
+      timeLimitMinutes,
+    });
+
+    setUserAnswers(finalAnswers);
+    setCompletedAttempt(attempt);
+    setIsCompleted(true);
+  }, [
+    isCompleted,
+    feedbackMode,
+    activeQuestions,
+    answersMap,
+    userAnswers,
+    totalQuestions,
+    quiz.id,
+    timeLimitMinutes,
+  ]);
+
+  // Effect: Auto-submit quiz when countdown hits 00:00
+  useEffect(() => {
+    if (
+      timeLimitMinutes > 0 &&
+      remainingSeconds === 0 &&
+      !isCompleted &&
+      totalQuestions > 0 &&
+      secondsElapsed > 0
+    ) {
+      handleTimeExpiredAutoSubmit();
+    }
+  }, [
+    timeLimitMinutes,
+    remainingSeconds,
+    isCompleted,
+    totalQuestions,
+    secondsElapsed,
+    handleTimeExpiredAutoSubmit,
+  ]);
 
   // Exam Mode Navigation
   const handleExamNext = useCallback(() => {
@@ -349,6 +461,25 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         </header>
 
         <main className="max-w-3xl mx-auto px-3.5 py-6 sm:px-4 sm:py-10 w-full space-y-4 sm:space-y-6">
+          {/* Time Expired Notice (Pressure Simulation Mode) */}
+          {completedAttempt.timeExpired && (
+            <div className="p-4 rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200/90 dark:border-rose-900/60 flex items-center gap-3.5 text-rose-900 dark:text-rose-200 animate-fade-in shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                <Clock className="w-5 h-5 animate-pulse" />
+              </div>
+              <div className="text-start">
+                <h4 className="text-xs sm:text-sm font-bold text-rose-950 dark:text-rose-100">
+                  {appIsArabic ? 'انتهى الوقت المحدد للاختبار!' : 'Time Limit Reached!'}
+                </h4>
+                <p className="text-[11px] sm:text-xs text-rose-700 dark:text-rose-300 mt-0.5 leading-relaxed">
+                  {appIsArabic
+                    ? `تم تسليم إجاباتك تلقائياً واحتساب النتيجة بعد انتهاء وقت الامتحان المحدد (${completedAttempt.timeLimitMinutes || formatTime(completedAttempt.timeSpentSeconds)} دقيقة).`
+                    : `Your quiz was automatically submitted after the ${completedAttempt.timeLimitMinutes || formatTime(completedAttempt.timeSpentSeconds)} minute timer expired.`}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Score Header Card */}
           <div className="p-4 sm:p-8 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 shadow-xs text-center space-y-3 sm:space-y-4">
             <div>
@@ -387,7 +518,14 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               </div>
               <div>
                 <span className="text-[10px] sm:text-[11px] text-zinc-400 dark:text-zinc-500 block">{appIsArabic ? 'الوقت' : 'Time'}</span>
-                <span className="text-sm sm:text-base font-semibold text-zinc-800 dark:text-zinc-200">{formatTime(completedAttempt.timeSpentSeconds)}</span>
+                <span className="text-sm sm:text-base font-semibold font-mono text-zinc-800 dark:text-zinc-200">
+                  {formatTime(completedAttempt.timeSpentSeconds)}
+                  {completedAttempt.timeLimitMinutes && (
+                    <span className="text-[10px] font-normal text-zinc-400 ms-1">
+                      / {completedAttempt.timeLimitMinutes}m
+                    </span>
+                  )}
+                </span>
               </div>
             </div>
 
@@ -624,11 +762,51 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               <span className="hidden lg:inline">{quizIsArabic ? 'عشوائي' : 'Shuffle'}</span>
             </button>
 
-            {/* Timer */}
-            <div className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/60 text-zinc-600 text-xs font-mono">
-              <Clock className="w-3 h-3 text-zinc-400" />
-              <span>{formatTime(secondsElapsed)}</span>
-            </div>
+            {/* Live Countdown Timer Pill with Tabular Nums & Pressure States */}
+            <button
+              type="button"
+              onClick={() => setShowTimerSelector(prev => !prev)}
+              className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-all cursor-pointer ${
+                timeLimitMinutes > 0
+                  ? isTimeCritical
+                    ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 animate-pulse shadow-2xs ring-1 ring-rose-400/40'
+                    : isTimeExpiringSoon
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 shadow-2xs'
+                      : 'bg-zinc-100 dark:bg-zinc-800/90 text-zinc-800 dark:text-zinc-200 border-zinc-200/80 dark:border-zinc-700'
+                  : 'bg-zinc-100/90 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200/60 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+              title={
+                quizIsArabic
+                  ? timeLimitMinutes > 0
+                    ? `الوقت المتبقي: ${formatCountdown(remainingSeconds)} (اضغط لضبط المؤقت)`
+                    : 'مؤقت الاختبار (اضغط لضبط وقت محدد)'
+                  : timeLimitMinutes > 0
+                    ? `Time remaining: ${formatCountdown(remainingSeconds)} (click to edit)`
+                    : 'Timer (click to set limit)'
+              }
+            >
+              <Clock
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  timeLimitMinutes > 0
+                    ? isTimeCritical
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : isTimeExpiringSoon
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-zinc-700 dark:text-zinc-300'
+                    : 'text-zinc-400'
+                }`}
+              />
+              <span className="tabular-nums font-semibold tracking-tight">
+                {timeLimitMinutes > 0 ? formatCountdown(remainingSeconds) : formatTime(secondsElapsed)}
+              </span>
+              {timeLimitMinutes > 0 ? (
+                <span className="text-[10px] opacity-75 hidden sm:inline">
+                  ({timeLimitMinutes}m)
+                </span>
+              ) : (
+                <span className="text-[10px] text-zinc-400 hidden sm:inline">∞</span>
+              )}
+            </button>
 
             {/* Read Lecture Summary */}
             <button
@@ -644,6 +822,95 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
       {/* 2. Central Question Card */}
       <main className="flex-1 max-w-3xl w-full mx-auto px-3.5 sm:px-6 py-2.5 sm:py-6 flex flex-col justify-start sm:justify-center animate-quiz-slide-in">
+        {/* Timer Configuration Bar: Sleek Segmented Selector */}
+        {showTimerSelector && (
+          <div className="mb-3.5 p-3 sm:p-3.5 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200 dark:border-zinc-800 shadow-xs animate-fade-in text-start">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#00bcff]" />
+                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  {quizIsArabic ? 'ضبط وقت الاختبار ومحاكاة الضغط:' : 'Exam Timer & Pressure Mode:'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTimerSelector(false)}
+                className="w-6 h-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-xs cursor-pointer"
+                title={quizIsArabic ? 'إغلاق' : 'Close'}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                { value: 0, labelAr: '∞ بلا وقت', labelEn: '∞ Untimed' },
+                { value: 10, labelAr: '10 دقائق', labelEn: '10 min' },
+                { value: 20, labelAr: '20 دقيقة', labelEn: '20 min' },
+                { value: 30, labelAr: '30 دقيقة', labelEn: '30 min' },
+                { value: -1, labelAr: 'مخصص ⏱️', labelEn: 'Custom ⏱️' },
+              ].map(item => {
+                const isSelected = item.value === -1
+                  ? (timeLimitMinutes > 0 && ![10, 20, 30].includes(timeLimitMinutes))
+                  : timeLimitMinutes === item.value;
+
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => {
+                      if (item.value === -1) {
+                        const parsed = parseInt(customMinutesInput, 10);
+                        const mins = parsed > 0 && parsed <= 300 ? parsed : 25;
+                        setTimeLimitMinutes(mins);
+                        setSecondsElapsed(0);
+                      } else {
+                        setTimeLimitMinutes(item.value);
+                        setSecondsElapsed(0);
+                        if (item.value > 0) setShowTimerSelector(false);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#00bcff] text-white border-[#00bcff] shadow-2xs'
+                        : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {quizIsArabic ? item.labelAr : item.labelEn}
+                  </button>
+                );
+              })}
+
+              {(timeLimitMinutes > 0 && ![10, 20, 30].includes(timeLimitMinutes)) && (
+                <div className="flex items-center gap-1.5 ms-1 animate-fade-in">
+                  <input
+                    type="number"
+                    min={1}
+                    max={300}
+                    value={customMinutesInput}
+                    onChange={(e) => setCustomMinutesInput(e.target.value)}
+                    className="w-18 h-7.5 px-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-[#00bcff]"
+                    placeholder="25"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const parsed = parseInt(customMinutesInput, 10);
+                      if (parsed > 0 && parsed <= 300) {
+                        setTimeLimitMinutes(parsed);
+                        setSecondsElapsed(0);
+                        setShowTimerSelector(false);
+                      }
+                    }}
+                    className="btn-tactile-primary h-7.5 px-2.5 rounded-md text-xs font-semibold cursor-pointer"
+                  >
+                    {quizIsArabic ? 'تطبيق' : 'Apply'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         <div>
           {/* Question Title & Tag */}
           <div className="mb-2.5 sm:mb-4 text-start">

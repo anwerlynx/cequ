@@ -69,6 +69,8 @@ export interface QuizAttempt {
   timeSpentSeconds: number;
   userAnswers: UserAnswer[];
   missedQuestionIds: string[];
+  timeExpired?: boolean;
+  timeLimitMinutes?: number;
 }
 
 export interface Subject {

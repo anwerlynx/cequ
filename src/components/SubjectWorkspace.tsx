@@ -24,7 +24,7 @@ interface SubjectWorkspaceProps {
   subject: Subject;
   onBack: () => void;
   onOpenSmartPrompt: () => void;
-  onStartQuiz: (quiz: Quiz, filterQuestionIds?: string[], shouldShuffle?: boolean) => void;
+  onStartQuiz: (quiz: Quiz, filterQuestionIds?: string[], shouldShuffle?: boolean, timeLimitMinutes?: number) => void;
   onViewSummary: (quiz: Quiz) => void;
   onRefreshStats: () => void;
   isArabic: boolean;
@@ -532,7 +532,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
         onClose={() => setIsMixedExamOpen(false)}
         subjects={[subject]}
         initialSubjectId={subject.id}
-        onStartMixedQuiz={(mixed) => onStartQuiz(mixed, undefined, true)}
+        onStartMixedQuiz={(mixed, timeLimit) => onStartQuiz(mixed, undefined, true, timeLimit)}
         isArabic={isArabic}
       />
     </div>

@@ -9,7 +9,8 @@ import {
   RotateCcw,
   Sliders,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Clock
 } from 'lucide-react';
 import type { Subject, Quiz, Question } from '../types/quiz';
 import { storageService } from '../services/storage';
@@ -19,7 +20,7 @@ interface MixedExamModalProps {
   onClose: () => void;
   subjects: Subject[];
   initialSubjectId?: string;
-  onStartMixedQuiz: (mixedQuiz: Quiz) => void;
+  onStartMixedQuiz: (mixedQuiz: Quiz, timeLimitMinutes?: number) => void;
   isArabic: boolean;
 }
 
@@ -40,6 +41,8 @@ export const MixedExamModal: React.FC<MixedExamModalProps> = ({
   const [prioritizeMissed, setPrioritizeMissed] = useState<boolean>(true);
   const [saveAsPermanent, setSaveAsPermanent] = useState<boolean>(false);
   const [customTitle, setCustomTitle] = useState<string>('');
+  const [timerMode, setTimerMode] = useState<'untimed' | '10' | '20' | '30' | 'custom'>('20');
+  const [customMinutes, setCustomMinutes] = useState<string>('25');
 
   // Fetch quizzes matching current subject selection
   const availableQuizzes = useMemo(() => {
@@ -187,7 +190,16 @@ export const MixedExamModal: React.FC<MixedExamModalProps> = ({
       });
     }
 
-    onStartMixedQuiz(finalQuiz);
+    let effectiveTimeLimit: number | undefined = undefined;
+    if (timerMode === '10') effectiveTimeLimit = 10;
+    else if (timerMode === '20') effectiveTimeLimit = 20;
+    else if (timerMode === '30') effectiveTimeLimit = 30;
+    else if (timerMode === 'custom') {
+      const parsed = parseInt(customMinutes, 10);
+      effectiveTimeLimit = parsed > 0 && parsed <= 300 ? parsed : 20;
+    }
+
+    onStartMixedQuiz(finalQuiz, effectiveTimeLimit);
     onClose();
   };
 
@@ -459,6 +471,71 @@ export const MixedExamModal: React.FC<MixedExamModalProps> = ({
                   />
                 </div>
               )}
+
+              {/* Timer Configuration Bar (Pressure Simulation) */}
+              <div className="space-y-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#00bcff]" />
+                    <span>{isArabic ? 'مؤقت الامتحان ومحاكاة الضغط:' : 'Exam Timer & Pressure Mode:'}</span>
+                  </label>
+                  <span className="text-[11px] font-mono font-semibold text-[#00bcff]">
+                    {timerMode === 'untimed'
+                      ? (isArabic ? 'بدون مؤقت (مفتوح)' : 'Untimed (No limit)')
+                      : timerMode === 'custom'
+                        ? `${customMinutes || 0} ${isArabic ? 'دقيقة' : 'min'}`
+                        : `${timerMode} ${isArabic ? 'دقيقة' : 'min'}`}
+                  </span>
+                </div>
+
+                {/* Segmented Timer Buttons */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { key: 'untimed', labelAr: '∞ بلا وقت', labelEn: '∞ Untimed' },
+                    { key: '10', labelAr: '10 دقائق', labelEn: '10 min' },
+                    { key: '20', labelAr: '20 دقيقة', labelEn: '20 min' },
+                    { key: '30', labelAr: '30 دقيقة', labelEn: '30 min' },
+                    { key: 'custom', labelAr: 'مخصص ⏱️', labelEn: 'Custom ⏱️' },
+                  ].map(item => {
+                    const isSelected = timerMode === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setTimerMode(item.key as any)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#00bcff] text-white border-[#00bcff] shadow-xs'
+                            : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        {isArabic ? item.labelAr : item.labelEn}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Minutes Input */}
+                {timerMode === 'custom' && (
+                  <div className="flex items-center gap-2 pt-1 animate-fade-in">
+                    <label className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {isArabic ? 'حدد الوقت بالدقائق:' : 'Minutes:'}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={300}
+                      value={customMinutes}
+                      onChange={(e) => setCustomMinutes(e.target.value)}
+                      className="w-24 h-8 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#00bcff]/30"
+                      placeholder="25"
+                    />
+                    <span className="text-[11px] text-zinc-400">
+                      {isArabic ? 'دقيقة (1 - 300 دقيقة)' : 'min (1 - 300 min)'}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -467,7 +544,11 @@ export const MixedExamModal: React.FC<MixedExamModalProps> = ({
         <div className="p-4 sm:p-5 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40 flex items-center justify-between gap-3">
           <div className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
             {selectedQuizzes.length > 0
-              ? `${selectedQuizzes.length} ${isArabic ? 'محاضرات' : 'lectures'} • ${Math.min(targetQuestionCount, totalPoolQuestions)} ${isArabic ? 'أسئلة' : 'questions'}`
+              ? `${selectedQuizzes.length} ${isArabic ? 'محاضرات' : 'lectures'} • ${Math.min(targetQuestionCount, totalPoolQuestions)} ${isArabic ? 'أسئلة' : 'questions'} • ⏱️ ${
+                  timerMode === 'untimed'
+                    ? (isArabic ? 'مفتوح' : 'Untimed')
+                    : `${timerMode === 'custom' ? customMinutes || '0' : timerMode} ${isArabic ? 'د' : 'min'}`
+                }`
               : (isArabic ? 'يرجى اختيار محاضرة واحدة على الأقل' : 'Select at least 1 lecture')}
           </div>
 

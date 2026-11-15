@@ -31,6 +31,7 @@ export function App() {
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [filterQuestionIds, setFilterQuestionIds] = useState<string[] | undefined>(undefined);
   const [initialShuffle, setInitialShuffle] = useState(false);
+  const [initialTimeLimitMinutes, setInitialTimeLimitMinutes] = useState<number | undefined>(undefined);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [smartPromptSubject, setSmartPromptSubject] = useState<Subject | null>(null);
@@ -163,10 +164,16 @@ export function App() {
     setCurrentView('subject');
   };
 
-  const handleStartQuiz = (quiz: Quiz, missedIds?: string[], shouldShuffle?: boolean) => {
+  const handleStartQuiz = (
+    quiz: Quiz,
+    missedIds?: string[],
+    shouldShuffle?: boolean,
+    timeLimitMinutes?: number
+  ) => {
     setActiveQuiz(quiz);
     setFilterQuestionIds(missedIds);
     setInitialShuffle(!!shouldShuffle);
+    setInitialTimeLimitMinutes(timeLimitMinutes);
     setCurrentView('quiz');
   };
 
@@ -174,6 +181,7 @@ export function App() {
     setActiveQuiz(null);
     setFilterQuestionIds(undefined);
     setInitialShuffle(false);
+    setInitialTimeLimitMinutes(undefined);
     if (selectedSubject) {
       setCurrentView('subject');
     } else {
@@ -186,6 +194,7 @@ export function App() {
     setSelectedSubject(null);
     setFilterQuestionIds(undefined);
     setInitialShuffle(false);
+    setInitialTimeLimitMinutes(undefined);
     setCurrentView('home');
     handleRefreshSubjects();
   };
@@ -363,6 +372,7 @@ export function App() {
               quiz={activeQuiz}
               filterQuestionIds={filterQuestionIds}
               initialShuffle={initialShuffle}
+              initialTimeLimitMinutes={initialTimeLimitMinutes}
               onExit={handleExitQuiz}
               onViewSummary={(q) => setSummaryQuiz(q)}
               isArabic={isArabic}

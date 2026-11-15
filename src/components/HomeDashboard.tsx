@@ -20,7 +20,7 @@ interface HomeDashboardProps {
   onOpenCreateSubject: () => void;
   onDeleteSubject: (subjectId: string) => void;
   onOpenSmartPrompt: (subject?: Subject) => void;
-  onStartQuiz: (quiz: Quiz, missedIds?: string[], shouldShuffle?: boolean) => void;
+  onStartQuiz: (quiz: Quiz, missedIds?: string[], shouldShuffle?: boolean, timeLimitMinutes?: number) => void;
   onOpenSearch: () => void;
   onNavigateToPlanner?: () => void;
   onNavigateToLibrary?: () => void;
@@ -346,7 +346,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         isOpen={isMixedExamOpen}
         onClose={() => setIsMixedExamOpen(false)}
         subjects={subjects}
-        onStartMixedQuiz={(mixed) => onStartQuiz(mixed, undefined, true)}
+        onStartMixedQuiz={(mixed, timeLimit) => onStartQuiz(mixed, undefined, true, timeLimit)}
         isArabic={isArabic}
       />
     </div>
