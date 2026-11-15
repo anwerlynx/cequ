@@ -6,9 +6,26 @@
 
 export interface CompressedImageResult {
   dataUrl: string;
+  blob: Blob;
   sizeKb: number;
   width: number;
   height: number;
+}
+
+/**
+ * Converts a base64 Data URL to a native binary Blob for efficient network upload
+ */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(',');
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/webp';
+  const byteString = atob(parts[1]);
+  const arrayBuffer = new ArrayBuffer(byteString.length);
+  const uint8Array = new Uint8Array(arrayBuffer);
+  for (let i = 0; i < byteString.length; i++) {
+    uint8Array[i] = byteString.charCodeAt(i);
+  }
+  return new Blob([uint8Array], { type: mime });
 }
 
 export async function compressImage(
@@ -66,9 +83,11 @@ export async function compressImage(
           dataUrl = canvas.toDataURL('image/jpeg', quality);
         }
 
-        const sizeKb = Math.round((dataUrl.length * 3) / 4 / 1024);
+        const blob = dataUrlToBlob(dataUrl);
+        const sizeKb = Math.round(blob.size / 1024);
         resolve({
           dataUrl,
+          blob,
           sizeKb,
           width,
           height,

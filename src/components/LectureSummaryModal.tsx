@@ -21,6 +21,8 @@ import {
 import type { Quiz, LectureNoteItem, LectureAttachment, LectureNoteTag } from '../types/quiz';
 import { storageService } from '../services/storage';
 import { compressImage, extractImageFile } from '../services/imageCompression';
+import { uploadLectureAttachment, deleteLectureAttachmentFromStorage, isSupabaseConfigured } from '../services/supabaseClient';
+import { authService } from '../services/authService';
 import { SmartCodeModal } from './SmartCodeModal';
 
 interface LectureSummaryModalProps {
@@ -271,18 +273,39 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
     setIsCompressing(true);
     try {
       const result = await compressImage(file, 1200, 0.78);
+      let finalDataUrl = result.dataUrl;
+
+      // Cloud storage upload if authenticated & Supabase configured
+      const user = authService.getCachedUser();
+      if (user?.id && isSupabaseConfigured()) {
+        try {
+          const cloudUrl = await uploadLectureAttachment(
+            user.id,
+            currentQuiz.id,
+            file.name,
+            result.blob
+          );
+          if (cloudUrl) {
+            finalDataUrl = cloudUrl;
+          }
+        } catch (uploadErr) {
+          console.warn('Fallback to local WebP after upload failure:', uploadErr);
+        }
+      }
+
       const updated = storageService.addLectureAttachment(currentQuiz.id, {
-        dataUrl: result.dataUrl,
+        dataUrl: finalDataUrl,
         caption: (caption || uploadCaption).trim() || file.name.replace(/\.[^/.]+$/, ''),
       });
 
       if (updated) {
         setCurrentQuiz(updated);
         setUploadCaption('');
+        const isCloud = finalDataUrl.startsWith('http');
         setLastCompressedNotice(
           appIsArabic
-            ? `تم ضغط وحفظ الصورة بنجاح (${result.sizeKb} KB - Canvas WebP)`
-            : `Image compressed & attached (${result.sizeKb} KB WebP)`
+            ? `تم ${isCloud ? 'رفع وتخزين' : 'ضغط وحفظ'} الصورة بنجاح (${result.sizeKb} KB - ${isCloud ? 'Cloud Storage' : 'Canvas WebP'})`
+            : `Image ${isCloud ? 'uploaded to Cloud Storage' : 'compressed & saved'} (${result.sizeKb} KB)`
         );
         setTimeout(() => setLastCompressedNotice(null), 3500);
         onUpdateQuiz?.(updated);
@@ -379,11 +402,14 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
     }
   };
 
-  const handleDeleteAttachment = (attachmentId: string) => {
-    const updated = storageService.deleteLectureAttachment(quiz.id, attachmentId);
+  const handleDeleteAttachment = async (attachment: LectureAttachment) => {
+    if (attachment.dataUrl && !attachment.dataUrl.startsWith('data:')) {
+      deleteLectureAttachmentFromStorage(attachment.dataUrl).catch(console.warn);
+    }
+    const updated = storageService.deleteLectureAttachment(quiz.id, attachment.id);
     if (updated) {
       setCurrentQuiz(updated);
-      if (lightboxImage?.id === attachmentId) {
+      if (lightboxImage?.id === attachment.id) {
         setLightboxImage(null);
       }
       onUpdateQuiz?.(updated);
@@ -856,7 +882,7 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                           </div>
 
                           <button
-                            onClick={() => handleDeleteAttachment(att.id)}
+                            onClick={() => handleDeleteAttachment(att)}
                             className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer flex-shrink-0"
                             title={appIsArabic ? 'حذف المرفق' : 'Delete Attachment'}
                           >

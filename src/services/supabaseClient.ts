@@ -282,6 +282,84 @@ export async function deleteLectureFromSupabase(id: string): Promise<boolean> {
   }
 }
 
+/**
+ * Uploads a compressed lecture attachment (WebP/JPEG) to Supabase Storage bucket `lecture-attachments`.
+ * Returns the public URL, or null on failure.
+ */
+export async function uploadLectureAttachment(
+  userId: string,
+  lectureId: string,
+  fileName: string,
+  blobOrFile: Blob | File
+): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const ext = blobOrFile.type.includes('png')
+      ? 'png'
+      : blobOrFile.type.includes('jpeg') || blobOrFile.type.includes('jpg')
+      ? 'jpg'
+      : 'webp';
+
+    const cleanBaseName = fileName
+      .replace(/\.[^/.]+$/, '')
+      .replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_')
+      .slice(0, 40);
+
+    const filePath = `${userId}/${lectureId}/${Date.now()}_${cleanBaseName || 'img'}.${ext}`;
+
+    const { error } = await client.storage
+      .from('lecture-attachments')
+      .upload(filePath, blobOrFile, {
+        contentType: blobOrFile.type || 'image/webp',
+        cacheControl: '31536000',
+        upsert: true,
+      });
+
+    if (error) {
+      console.warn('Supabase storage upload error:', error.message);
+      return null;
+    }
+
+    const { data } = client.storage.from('lecture-attachments').getPublicUrl(filePath);
+    return data.publicUrl;
+  } catch (err) {
+    console.warn('uploadLectureAttachment exception:', err);
+    return null;
+  }
+}
+
+/**
+ * Removes an attachment from Supabase Storage `lecture-attachments`.
+ */
+export async function deleteLectureAttachmentFromStorage(urlOrPath: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client || !urlOrPath) return false;
+
+  try {
+    let filePath = urlOrPath;
+    if (urlOrPath.includes('/lecture-attachments/')) {
+      filePath = urlOrPath.split('/lecture-attachments/')[1];
+    }
+    // Remove query params if any
+    filePath = filePath.split('?')[0];
+
+    const { error } = await client.storage
+      .from('lecture-attachments')
+      .remove([filePath]);
+
+    if (error) {
+      console.warn('Supabase storage remove error:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('deleteLectureAttachmentFromStorage exception:', err);
+    return false;
+  }
+}
+
 export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean> {
   const client = getSupabaseClient();
   if (!client) return false;

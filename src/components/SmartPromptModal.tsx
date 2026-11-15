@@ -15,7 +15,9 @@ import {
   ChevronDown,
   ChevronUp,
   RefreshCw,
-  Cpu
+  Cpu,
+  Loader2,
+  Trash2
 } from 'lucide-react';
 import type { PromptConfig, Quiz, Subject } from '../types/quiz';
 import { generateSmartPrompt, parseAIQuizResponse } from '../services/smartPrompt';
@@ -27,6 +29,10 @@ import {
   AIAgentConfig
 } from '../services/aiAgent';
 import { storageService } from '../services/storage';
+import {
+  extractDocumentContent,
+  DocumentExtractionResult,
+} from '../services/pdfExtractor';
 
 interface SmartPromptModalProps {
   subject: Subject;
@@ -58,6 +64,13 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   const [aiOutput, setAiOutput] = useState('');
   const [bridgeError, setBridgeError] = useState<string | null>(null);
 
+  // Document Extraction State (.pdf, .txt, .md)
+  const [extractedDoc, setExtractedDoc] = useState<DocumentExtractionResult | null>(null);
+  const [isExtractingDoc, setIsExtractingDoc] = useState(false);
+  const [docExtractionError, setDocExtractionError] = useState<string | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [includeExtractedInPrompt, setIncludeExtractedInPrompt] = useState(true);
+
   // Mode 2: AI Agent State
   const [aiConfig, setAiConfig] = useState<AIAgentConfig>(() => getAIConfig());
   const [isEditingKey, setIsEditingKey] = useState(!aiConfig.apiKey);
@@ -83,9 +96,19 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   }), [numQuestions, difficulty, language]);
 
   const targetTitle = lectureTitle.trim() || subject.title;
-  const promptText = useMemo(() => {
+  const basePromptText = useMemo(() => {
     return generateSmartPrompt(promptConfig, targetTitle);
   }, [promptConfig, targetTitle]);
+
+  const promptText = useMemo(() => {
+    if (extractedDoc && includeExtractedInPrompt && extractedDoc.text) {
+      const header = language === 'ar'
+        ? `\n\n=========================================\n📄 محتوى ملف المحاضرة المرفق (${extractedDoc.fileName} - ${extractedDoc.numPages} صفحة):\n=========================================\n\n`
+        : `\n\n=========================================\n📄 ATTACHED LECTURE CONTENT (${extractedDoc.fileName} - ${extractedDoc.numPages} pages):\n=========================================\n\n`;
+      return basePromptText + header + extractedDoc.text;
+    }
+    return basePromptText;
+  }, [basePromptText, extractedDoc, includeExtractedInPrompt, language]);
 
   // Mode 1 Live Validation
   const liveValidation = useMemo(() => {
@@ -237,17 +260,81 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
     setIsEditingKey(false);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result;
-      if (typeof text === 'string') {
-        setLectureContent(text);
+  const handleProcessDocument = async (file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (!['pdf', 'txt', 'md'].includes(ext || '')) {
+      setDocExtractionError(
+        isArabic
+          ? 'يرجى اختيار ملف مدعوم: PDF أو TXT أو Markdown (.pdf, .txt, .md)'
+          : 'Please select a supported file: PDF, TXT, or Markdown (.pdf, .txt, .md)'
+      );
+      return;
+    }
+
+    setIsExtractingDoc(true);
+    setDocExtractionError(null);
+
+    try {
+      const result = await extractDocumentContent(file);
+      if (!result.text || !result.text.trim()) {
+        throw new Error(
+          isArabic
+            ? 'لم يتم العثور على نصوص قابلة للاستخراج في هذا الملف (تأكد من أنه ليس مجرد صور ممسوحة ضوئياً بدون نصوص).'
+            : 'No selectable text found in this file (it may be a scanned image-only PDF).'
+        );
       }
-    };
-    reader.readAsText(file);
+
+      setExtractedDoc(result);
+
+      // Auto-set title from file name if user hasn't typed one
+      if (!lectureTitle.trim()) {
+        const cleanName = file.name
+          .replace(/\.[^/.]+$/, '')
+          .replace(/[-_]+/g, ' ')
+          .trim();
+        setLectureTitle(cleanName);
+      }
+
+      // Populate Mode 2 lecture content
+      setLectureContent(result.text);
+      if (agentError) setAgentError(null);
+    } catch (err: any) {
+      console.error('Document extraction error:', err);
+      setDocExtractionError(
+        err.message || (isArabic ? 'فشل استخراج محتوى الملف' : 'Failed to extract file content')
+      );
+    } finally {
+      setIsExtractingDoc(false);
+    }
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleProcessDocument(file);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingFile(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      handleProcessDocument(file);
+    }
   };
 
   const handleAgentGenerate = async () => {
@@ -423,6 +510,130 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
         {/* Modal Scrollable Body */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+          {/* Document Import Dropzone (.pdf, .txt, .md) */}
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`p-4 rounded-xl border transition-all text-start relative overflow-hidden ${
+              isDraggingFile
+                ? 'border-zinc-950 dark:border-zinc-100 bg-zinc-100/90 dark:bg-zinc-800/80 ring-2 ring-zinc-950/10 dark:ring-white/10'
+                : extractedDoc
+                ? 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50'
+                : 'border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/40 dark:bg-zinc-900/30 hover:border-zinc-400 dark:hover:border-zinc-600'
+            }`}
+          >
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileInputChange}
+              accept=".pdf,.txt,.md"
+              className="hidden"
+            />
+
+            {isExtractingDoc ? (
+              <div className="py-4 text-center space-y-2">
+                <Loader2 className="w-6 h-6 animate-spin mx-auto text-zinc-900 dark:text-zinc-100" />
+                <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  {isArabic ? 'جاري استخراج وقراءة نصوص الملف محلياً...' : 'Extracting document text client-side...'}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {isArabic ? 'يتم استخراج جميع الصفحات داخل متصفحك مباشرة عبر pdf.js' : 'Extracted across all pages completely in-browser via pdf.js'}
+                </p>
+              </div>
+            ) : extractedDoc ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center text-xs font-bold shrink-0">
+                    {extractedDoc.fileType.toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p dir="auto" className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                        {extractedDoc.fileName}
+                      </p>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 shrink-0">
+                        {isArabic ? '✓ جاهز' : '✓ Ready'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      <span>📄 {extractedDoc.numPages} {isArabic ? (extractedDoc.numPages === 1 ? 'صفحة' : 'صفحات') : (extractedDoc.numPages === 1 ? 'page' : 'pages')}</span>
+                      <span>•</span>
+                      <span className="font-mono">{extractedDoc.characterCount.toLocaleString()} {isArabic ? 'حرف' : 'chars'}</span>
+                      {studioMode === 'bridge' && (
+                        <>
+                          <span>•</span>
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer text-zinc-700 dark:text-zinc-300 font-medium">
+                            <input
+                              type="checkbox"
+                              checked={includeExtractedInPrompt}
+                              onChange={e => setIncludeExtractedInPrompt(e.target.checked)}
+                              className="rounded border-zinc-300 text-zinc-900 focus:ring-0 cursor-pointer w-3.5 h-3.5"
+                            />
+                            <span>{isArabic ? 'تضمين المحتوى في البرومبت المنسوخ' : 'Include text in copied prompt'}</span>
+                          </label>
+                        </>
+                      )}
+                      {studioMode === 'agent' && (
+                        <>
+                          <span>•</span>
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                            {isArabic ? 'تمت تعبئة النص في حقل المحتوى أدناه' : 'Populated in content box below'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn-tactile-secondary px-2.5 py-1 text-xs font-semibold rounded-lg cursor-pointer"
+                  >
+                    {isArabic ? 'تغيير الملف' : 'Change File'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExtractedDoc(null);
+                      setLectureContent('');
+                    }}
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                    title={isArabic ? 'إزالة الملف' : 'Remove file'}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="py-3 text-center cursor-pointer group"
+              >
+                <Upload className="w-6 h-6 text-zinc-400 dark:text-zinc-500 mx-auto group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors" />
+                <p className="text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 mt-1.5">
+                  {isArabic
+                    ? 'اسحب وأفلت ملف المحاضرة (PDF, TXT, MD) هنا أو اضغط للاختيار'
+                    : 'Drop lecture file here (PDF, TXT, MD) or click to browse'}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  {isArabic
+                    ? 'يتم استخراج جميع النصوص والصفحات فورياً في المتصفح وتعبئة البرومبت والاختبار تلقائياً'
+                    : 'Extracts full text across all pages client-side and auto-populates the prompt'}
+                </p>
+              </div>
+            )}
+
+            {docExtractionError && (
+              <div className="mt-3 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2 animate-fade-in">
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span>{docExtractionError}</span>
+              </div>
+            )}
+          </div>
+
           {studioMode === 'bridge' ? (
             /* ==================================================== */
             /* C. MODE 1 VIEW: Smart Prompt Bridge (NO Black Box!)   */
@@ -671,25 +882,25 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
               {/* Lecture Content Input Box */}
               <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    {isArabic ? 'نص المحاضرة أو الملاحظات' : 'Lecture Content or Slides Text'}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                      {isArabic ? 'نص المحاضرة أو الملاحظات' : 'Lecture Content or Slides Text'}
+                    </h3>
+                    {lectureContent.trim().length > 0 && (
+                      <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                        ({lectureContent.trim().length.toLocaleString()} {isArabic ? 'حرف' : 'chars'})
+                      </span>
+                    )}
+                  </div>
 
                   <div className="flex items-center gap-1.5">
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={handleFileUpload}
-                      accept=".txt,.md"
-                      className="hidden"
-                    />
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer text-zinc-700 dark:text-zinc-300"
                     >
                       <Upload className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
-                      <span>{isArabic ? 'رفع ملف (txt/md)' : 'Upload File'}</span>
+                      <span>{isArabic ? 'رفع ملف (PDF, TXT, MD)' : 'Upload (PDF, TXT, MD)'}</span>
                     </button>
 
                     <button
