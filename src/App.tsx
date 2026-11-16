@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Subject, Quiz } from './types/quiz';
-import { storageService } from './services/storage';
+import { storageService, setActiveUserId } from './services/storage';
 import { isSupabaseConfigured, initSupabaseRealtime } from './services/supabaseClient';
 import { Navbar } from './components/Navbar';
 import { Sidebar, MainNavTab } from './components/Sidebar';
@@ -26,6 +26,16 @@ export function App() {
   const [language, setLanguage] = useState<'ar' | 'en'>('ar');
   const [currentView, setCurrentView] = useState<AppView>('home');
   const [libraryInitialFilter, setLibraryInitialFilter] = useState<'all' | 'mistakes'>('all');
+
+  // Synchronously initialize active user id before loading subjects
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const cached = authService.getCachedUser();
+    if (cached?.id) {
+      setActiveUserId(cached.id);
+    }
+    return cached;
+  });
+
   const [subjects, setSubjects] = useState<Subject[]>(() => storageService.getSubjects());
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
@@ -42,7 +52,6 @@ export function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [user, setUser] = useState<AuthUser | null>(() => authService.getCachedUser());
   const [isAuthChecking, setIsAuthChecking] = useState(() => !authService.getCachedUser());
   const [summaryQuiz, setSummaryQuiz] = useState<Quiz | null>(null);
 
@@ -50,7 +59,11 @@ export function App() {
   useEffect(() => {
     authService.getCurrentUser().then(u => {
       if (u) {
+        setActiveUserId(u.id);
         setUser(u);
+        setSubjects(storageService.getSubjects());
+      } else {
+        setActiveUserId(null);
       }
       setIsAuthChecking(false);
     }).catch(() => {
@@ -58,12 +71,17 @@ export function App() {
     });
 
     const unsubscribe = authService.onAuthStateChange(u => {
-      setUser(u);
-      setIsAuthChecking(false);
       if (u) {
+        setActiveUserId(u.id);
+        setUser(u);
+        setIsAuthChecking(false);
         storageService.pullFromSupabase().then(() => {
           setSubjects(storageService.getSubjects());
         });
+      } else {
+        setActiveUserId(null);
+        setUser(null);
+        setIsAuthChecking(false);
       }
     });
 
@@ -73,8 +91,11 @@ export function App() {
   const handleSignOut = async () => {
     await authService.signOut();
     storageService.clearUserData();
+    setActiveUserId(null);
     setUser(null);
-    setSubjects(storageService.getSubjects());
+    setSelectedSubject(null);
+    setActiveQuiz(null);
+    setSubjects([]);
   };
 
   // Update HTML dir and lang attributes on language change
@@ -251,6 +272,7 @@ export function App() {
     return (
       <AuthPage
         onSuccess={(loggedInUser) => {
+          setActiveUserId(loggedInUser.id);
           setUser(loggedInUser);
           storageService.pullFromSupabase().then(() => {
             handleRefreshSubjects();
@@ -436,6 +458,7 @@ export function App() {
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onSuccess={(u) => {
+          setActiveUserId(u.id);
           setUser(u);
           storageService.pullFromSupabase().then(() => {
             handleRefreshSubjects();

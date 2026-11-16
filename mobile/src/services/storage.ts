@@ -13,6 +13,7 @@ import {
   insertAttemptInSupabase,
   upsertMistakeInSupabase,
   deleteMistakeFromSupabase,
+  fetchMistakesFromSupabase,
 } from './supabase';
 import { autoMatchIcon } from './iconService';
 
@@ -362,6 +363,12 @@ export async function pullLatestFromSupabase(): Promise<{ ok: boolean; message: 
     const remoteAttempts = await fetchAttemptsFromSupabase();
     if (remoteAttempts !== null) {
       await AsyncStorage.setItem(getStorageKey('attempts'), JSON.stringify(remoteAttempts));
+    }
+
+    // 5. Fetch mistakes
+    const remoteMistakes = await fetchMistakesFromSupabase();
+    if (remoteMistakes !== null) {
+      await AsyncStorage.setItem(getStorageKey('mistakes'), JSON.stringify(remoteMistakes));
     }
 
     lastSyncTime = Date.now();

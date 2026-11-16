@@ -105,12 +105,14 @@ export async function fetchCoursesFromSupabase(): Promise<Subject[] | null> {
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    let query = client.from('courses').select('*').order('created_at', { ascending: false });
-    if (user) {
-      query = query.eq('user_id', user.id);
+    if (!user) {
+      return [];
     }
-
-    const { data, error } = await query;
+    const { data, error } = await client
+      .from('courses')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
 
     if (error || !data) {
       console.warn('Failed to fetch courses from Supabase:', error);
@@ -178,10 +180,15 @@ export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    let query = client.from('lectures').select('*').order('created_at', { ascending: false });
-    if (user) {
-      query = query.eq('user_id', user.id);
+    if (!user) {
+      return [];
     }
+    let query = client
+      .from('lectures')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
     if (courseId) {
       query = query.eq('course_id', courseId);
     }
@@ -421,10 +428,15 @@ export async function fetchAttemptsFromSupabase(quizId?: string): Promise<QuizAt
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    let query = client.from('quiz_attempts').select('*').order('timestamp', { ascending: false });
-    if (user) {
-      query = query.eq('user_id', user.id);
+    if (!user) {
+      return [];
     }
+    let query = client
+      .from('quiz_attempts')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('timestamp', { ascending: false });
+
     if (quizId) {
       query = query.eq('quiz_id', quizId);
     }
@@ -454,12 +466,15 @@ export async function fetchTasksFromSupabase(): Promise<StudyTask[] | null> {
 
   try {
     const user = (await client.auth.getUser()).data.user;
-    let query = client.from('study_tasks').select('*').order('created_at', { ascending: true });
-    if (user) {
-      query = query.eq('user_id', user.id);
+    if (!user) {
+      return [];
     }
+    const { data, error } = await client
+      .from('study_tasks')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true });
 
-    const { data, error } = await query;
     if (error || !data) return null;
 
     return data.map(row => ({

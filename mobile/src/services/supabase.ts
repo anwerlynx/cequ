@@ -32,16 +32,14 @@ export async function checkSupabaseConnection(): Promise<boolean> {
 export async function fetchCoursesFromSupabase(): Promise<Subject[] | null> {
   try {
     const user = (await supabase.auth.getUser()).data.user;
-    let query = supabase
+    if (!user) return [];
+
+    const { data, error } = await supabase
       .from('courses')
       .select('*')
+      .eq('user_id', user.id)
       .order('created_at', { ascending: false });
 
-    if (user) {
-      query = query.eq('user_id', user.id);
-    }
-
-    const { data, error } = await query;
     if (error || !data) return null;
 
     return data.map(row => ({
@@ -96,10 +94,14 @@ export async function deleteCourseFromSupabase(id: string): Promise<boolean> {
 export async function fetchLecturesFromSupabase(courseId?: string): Promise<Quiz[] | null> {
   try {
     const user = (await supabase.auth.getUser()).data.user;
-    let query = supabase.from('lectures').select('*').order('created_at', { ascending: false });
-    if (user) {
-      query = query.eq('user_id', user.id);
-    }
+    if (!user) return [];
+
+    let query = supabase
+      .from('lectures')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
     if (courseId) {
       query = query.eq('course_id', courseId);
     }
@@ -263,14 +265,14 @@ export async function insertAttemptInSupabase(att: QuizAttempt): Promise<boolean
 export async function fetchAttemptsFromSupabase(quizId?: string): Promise<QuizAttempt[] | null> {
   try {
     const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return [];
+
     let query = supabase
       .from('quiz_attempts')
       .select('*')
+      .eq('user_id', user.id)
       .order('timestamp', { ascending: false });
 
-    if (user) {
-      query = query.eq('user_id', user.id);
-    }
     if (quizId) {
       query = query.eq('quiz_id', quizId);
     }
@@ -339,11 +341,14 @@ export async function deleteMistakeFromSupabase(mistakeId: string): Promise<bool
 export async function fetchMistakesFromSupabase(): Promise<any[] | null> {
   try {
     const user = (await supabase.auth.getUser()).data.user;
-    let query = supabase.from('mistakes').select('*').order('created_at', { ascending: false });
-    if (user) {
-      query = query.eq('user_id', user.id);
-    }
-    const { data, error } = await query;
+    if (!user) return [];
+
+    const { data, error } = await supabase
+      .from('mistakes')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
     if (error || !data) return null;
     return data;
   } catch {
