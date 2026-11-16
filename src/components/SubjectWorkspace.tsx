@@ -10,7 +10,8 @@ import {
   MoreVertical,
   Play,
   Code2,
-  Layers
+  Layers,
+  Share2
 } from 'lucide-react';
 import type { Subject, Quiz, QuizAttempt } from '../types/quiz';
 import { storageService } from '../services/storage';
@@ -19,6 +20,7 @@ import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { DynamicIcon } from '../services/iconService';
 import { SmartCodeModal } from './SmartCodeModal';
 import { MixedExamModal } from './MixedExamModal';
+import { ShareQuizModal } from './ShareQuizModal';
 
 interface SubjectWorkspaceProps {
   subject: Subject;
@@ -64,6 +66,9 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
   // Mixed Exam Modal State
   const [isMixedExamOpen, setIsMixedExamOpen] = useState(false);
+
+  // Share Exam Modal State
+  const [sharingQuiz, setSharingQuiz] = useState<Quiz | null>(null);
 
   const stats = storageService.getSubjectStats(subject.id);
 
@@ -386,6 +391,15 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                       </span>
                     </button>
 
+                    {/* Share Exam Button */}
+                    <button
+                      onClick={() => setSharingQuiz(quiz)}
+                      className="w-8.5 h-8.5 flex items-center justify-center rounded-lg text-zinc-400 hover:text-[#00bcff] hover:bg-sky-50 dark:hover:bg-sky-950/30 transition-colors cursor-pointer"
+                      title={isArabic ? 'مشاركة الامتحان عبر رابط أو كود' : 'Share Exam via Link or Code'}
+                    >
+                      <Share2 className="w-4 h-4" />
+                    </button>
+
                     {/* Context Menu Trigger */}
                     <button
                       onClick={(e) => handleOpenLectureContextMenu(quiz, e)}
@@ -493,6 +507,11 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                   onClick: () => onViewSummary(contextMenuState.quiz!),
                 },
                 {
+                  label: isArabic ? 'مشاركة الامتحان (رابط)' : 'Share Exam Link',
+                  icon: <Share2 className="w-3.5 h-3.5 text-[#00bcff]" />,
+                  onClick: () => setSharingQuiz(contextMenuState.quiz!),
+                },
+                {
                   label: isArabic ? 'عرض البرومبت الذكي (Smart Code)' : 'View Smart Prompt / Code',
                   icon: <Code2 className="w-3.5 h-3.5 text-[#00bcff]" />,
                   onClick: () => setSmartCodeQuiz(contextMenuState.quiz!),
@@ -535,6 +554,17 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
         onStartMixedQuiz={(mixed, timeLimit) => onStartQuiz(mixed, undefined, true, timeLimit)}
         isArabic={isArabic}
       />
+
+      {/* Share Quiz Modal */}
+      {sharingQuiz && (
+        <ShareQuizModal
+          isOpen={!!sharingQuiz}
+          subject={subject}
+          quiz={sharingQuiz}
+          onClose={() => setSharingQuiz(null)}
+          isArabic={isArabic}
+        />
+      )}
     </div>
   );
 };

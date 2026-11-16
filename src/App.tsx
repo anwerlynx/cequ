@@ -13,6 +13,7 @@ import { CreateSubjectModal } from './components/CreateSubjectModal';
 import { LectureSummaryModal } from './components/LectureSummaryModal';
 import { SearchModal } from './components/SearchModal';
 import { SupabaseModal } from './components/SupabaseModal';
+import { ImportSharedModal } from './components/ImportSharedModal';
 import { AuthModal } from './components/auth/AuthModal';
 import { AuthPage } from './components/auth/AuthPage';
 import { CequLogo } from './components/CequLogo';
@@ -52,6 +53,13 @@ export function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isImportSharedOpen, setIsImportSharedOpen] = useState(false);
+  const [pendingShareCode, setPendingShareCode] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('share') || params.get('code') || params.get('quiz');
+    return code ? code.trim() : null;
+  });
   const [isAuthChecking, setIsAuthChecking] = useState(() => !authService.getCachedUser());
   const [summaryQuiz, setSummaryQuiz] = useState<Quiz | null>(null);
 
@@ -242,6 +250,36 @@ export function App() {
     handleRefreshSubjects();
   };
 
+  // Open Import Modal automatically when a share link is opened by a logged-in user
+  useEffect(() => {
+    if (pendingShareCode && user) {
+      setIsImportSharedOpen(true);
+    }
+  }, [pendingShareCode, user]);
+
+  const handleImportSuccess = (importedSubject: Subject, importedQuiz: Quiz, startImmediately = false) => {
+    handleRefreshSubjects();
+    setSelectedSubject(importedSubject);
+
+    // Clean URL query without reloading
+    try {
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, cleanUrl);
+      setPendingShareCode(null);
+    } catch {}
+
+    if (startImmediately) {
+      setActiveQuiz(importedQuiz);
+      setFilterQuestionIds(undefined);
+      setInitialShuffle(false);
+      setInitialTimeLimitMinutes(undefined);
+      setCurrentView('quiz');
+    } else {
+      setActiveQuiz(null);
+      setCurrentView('subject');
+    }
+  };
+
   const handleSelectNav = (tab: MainNavTab) => {
     if (tab === 'home') {
       handleNavigateHome();
@@ -280,6 +318,7 @@ export function App() {
         }}
         language={language}
         onToggleLanguage={toggleLanguage}
+        pendingShareCode={pendingShareCode}
       />
     );
   }
@@ -300,6 +339,7 @@ export function App() {
           selectedSubjectId={selectedSubject?.id}
           onSelectSubject={handleSelectSubject}
           onOpenCreateSubject={() => setIsCreateSubjectOpen(true)}
+          onOpenImportShared={() => setIsImportSharedOpen(true)}
           onOpenSearch={() => setIsSearchOpen(true)}
           onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
           onRefreshSubjects={handleRefreshSubjects}
@@ -334,6 +374,7 @@ export function App() {
               currentView={currentView}
               onNavigateHome={handleNavigateHome}
               onOpenCreateSubject={() => setIsCreateSubjectOpen(true)}
+              onOpenImportShared={() => setIsImportSharedOpen(true)}
               onOpenSearch={() => setIsSearchOpen(true)}
               onToggleMobileMenu={() => setIsMobileDrawerOpen(prev => !prev)}
               language={language}
@@ -464,6 +505,17 @@ export function App() {
             handleRefreshSubjects();
           });
         }}
+        isArabic={isArabic}
+      />
+
+      <ImportSharedModal
+        isOpen={isImportSharedOpen}
+        onClose={() => {
+          setIsImportSharedOpen(false);
+          setPendingShareCode(null);
+        }}
+        initialCode={pendingShareCode || undefined}
+        onImportSuccess={handleImportSuccess}
         isArabic={isArabic}
       />
     </div>

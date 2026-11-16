@@ -22,9 +22,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Shuffle
+  Shuffle,
+  Share2
 } from 'lucide-react';
-import type { Quiz, LectureNoteItem, LectureAttachment, LectureNoteTag, Flashcard } from '../types/quiz';
+import type { Quiz, LectureNoteItem, LectureAttachment, LectureNoteTag, Flashcard, Subject } from '../types/quiz';
 import { storageService } from '../services/storage';
 import { compressImage, extractImageFile } from '../services/imageCompression';
 import { uploadLectureAttachment, deleteLectureAttachmentFromStorage, isSupabaseConfigured } from '../services/supabaseClient';
@@ -38,6 +39,7 @@ import {
   SpacedRepetitionRating
 } from '../services/spacedRepetition';
 import { SmartCodeModal } from './SmartCodeModal';
+import { ShareQuizModal } from './ShareQuizModal';
 
 interface LectureSummaryModalProps {
   quiz: Quiz | null;
@@ -255,6 +257,20 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
   const [currentQuiz, setCurrentQuiz] = useState<Quiz | null>(initialQuiz);
   const [copied, setCopied] = useState(false);
   const [showSmartCode, setShowSmartCode] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
+
+  const parentSubject: Subject | null = useMemo(() => {
+    if (!initialQuiz) return null;
+    return storageService.getSubjects().find(s => s.id === initialQuiz.subjectId) || {
+      id: initialQuiz.subjectId,
+      title: 'المادة',
+      color: '#4F46E5',
+      icon: 'BookOpen',
+      description: '',
+      createdAt: 0,
+      updatedAt: 0,
+    };
+  }, [initialQuiz]);
 
   // Summary Edit state
   const [isEditingSummary, setIsEditingSummary] = useState(false);
@@ -664,6 +680,16 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+            {/* Share Exam Button */}
+            <button
+              onClick={() => setIsShareOpen(true)}
+              className="btn-tactile-secondary h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              title={appIsArabic ? 'مشاركة هذا الامتحان برابط أو كود' : 'Share this Exam via Link'}
+            >
+              <Share2 className="w-3.5 h-3.5 text-[#00bcff]" />
+              <span className="hidden sm:inline">{appIsArabic ? 'مشاركة' : 'Share'}</span>
+            </button>
+
             <button
               onClick={() => setShowSmartCode(true)}
               className="btn-tactile-secondary h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
@@ -1628,6 +1654,17 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
         onClose={() => setShowSmartCode(false)}
         isArabic={appIsArabic}
       />
+
+      {/* Share Quiz Modal */}
+      {isShareOpen && currentQuiz && parentSubject && (
+        <ShareQuizModal
+          isOpen={isShareOpen}
+          subject={parentSubject}
+          quiz={currentQuiz}
+          onClose={() => setIsShareOpen(false)}
+          isArabic={appIsArabic}
+        />
+      )}
     </div>
   );
 };

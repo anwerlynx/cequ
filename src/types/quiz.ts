@@ -105,3 +105,27 @@ export interface StudyTask {
   timeEstimatedMinutes: number;
 }
 
+export interface SharedLecture {
+  id: string;
+  share_code: string;
+  author_id?: string;
+  author_email?: string;
+  course_title: string;
+  course_color: string;
+  course_icon: string;
+  course_description?: string;
+  lecture_title: string;
+  lecture_summary: string;
+  tldr_points: string[];
+  custom_notes: LectureNoteItem[];
+  attachments: LectureAttachment[];
+  flashcards: Flashcard[];
+  questions: Question[];
+  difficulty: Difficulty;
+  language: Language;
+  views_count?: number;
+  imports_count?: number;
+  created_at?: string;
+}
+
+

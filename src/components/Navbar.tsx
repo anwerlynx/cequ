@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, Plus, Home, Search, Menu, LogIn, LogOut, Sun, Moon } from 'lucide-react';
+import { Globe, Plus, Home, Search, Menu, LogIn, LogOut, Sun, Moon, Download } from 'lucide-react';
 import { CequLogo } from './CequLogo';
 import type { AuthUser } from '../services/authService';
 
@@ -7,6 +7,7 @@ interface NavbarProps {
   currentView: string;
   onNavigateHome: () => void;
   onOpenCreateSubject: () => void;
+  onOpenImportShared?: () => void;
   onOpenSearch?: () => void;
   onToggleMobileMenu?: () => void;
   language: 'en' | 'ar';
@@ -22,6 +23,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentView,
   onNavigateHome,
   onOpenCreateSubject,
+  onOpenImportShared,
   onOpenSearch,
   onToggleMobileMenu,
   language,
@@ -97,6 +99,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Plus className="w-3.5 h-3.5" />
             <span>{isArabic ? 'مادة' : 'New'}</span>
           </button>
+
+          {/* Import Shared Exam Button */}
+          {onOpenImportShared && (
+            <button
+              onClick={onOpenImportShared}
+              className="h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+              title={isArabic ? 'استيراد امتحان مشترك (كود أو رابط)' : 'Import Shared Exam'}
+            >
+              <Download className="w-3.5 h-3.5 text-[#00bcff]" />
+              <span className="hidden sm:inline">{isArabic ? 'استيراد' : 'Import'}</span>
+            </button>
+          )}
 
           {/* Theme Toggle Button */}
           {onToggleTheme && (

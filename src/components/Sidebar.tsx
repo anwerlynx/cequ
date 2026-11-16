@@ -13,7 +13,8 @@ import {
   LogIn,
   LogOut,
   Sun,
-  Moon
+  Moon,
+  Download
 } from 'lucide-react';
 import { Subject } from '../types/quiz';
 import { CequLogo } from './CequLogo';
@@ -34,6 +35,7 @@ interface SidebarProps {
   selectedSubjectId?: string;
   onSelectSubject: (subject: Subject) => void;
   onOpenCreateSubject: () => void;
+  onOpenImportShared?: () => void;
   onOpenSearch: () => void;
   onOpenSupabaseModal?: () => void;
   onRefreshSubjects?: () => void;
@@ -57,6 +59,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   selectedSubjectId,
   onSelectSubject,
   onOpenCreateSubject,
+  onOpenImportShared,
   onOpenSearch,
   onOpenSupabaseModal,
   onRefreshSubjects,
@@ -282,17 +285,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {isArabic ? 'المواد الدراسية' : 'Courses & Subjects'}
               </span>
 
-              <button
-                onClick={() => {
-                  onOpenCreateSubject();
-                  if (isMobile) onCloseMobile?.();
-                }}
-                className="inline-flex items-center gap-1 p-1 rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium transition-colors cursor-pointer"
-                title={isArabic ? 'إضافة مادة' : 'New Subject'}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{isArabic ? 'جديد' : 'New'}</span>
-              </button>
+              <div className="flex items-center gap-1">
+                {onOpenImportShared && (
+                  <button
+                    onClick={() => {
+                      onOpenImportShared();
+                      if (isMobile) onCloseMobile?.();
+                    }}
+                    className="inline-flex items-center gap-1 p-1 rounded-md text-zinc-400 hover:text-[#00bcff] hover:bg-sky-50 dark:hover:bg-sky-950/30 text-[11px] font-medium transition-colors cursor-pointer"
+                    title={isArabic ? 'استيراد امتحان مشترك' : 'Import Shared Exam'}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{isArabic ? 'استيراد' : 'Import'}</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    onOpenCreateSubject();
+                    if (isMobile) onCloseMobile?.();
+                  }}
+                  className="inline-flex items-center gap-1 p-1 rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium transition-colors cursor-pointer"
+                  title={isArabic ? 'إضافة مادة' : 'New Subject'}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isArabic ? 'جديد' : 'New'}</span>
+                </button>
+              </div>
             </div>
           )}
 

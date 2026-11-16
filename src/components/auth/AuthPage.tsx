@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, AlertCircle, Loader2, LogIn, UserPlus, Globe } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AlertCircle, Loader2, LogIn, UserPlus, Globe, Sparkles } from 'lucide-react';
 import { CequLogo } from '../CequLogo';
 import { authService, AuthUser } from '../../services/authService';
 
@@ -7,6 +7,7 @@ interface AuthPageProps {
   onSuccess: (user: AuthUser) => void;
   language: 'en' | 'ar';
   onToggleLanguage: () => void;
+  pendingShareCode?: string | null;
 }
 
 type AuthTab = 'signin' | 'signup';
@@ -15,6 +16,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onSuccess,
   language,
   onToggleLanguage,
+  pendingShareCode,
 }) => {
   const isArabic = language === 'ar';
   const [tab, setTab] = useState<AuthTab>('signin');
@@ -133,6 +135,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             ? 'احفظ محاضراتك وملخصاتك واختباراتك وادخل من أي جهاز وشاركها مع أصدقائك.'
             : 'Access your lecture notebooks, generated quizzes, and study planner across all your devices.'}
         </p>
+
+        {/* Pending Shared Exam Invitation Banner */}
+        {pendingShareCode && (
+          <div className="w-full mb-5 p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-start text-xs text-sky-300 flex items-start gap-2.5 shadow-sm">
+            <Sparkles className="w-4 h-4 text-[#00bcff] shrink-0 mt-0.5" />
+            <div className="leading-relaxed">
+              <span className="font-semibold block text-white text-[11px] uppercase tracking-wider mb-0.5">
+                {isArabic ? 'دعوة لمشاركة امتحان' : 'Shared Exam Invitation'}
+              </span>
+              <span>
+                {isArabic
+                  ? `لقد تلقيت رابط امتحان (${pendingShareCode})! سجّل الدخول أو أنشئ حسابك لاستيراده تلقائياً إلى موادك.`
+                  : `You received exam (${pendingShareCode})! Sign in or register to import it automatically.`}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Segmented Mode Switcher (2 Tabs: Sign In | Sign Up) */}
         <div className="grid grid-cols-2 gap-1 w-full bg-zinc-900/90 p-1 rounded-xl border border-zinc-800 mb-6">
