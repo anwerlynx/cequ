@@ -56,7 +56,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   const [lectureTitle, setLectureTitle] = useState('');
   const [numQuestions, setNumQuestions] = useState<5 | 10 | 15 | 20>(10);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
-  const [language, setLanguage] = useState<'ar' | 'en'>(isArabic ? 'ar' : 'en');
+  const [language, setLanguage] = useState<'ar' | 'en'>('en');
 
   // Mode 1: Bridge State
   const [copied, setCopied] = useState(false);
@@ -82,11 +82,6 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Sync language with isArabic when parent changes
-  useEffect(() => {
-    setLanguage(isArabic ? 'ar' : 'en');
-  }, [isArabic]);
-
   // Re-generate Prompt string when config changes
   const promptConfig: PromptConfig = useMemo(() => ({
     numQuestions,
@@ -102,13 +97,11 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
   const promptText = useMemo(() => {
     if (extractedDoc && includeExtractedInPrompt && extractedDoc.text) {
-      const header = language === 'ar'
-        ? `\n\n=========================================\n📄 محتوى ملف المحاضرة المرفق (${extractedDoc.fileName} - ${extractedDoc.numPages} صفحة):\n=========================================\n\n`
-        : `\n\n=========================================\n📄 ATTACHED LECTURE CONTENT (${extractedDoc.fileName} - ${extractedDoc.numPages} pages):\n=========================================\n\n`;
+      const header = `\n\n=========================================\n📄 ATTACHED LECTURE CONTENT (${extractedDoc.fileName} - ${extractedDoc.numPages} pages):\n=========================================\n\n`;
       return basePromptText + header + extractedDoc.text;
     }
     return basePromptText;
-  }, [basePromptText, extractedDoc, includeExtractedInPrompt, language]);
+  }, [basePromptText, extractedDoc, includeExtractedInPrompt]);
 
   // Mode 1 Live Validation
   const liveValidation = useMemo(() => {

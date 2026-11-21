@@ -14,47 +14,26 @@ export interface ParseResult {
 
 export function generateSmartPrompt(config: PromptConfig, subjectTitle?: string): string {
   const isArabic = config.language === 'ar';
+  const difficultyStr =
+    config.difficulty === 'easy'
+      ? 'Beginner / Easy'
+      : config.difficulty === 'hard'
+      ? 'Advanced / Hard'
+      : 'Intermediate / Balanced';
 
-  if (isArabic) {
-    return `أنت أستاذ جامعي ومصمم اختبارات ذكي متخصص في [${subjectTitle || 'المادة الدراسية'}].
+  const outputLanguageInstruction = isArabic
+    ? 'in Arabic (while preserving all essential English technical terminology, standard acronyms, and formulas accurately in parentheses)'
+    : 'in academic English';
 
-المهمة:
-حلل محتوى المحاضرة وقدم:
-1. ملخصاً علمياً شاملاً ومنسقاً للمحاضرة بنقاط واضحة.
-2. اختباراً تفاعلياً من ${config.numQuestions} أسئلة MCQ بمستوى صعوبة [${config.difficulty === 'easy' ? 'سهل' : config.difficulty === 'hard' ? 'صعب' : 'متوسط'}].
-
-قواعد الإخراج (STRICT JSON ONLY):
-- الرد يجب أن يكون فقط كتلة JSON محاطة بـ \`\`\`json ... \`\`\`
-- كل سؤال يحتوي 4 خيارات واضحة.
-- تحديد \`correct_index\` كرقم بين 0 و 3.
-- شرح علمي في حقل \`explanation\`.
-
-الصيغة المطلوبة (JSON Schema):
-\`\`\`json
-{
-  "quiz_title": "عنوان المحاضرة أو الاختبار",
-  "lecture_summary": "ملخص تفصيلي للمحاضرة بالتنسيق النقطي والعناوين",
-  "questions": [
-    {
-      "question_text": "نص السؤال الدقيق؟",
-      "options": ["خيار 1", "خيار 2", "خيار 3", "خيار 4"],
-      "correct_index": 0,
-      "explanation": "شرح علمي يوضح سبب صحة هذا الخيار واستبعاد الخيارات الأخرى."
-    }
-  ]
-}
-\`\`\``;
-  }
-
-  return `You are an expert professor and assessment designer specializing in [${subjectTitle || 'Subject Area'}].
+  return `You are a distinguished university professor and assessment designer specializing in [${subjectTitle || 'Subject Area'}].
 
 Your Task:
-Analyze the lecture notes and provide:
-1. A structured markdown summary with bullet takeaways.
-2. An assessment of ${config.numQuestions} MCQs at [${config.difficulty.toUpperCase()}] difficulty level.
+Analyze the provided lecture notes and generate:
+1. A structured Markdown lecture summary with bullet takeaways ${outputLanguageInstruction}.
+2. An assessment of ${config.numQuestions} MCQs at [${difficultyStr}] difficulty level ${outputLanguageInstruction}.
 
 Strict Output Rules (JSON ONLY):
-- Response MUST be valid JSON wrapped in \`\`\`json ... \`\`\`.
+- Response MUST be strictly valid JSON wrapped in \`\`\`json ... \`\`\`.
 - Exactly 4 distinct options per question.
 - \`correct_index\` must be an integer (0, 1, 2, or 3).
 - Educational explanation in the \`explanation\` field.

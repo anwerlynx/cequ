@@ -32,7 +32,7 @@ export const SmartCodeModal: React.FC<SmartCodeModalProps> = ({
     const config = {
       numQuestions: (Math.min(20, Math.max(5, quiz.questions.length)) as any) || 10,
       difficulty: quiz.difficulty || 'medium',
-      language: quiz.language || 'ar',
+      language: quiz.language || 'en',
       includeExplanations: true,
     };
     return generateSmartPrompt(config, subject?.title || quiz.title);

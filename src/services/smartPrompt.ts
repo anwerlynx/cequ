@@ -13,76 +13,30 @@ export interface ParseResult {
 
 export function generateSmartPrompt(config: PromptConfig, subjectTitle?: string): string {
   const isArabic = config.language === 'ar';
-  const difficultyLabelAr = config.difficulty === 'easy' ? 'سهل للمبتدئين' : config.difficulty === 'hard' ? 'متقدم وصعب (يقيس الفهم العميق والتحليل)' : 'متوسط متوازن';
-  const difficultyLabelEn = config.difficulty === 'easy' ? 'Beginner / Fundamental' : config.difficulty === 'hard' ? 'Advanced / Analytical (Testing deep conceptual mastery)' : 'Intermediate / Balanced';
+  const difficultyLabelEn =
+    config.difficulty === 'easy'
+      ? 'Beginner / Fundamental'
+      : config.difficulty === 'hard'
+      ? 'Advanced / Analytical (Testing deep conceptual mastery)'
+      : 'Intermediate / Balanced';
 
-  if (isArabic) {
-    return `أنت أستاذ جامعي ومصمم اختبارات وبطاقات استذكار تعليمية ذكية متخصص في [${subjectTitle || 'المادة الدراسية'}].
+  const outputLanguageInstruction = isArabic
+    ? 'in Arabic (while preserving all essential English technical terminology, standard acronyms, and formulas accurately in parentheses)'
+    : 'in academic English';
 
-المهمة المطلوبة:
-سأزودك بنص أو محتوى لمحاضرة دراسية (أو موضوع علمي). المطلوب منك قراءته وتحليله بدقة ثم تنفيذ الخطوات الثلاث التالية:
-1. إعداد **ملخص شامل ومنظم للمحاضرة (Markdown)**:
-   - تقسيم المحتوى إلى عناوين فرعية واضحة (## و ###).
-   - استخدام النقاط المركزة (- أو *) لشرح المفاهيم الرئيسية.
-   - الحفاظ على المصطلحات التقنية والإنجليزية الهامة بين قوسين مثل: (Process Control Block - PCB).
-   - إبراز القوانين أو الملاحظات الهامة في صناديق ملاحظات (> ملحوظة: ...).
-2. إنشاء اختبار تفاعلي دقيق يتكون من **${config.numQuestions} أسئلة اختيار من متعدد (MCQ)** بمستوى صعوبة **[${difficultyLabelAr}]** باللغة العربية.
-3. إنشاء **8 إلى 12 بطاقة استذكار تعليمية عالية القيمة (Flashcards)** للمفاهيم والقوانين والمصطلحات الجوهرية لتدعيم التكرار المتباعد (Spaced Repetition):
-   - كل بطاقة تحتوي على \`front\` (السؤال أو المصطلح أو المفهوم)، \`back\` (الشرح المركز أو الإجابة النموذجية أو التعريف)، و \`term_en\` (المصطلح التقني الإنجليزي المقابل).
-
-⚠️ قواعد وشروط الإخراج الصارمة (STRICT JSON ONLY):
-- يجب أن تكون الإجابة بصيغة JSON نقية فقط محاطة بكتلة كود \`\`\`json ... \`\`\`.
-- كل سؤال يجب أن يحتوي على 4 خيارات واضحة، منطقية وغير مكررة.
-- تحديد \`correct_index\` كرقم صحيح يمثل مؤشر الإجابة الصحيحة (0 للخيار الأول، 1 للثاني، 2 للثالث، 3 للرابع).
-${config.includeExplanations ? '- كتابة تفسير علمي دقيق وشامل في حقل `explanation` يوضح سبب صحة الإجابة ولماذا تم استبعاد الخيارات الأخرى.' : '- وضع شرح موجز في حقل `explanation`.'}
-- تجنب تماماً أي مقدمات ترحيبية أو تعليقات خارج كتلة الـ JSON.
-
-الصيغة المطلوبة (JSON Schema):
-\`\`\`json
-{
-  "quiz_title": "عنوان موجز ودقيق للمحاضرة",
-  "lecture_summary": "ملخص شامل ومنسق للمحاضرة باستخدام عناوين Markdown والنقاط والمصطلحات التقنية",
-  "questions": [
-    {
-      "question_text": "نص السؤال التعليمي الدقيق؟",
-      "options": [
-        "الخيار أ",
-        "الخيار ب",
-        "الخيار ج",
-        "الخيار د"
-      ],
-      "correct_index": 0,
-      "explanation": "شرح علمي مفصل يوضح سبب صحة هذا الخيار واستبعاد الخيارات الأخرى."
-    }
-  ],
-  "flashcards": [
-    {
-      "front": "ما هو المفهوم الأساسي أو القانون الجوهري؟",
-      "back": "شرح مركز ودقيق يوضح التعريف، آلية العمل، أو الفائدة العملية.",
-      "term_en": "Technical English Term"
-    }
-  ]
-}
-\`\`\`
-
----
-محتوى أو نص المحاضرة المراد تلخيصه وتوليد الاختبار والبطاقات منه:
-[ألصق نص أو مذكرات المحاضرة هنا]`;
-  }
-
-  // English Prompt
+  // Base prompt structure is standardized in English for maximum AI model adherence and valid JSON formatting
   return `You are a distinguished university professor and assessment designer specializing in [${subjectTitle || 'Subject Area'}].
 
 Your Task:
 I will provide you with lecture notes, slides, or textbook excerpts. Please analyze the material thoroughly and execute the following three steps:
-1. Formulate a **comprehensive, structured lecture summary (Markdown)**:
+1. Formulate a **comprehensive, structured lecture summary (Markdown)** ${outputLanguageInstruction}:
    - Organize content under clear hierarchical headers (## and ###).
    - Use bullet points (- or *) for core concepts, mechanisms, and key takeaways.
    - Retain technical terminology, standard acronyms, and formulas accurately.
    - Highlight high-yield exam insights using blockquotes (> Key takeaway: ...).
-2. Generate a high-quality pedagogical assessment of **${config.numQuestions} multiple-choice questions (MCQs)** at **[${difficultyLabelEn}]** difficulty level in academic English.
+2. Generate a high-quality pedagogical assessment of **${config.numQuestions} multiple-choice questions (MCQs)** at **[${difficultyLabelEn}]** difficulty level ${outputLanguageInstruction}.
 3. Formulate **8 to 12 high-yield, bilingual/technical flashcards** capturing core terminology, definitions, formulas, and relationships for Spaced Repetition (SM-2):
-   - Each card features \`front\` (concept, prompt, or term), \`back\` (concise, high-yield explanation or definition), and optional \`term_en\`.
+   - Each card features \`front\` (concept, prompt, or term ${isArabic ? 'in Arabic or English' : ''}), \`back\` (concise, high-yield explanation or definition ${isArabic ? 'in Arabic' : ''}), and optional \`term_en\` (the corresponding technical English term).
 
 ⚠️ STRICT OUTPUT RULES (VALID JSON ONLY):
 - Output MUST be strictly valid JSON enclosed within a single \`\`\`json ... \`\`\` code block.

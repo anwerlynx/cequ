@@ -60,7 +60,7 @@ export function SmartPromptModal({
   // Prompt configuration
   const [numQuestions, setNumQuestions] = useState<5 | 10 | 15 | 20>(5);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
-  const [language, setLanguage] = useState<Language>('ar');
+  const [language, setLanguage] = useState<Language>('en');
   const [copied, setCopied] = useState(false);
   const [pickedFile, setPickedFile] = useState<{ name: string; size?: number } | null>(null);
 
