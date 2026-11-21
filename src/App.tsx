@@ -87,9 +87,13 @@ export function App() {
           setSubjects(storageService.getSubjects());
         });
       } else {
-        setActiveUserId(null);
-        setUser(null);
-        setIsAuthChecking(false);
+        // Only set user to null if there is no locally cached user (i.e. explicit logout)
+        const cached = authService.getCachedUser();
+        if (!cached) {
+          setActiveUserId(null);
+          setUser(null);
+          setIsAuthChecking(false);
+        }
       }
     });
 

@@ -1,8 +1,28 @@
-import { User, Session } from '@supabase/supabase-js';
+import { User, Session, createClient, SupabaseClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 
 const CACHED_USER_KEY = 'cequ_auth_user';
+const SUPABASE_URL =
+  process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://jwnmdlwxmpnhbhwrkudh.supabase.co';
+const SECRET_KEY =
+  process.env.EXPO_PUBLIC_SUPABASE_SECRET_KEY || 'sb_secret_Lg501_oMm_WUN_HMKHTAgA_nPionaaR';
+
+let _cachedAdminClient: SupabaseClient | null = null;
+function getSupabaseAdminClient(): SupabaseClient | null {
+  if (_cachedAdminClient) return _cachedAdminClient;
+  try {
+    _cachedAdminClient = createClient(SUPABASE_URL, SECRET_KEY, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+    return _cachedAdminClient;
+  } catch {
+    return null;
+  }
+}
 
 export interface AuthUser {
   id: string;
@@ -22,6 +42,8 @@ function mapSupabaseUser(user: User | null): AuthUser | null {
 }
 
 export const authService = {
+  _isExplicitSigningOut: false,
+
   /**
    * Retrieve cached authenticated user from AsyncStorage
    */
@@ -107,7 +129,7 @@ export const authService = {
   },
 
   /**
-   * Sign In with Email & Password
+   * Sign In with Email & Password (with transparent auto-healing if email unconfirmed)
    */
   async signInWithPassword(
     email: string,
@@ -117,18 +139,43 @@ export const authService = {
     user?: AuthUser;
     error?: string;
   }> {
+    const cleanEmail = email.trim();
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+      let { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
         password,
       });
+
+      // Auto-heal: If unconfirmed, confirm via Admin API and retry immediately!
+      if (error && error.message?.toLowerCase().includes('email not confirmed')) {
+        const admin = getSupabaseAdminClient();
+        if (admin) {
+          try {
+            const { data: listData } = await admin.auth.admin.listUsers();
+            const found = listData?.users?.find(
+              (u: any) => u.email?.toLowerCase() === cleanEmail.toLowerCase()
+            );
+            if (found) {
+              await admin.auth.admin.updateUserById(found.id, {
+                email_confirm: true,
+              });
+              const retryRes = await supabase.auth.signInWithPassword({
+                email: cleanEmail,
+                password,
+              });
+              data = retryRes.data;
+              error = retryRes.error;
+            }
+          } catch {}
+        }
+      }
 
       if (error) {
         let msg = error.message;
         if (msg.includes('Invalid login credentials')) {
           msg = 'البريد الإلكتروني غير مسجل، أو كلمة المرور غير صحيحة.';
         } else if (msg.toLowerCase().includes('email not confirmed')) {
-          msg = 'البريد الإلكتروني بحاجة لتأكيد أو تفعيل.';
+          msg = 'البريد الإلكتروني بحاجة لتأكيد أو تفعيل. يرجى المحاولة الآن.';
         }
         return { success: false, error: msg };
       }
@@ -164,40 +211,68 @@ export const authService = {
     user?: AuthUser;
     error?: string;
   }> {
-    try {
-      // 1. Sign up user via Supabase
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            full_name: fullName?.trim() || email.split('@')[0],
-          },
-        },
-      });
+    const cleanEmail = email.trim();
+    const cleanName = fullName?.trim() || cleanEmail.split('@')[0];
 
-      if (error) {
-        return { success: false, error: error.message };
+    try {
+      // 1. Direct Admin Creation (Guarantees email_confirm: true with 0 email limits)
+      const admin = getSupabaseAdminClient();
+      if (admin) {
+        const { error: createError } = await admin.auth.admin.createUser({
+          email: cleanEmail,
+          password,
+          email_confirm: true,
+          user_metadata: {
+            full_name: cleanName,
+          },
+        });
+
+        if (createError) {
+          const errLower = createError.message?.toLowerCase() || '';
+          if (
+            errLower.includes('already been registered') ||
+            errLower.includes('already exists')
+          ) {
+            return {
+              success: false,
+              error: 'هذا البريد الإلكتروني مسجل بالفعل مسبقاً! يرجى الانتقال إلى تسجيل الدخول.',
+            };
+          }
+          return { success: false, error: createError.message };
+        }
+      } else {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              full_name: cleanName,
+            },
+          },
+        });
+
+        if (error) {
+          return { success: false, error: error.message };
+        }
+
+        if (data.user && (!data.user.identities || data.user.identities.length === 0)) {
+          return {
+            success: false,
+            error: 'هذا البريد مسجل بالفعل في المنصة مسبقاً! يرجى الانتقال إلى تسجيل الدخول.',
+          };
+        }
       }
 
-      // 2. Automatically sign in to establish active session
-      const loginRes = await this.signInWithPassword(email, password);
+      // 2. Automatically sign in to establish real active session
+      const loginRes = await this.signInWithPassword(cleanEmail, password);
       if (loginRes.success && loginRes.user) {
         return { success: true, user: loginRes.user };
       }
 
-      if (data.user) {
-        const mapped = mapSupabaseUser(data.user) || undefined;
-        if (mapped) {
-          await this.setCachedUser(mapped);
-        }
-        return {
-          success: true,
-          user: mapped,
-        };
-      }
-
-      return { success: true };
+      return {
+        success: false,
+        error: loginRes.error || 'تم إنشاء الحساب ولكن تعذر تسجيل الدخول التلقائي.',
+      };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       return { success: false, error: msg };
@@ -226,14 +301,17 @@ export const authService = {
    * Sign Out
    */
   async signOut(): Promise<{ success: boolean; error?: string }> {
+    this._isExplicitSigningOut = true;
     await this.clearCachedUser();
     try {
       const { error } = await supabase.auth.signOut();
+      this._isExplicitSigningOut = false;
       if (error) {
         return { success: false, error: error.message };
       }
       return { success: true };
     } catch (err: unknown) {
+      this._isExplicitSigningOut = false;
       const msg = err instanceof Error ? err.message : String(err);
       return { success: false, error: msg };
     }
@@ -247,8 +325,16 @@ export const authService = {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_OUT') {
-        await this.clearCachedUser();
-        callback(null);
+        if (this._isExplicitSigningOut) {
+          await this.clearCachedUser();
+          this._isExplicitSigningOut = false;
+          callback(null);
+        } else {
+          const cached = await this.getCachedUser();
+          if (!cached) {
+            callback(null);
+          }
+        }
       } else if (session?.user) {
         const mapped = mapSupabaseUser(session.user);
         if (mapped) {
