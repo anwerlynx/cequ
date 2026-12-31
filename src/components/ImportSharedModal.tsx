@@ -241,8 +241,13 @@ export const ImportSharedModal: React.FC<ImportSharedModalProps> = ({
                 {/* Stats row */}
                 <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-zinc-200/60 dark:border-zinc-800/80 text-[11px]">
                   <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-medium text-zinc-700 dark:text-zinc-300">
-                    📝 {sharedLecture.questions?.length || 0} {isArabic ? 'أسئلة اختيار من متعدد' : 'Questions'}
+                    📝 {sharedLecture.questions?.length || 0} {isArabic ? 'سؤال' : 'Questions'}
                   </span>
+                  {sharedLecture.share_type === 'subject' && sharedLecture.lectures_payload && (
+                    <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-medium text-zinc-700 dark:text-zinc-300">
+                      📚 {sharedLecture.lectures_payload.length} {isArabic ? 'محاضرات' : 'Lectures'}
+                    </span>
+                  )}
                   {sharedLecture.flashcards && sharedLecture.flashcards.length > 0 && (
                     <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-medium text-zinc-700 dark:text-zinc-300">
                       🃏 {sharedLecture.flashcards.length} {isArabic ? 'بطاقة استذكار' : 'Flashcards'}

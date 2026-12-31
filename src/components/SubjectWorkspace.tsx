@@ -21,6 +21,7 @@ import { DynamicIcon } from '../services/iconService';
 import { SmartCodeModal } from './SmartCodeModal';
 import { MixedExamModal } from './MixedExamModal';
 import { ShareQuizModal } from './ShareQuizModal';
+import { ShareSubjectModal } from './ShareSubjectModal';
 
 interface SubjectWorkspaceProps {
   subject: Subject;
@@ -69,6 +70,9 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
   // Share Exam Modal State
   const [sharingQuiz, setSharingQuiz] = useState<Quiz | null>(null);
+
+  // Share Entire Subject Modal State
+  const [isShareSubjectOpen, setIsShareSubjectOpen] = useState(false);
 
   const stats = storageService.getSubjectStats(subject.id);
 
@@ -192,6 +196,17 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                 {stats.avgMastery}%
               </span>
             </div>
+          )}
+
+          {quizzes.length >= 1 && stats.totalQuestions > 0 && (
+            <button
+              onClick={() => setIsShareSubjectOpen(true)}
+              className="btn-tactile-secondary h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 md:flex-none"
+              title={isArabic ? 'مشاركة المادة بالكامل وجميع أسئلتها' : 'Share entire subject and all its questions'}
+            >
+              <Share2 className="w-3.5 h-3.5 text-[#00bcff]" />
+              <span>{isArabic ? 'مشاركة المادة' : 'Share Subject'}</span>
+            </button>
           )}
 
           {quizzes.length >= 2 && (
@@ -565,6 +580,15 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
           isArabic={isArabic}
         />
       )}
+
+      {/* Share Entire Subject Modal */}
+      <ShareSubjectModal
+        isOpen={isShareSubjectOpen}
+        onClose={() => setIsShareSubjectOpen(false)}
+        subject={subject}
+        quizzes={quizzes}
+        isArabic={isArabic}
+      />
     </div>
   );
 };

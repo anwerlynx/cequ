@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Subject, Quiz } from './types/quiz';
+import { Subject, Quiz, SharedLecture } from './types/quiz';
 import { storageService, setActiveUserId } from './services/storage';
+import { fetchSharedLecture } from './services/shareService';
 import { isSupabaseConfigured, initSupabaseRealtime } from './services/supabaseClient';
 import { Navbar } from './components/Navbar';
 import { Sidebar, MainNavTab } from './components/Sidebar';
@@ -14,6 +15,7 @@ import { LectureSummaryModal } from './components/LectureSummaryModal';
 import { SearchModal } from './components/SearchModal';
 import { SupabaseModal } from './components/SupabaseModal';
 import { ImportSharedModal } from './components/ImportSharedModal';
+import { SharedSubjectExamView } from './components/SharedSubjectExamView';
 import { AuthModal } from './components/auth/AuthModal';
 import { AuthPage } from './components/auth/AuthPage';
 import { CequLogo } from './components/CequLogo';
@@ -61,6 +63,12 @@ export function App() {
     return code ? code.trim() : null;
   });
   const [isAuthChecking, setIsAuthChecking] = useState(() => !authService.getCachedUser());
+  const [sharedGuestExam, setSharedGuestExam] = useState<SharedLecture | null>(null);
+  const [isCheckingShareLink, setIsCheckingShareLink] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return !!(params.get('share') || params.get('code') || params.get('quiz'));
+  });
   const [summaryQuiz, setSummaryQuiz] = useState<Quiz | null>(null);
 
   // Load and listen to user auth state
@@ -254,12 +262,44 @@ export function App() {
     handleRefreshSubjects();
   };
 
-  // Open Import Modal automatically when a share link is opened by a logged-in user
+  // Check pendingShareCode for guest-accessible (require_auth === false) shared exams
   useEffect(() => {
-    if (pendingShareCode && user) {
+    if (!pendingShareCode) {
+      setIsCheckingShareLink(false);
+      setSharedGuestExam(null);
+      return;
+    }
+
+    let isMounted = true;
+    setIsCheckingShareLink(true);
+
+    fetchSharedLecture(pendingShareCode)
+      .then(data => {
+        if (!isMounted) return;
+        if (data && data.require_auth === false) {
+          setSharedGuestExam(data);
+        } else {
+          setSharedGuestExam(null);
+        }
+        setIsCheckingShareLink(false);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setSharedGuestExam(null);
+        setIsCheckingShareLink(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [pendingShareCode]);
+
+  // Open Import Modal automatically when a share link requiring auth is opened by a logged-in user
+  useEffect(() => {
+    if (pendingShareCode && user && !isCheckingShareLink && !sharedGuestExam) {
       setIsImportSharedOpen(true);
     }
-  }, [pendingShareCode, user]);
+  }, [pendingShareCode, user, isCheckingShareLink, sharedGuestExam]);
 
   const handleImportSuccess = (importedSubject: Subject, importedQuiz: Quiz, startImmediately = false) => {
     handleRefreshSubjects();
@@ -297,8 +337,8 @@ export function App() {
 
   const isArabic = language === 'ar';
 
-  // 1. Initial Auth Verification Screen (Dark high-craft splash)
-  if (isAuthChecking) {
+  // 1. Initial Auth / Share Link Verification Screen (Dark high-craft splash)
+  if (isCheckingShareLink || isAuthChecking) {
     return (
       <div className="min-h-screen bg-[#09090b] flex flex-col items-center justify-center p-4">
         <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center p-3 shadow-2xl mb-4 animate-pulse">
@@ -306,6 +346,17 @@ export function App() {
         </div>
         <div className="w-5 h-5 border-2 border-sky-500/30 border-t-[#00bcff] rounded-full animate-spin" />
       </div>
+    );
+  }
+
+  // 1.5 Direct Guest Exam View (no registration/account required, name-only)
+  if (sharedGuestExam) {
+    return (
+      <SharedSubjectExamView
+        shared={sharedGuestExam}
+        language={language}
+        onToggleLanguage={toggleLanguage}
+      />
     );
   }
 

@@ -105,6 +105,16 @@ export interface StudyTask {
   timeEstimatedMinutes: number;
 }
 
+export interface SharedLecturePayloadItem {
+  title: string;
+  lecture_summary: string;
+  tldr_points: string[];
+  flashcards: Flashcard[];
+  questions: Question[];
+  difficulty: Difficulty;
+  language: Language;
+}
+
 export interface SharedLecture {
   id: string;
   share_code: string;
@@ -123,9 +133,13 @@ export interface SharedLecture {
   questions: Question[];
   difficulty: Difficulty;
   language: Language;
+  share_type?: 'lecture' | 'subject';
+  require_auth?: boolean;
+  lectures_payload?: SharedLecturePayloadItem[];
   views_count?: number;
   imports_count?: number;
   created_at?: string;
 }
+
 
 

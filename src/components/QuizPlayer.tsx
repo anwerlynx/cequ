@@ -17,6 +17,7 @@ import {
 import confetti from 'canvas-confetti';
 import type { Quiz, Question, UserAnswer, QuizAttempt, FeedbackMode } from '../types/quiz';
 import { storageService } from '../services/storage';
+import { saveGuestAttempt } from '../services/shareService';
 
 interface QuizPlayerProps {
   quiz: Quiz;
@@ -24,6 +25,9 @@ interface QuizPlayerProps {
   initialMode?: FeedbackMode;
   initialShuffle?: boolean;
   initialTimeLimitMinutes?: number;
+  guestMode?: boolean;
+  guestName?: string;
+  shareCode?: string;
   onExit: () => void;
   onViewSummary: (quiz: Quiz) => void;
   isArabic: boolean;
@@ -35,6 +39,9 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   initialMode,
   initialShuffle = false,
   initialTimeLimitMinutes,
+  guestMode = false,
+  guestName,
+  shareCode,
   onExit,
   onViewSummary,
   isArabic: appIsArabic,
@@ -204,7 +211,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
     const missedIds = finalAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
 
-    const attempt = storageService.saveAttempt({
+    const attemptData = {
       quizId: quiz.id,
       totalQuestions,
       score: correctCount,
@@ -214,7 +221,27 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       missedQuestionIds: missedIds,
       timeExpired: false,
       timeLimitMinutes: timeLimitMinutes > 0 ? timeLimitMinutes : undefined,
-    });
+    };
+
+    const attempt: QuizAttempt = guestMode
+      ? {
+          ...attemptData,
+          id: `guest-att-${Date.now().toString(36)}`,
+          timestamp: Date.now(),
+        }
+      : storageService.saveAttempt(attemptData);
+
+    if (guestMode && shareCode) {
+      saveGuestAttempt({
+        shareCode,
+        guestName: guestName || 'Guest',
+        totalQuestions,
+        score: correctCount,
+        accuracy,
+        timeSpentSeconds: secondsElapsed,
+        userAnswers: finalAnswers,
+      }).catch(() => {});
+    }
 
     setUserAnswers(finalAnswers);
     setCompletedAttempt(attempt);
@@ -225,7 +252,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       }
     } catch {}
-  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes]);
+  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode]);
 
   // Instant Mode: Proceed to next question or complete
   const handleNextInstantQuestion = useCallback(() => {
@@ -234,7 +261,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
       const missedIds = userAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
 
-      const attempt = storageService.saveAttempt({
+      const attemptData = {
         quizId: quiz.id,
         totalQuestions,
         score: correctCount,
@@ -244,7 +271,27 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         missedQuestionIds: missedIds,
         timeExpired: false,
         timeLimitMinutes: timeLimitMinutes > 0 ? timeLimitMinutes : undefined,
-      });
+      };
+
+      const attempt: QuizAttempt = guestMode
+        ? {
+            ...attemptData,
+            id: `guest-att-${Date.now().toString(36)}`,
+            timestamp: Date.now(),
+          }
+        : storageService.saveAttempt(attemptData);
+
+      if (guestMode && shareCode) {
+        saveGuestAttempt({
+          shareCode,
+          guestName: guestName || 'Guest',
+          totalQuestions,
+          score: correctCount,
+          accuracy,
+          timeSpentSeconds: secondsElapsed,
+          userAnswers,
+        }).catch(() => {});
+      }
 
       setCompletedAttempt(attempt);
       setIsCompleted(true);
@@ -259,7 +306,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       setSelectedOption(null);
       setIsAnswerSubmitted(false);
     }
-  }, [isLastQuestion, userAnswers, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes]);
+  }, [isLastQuestion, userAnswers, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode]);
 
   // Countdown Timer: Auto-submit when time runs out (00:00)
   const handleTimeExpiredAutoSubmit = useCallback(() => {
@@ -293,7 +340,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
     const missedIds = finalAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
 
-    const attempt = storageService.saveAttempt({
+    const attemptData = {
       quizId: quiz.id,
       totalQuestions,
       score: correctCount,
@@ -303,7 +350,27 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       missedQuestionIds: missedIds,
       timeExpired: true,
       timeLimitMinutes,
-    });
+    };
+
+    const attempt: QuizAttempt = guestMode
+      ? {
+          ...attemptData,
+          id: `guest-att-${Date.now().toString(36)}`,
+          timestamp: Date.now(),
+        }
+      : storageService.saveAttempt(attemptData);
+
+    if (guestMode && shareCode) {
+      saveGuestAttempt({
+        shareCode,
+        guestName: guestName || 'Guest',
+        totalQuestions,
+        score: correctCount,
+        accuracy,
+        timeSpentSeconds: timeLimitMinutes * 60,
+        userAnswers: finalAnswers,
+      }).catch(() => {});
+    }
 
     setUserAnswers(finalAnswers);
     setCompletedAttempt(attempt);
@@ -317,6 +384,9 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     totalQuestions,
     quiz.id,
     timeLimitMinutes,
+    guestMode,
+    guestName,
+    shareCode,
   ]);
 
   // Effect: Auto-submit quiz when countdown hits 00:00
@@ -451,12 +521,23 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               className="btn-tactile-secondary flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
             >
               <ArrowLeft className={`w-3.5 h-3.5 ${appIsArabic ? 'rotate-180' : ''}`} />
-              <span>{appIsArabic ? 'الخروج إلى المادة' : 'Back to Course'}</span>
+              <span>
+                {guestMode
+                  ? (appIsArabic ? 'العودة' : 'Back')
+                  : (appIsArabic ? 'الخروج إلى المادة' : 'Back to Course')}
+              </span>
             </button>
 
-            <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/60 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
-              {appIsArabic ? 'نتيجة الاختبار' : 'Quiz Results'}
-            </span>
+            <div className="flex items-center gap-2">
+              {guestMode && guestName && (
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-[#00bcff]/10 border border-[#00bcff]/20 text-[#00bcff]">
+                  {guestName}
+                </span>
+              )}
+              <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/60 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
+                {appIsArabic ? 'نتيجة الاختبار' : 'Quiz Results'}
+              </span>
+            </div>
           </div>
         </header>
 
@@ -553,13 +634,15 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 <span>{appIsArabic ? 'إعادة (عشوائي)' : 'Retake (Shuffle)'}</span>
               </button>
 
-              <button
-                onClick={() => onViewSummary(quiz)}
-                className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg text-xs font-medium cursor-pointer flex-1 sm:flex-none"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
-                <span>{appIsArabic ? 'الملخص' : 'Notes'}</span>
-              </button>
+              {!guestMode && (
+                <button
+                  onClick={() => onViewSummary(quiz)}
+                  className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg text-xs font-medium cursor-pointer flex-1 sm:flex-none"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                  <span>{appIsArabic ? 'الملخص' : 'Notes'}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -703,6 +786,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               />
             </div>
             <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
+              {guestMode && guestName && (
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#00bcff]/10 text-[#00bcff]">
+                  {guestName}
+                </span>
+              )}
               <span>
                 {quizIsArabic
                   ? `السؤال ${currentIndex + 1} من ${totalQuestions}`
@@ -809,13 +897,15 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             </button>
 
             {/* Read Lecture Summary */}
-            <button
-              onClick={() => onViewSummary(quiz)}
-              className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
-              title={quizIsArabic ? 'ملخص المحاضرة' : 'Lecture Summary'}
-            >
-              <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
-            </button>
+            {!guestMode && (
+              <button
+                onClick={() => onViewSummary(quiz)}
+                className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
+                title={quizIsArabic ? 'ملخص المحاضرة' : 'Lecture Summary'}
+              >
+                <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
+              </button>
+            )}
           </div>
         </div>
       </header>
