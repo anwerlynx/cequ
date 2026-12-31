@@ -28,6 +28,7 @@ interface QuizPlayerProps {
   guestMode?: boolean;
   guestName?: string;
   shareCode?: string;
+  onGuestAttemptSaved?: (attempt: QuizAttempt) => void;
   onExit: () => void;
   onViewSummary: (quiz: Quiz) => void;
   isArabic: boolean;
@@ -42,6 +43,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   guestMode = false,
   guestName,
   shareCode,
+  onGuestAttemptSaved,
   onExit,
   onViewSummary,
   isArabic: appIsArabic,
@@ -231,16 +233,19 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         }
       : storageService.saveAttempt(attemptData);
 
-    if (guestMode && shareCode) {
-      saveGuestAttempt({
-        shareCode,
-        guestName: guestName || 'Guest',
-        totalQuestions,
-        score: correctCount,
-        accuracy,
-        timeSpentSeconds: secondsElapsed,
-        userAnswers: finalAnswers,
-      }).catch(() => {});
+    if (guestMode) {
+      onGuestAttemptSaved?.(attempt);
+      if (shareCode) {
+        saveGuestAttempt({
+          shareCode,
+          guestName: guestName || 'Guest',
+          totalQuestions,
+          score: correctCount,
+          accuracy,
+          timeSpentSeconds: secondsElapsed,
+          userAnswers: finalAnswers,
+        }).catch(() => {});
+      }
     }
 
     setUserAnswers(finalAnswers);
@@ -252,7 +257,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       }
     } catch {}
-  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode]);
+  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode, onGuestAttemptSaved]);
 
   // Instant Mode: Proceed to next question or complete
   const handleNextInstantQuestion = useCallback(() => {
@@ -281,16 +286,19 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           }
         : storageService.saveAttempt(attemptData);
 
-      if (guestMode && shareCode) {
-        saveGuestAttempt({
-          shareCode,
-          guestName: guestName || 'Guest',
-          totalQuestions,
-          score: correctCount,
-          accuracy,
-          timeSpentSeconds: secondsElapsed,
-          userAnswers,
-        }).catch(() => {});
+      if (guestMode) {
+        onGuestAttemptSaved?.(attempt);
+        if (shareCode) {
+          saveGuestAttempt({
+            shareCode,
+            guestName: guestName || 'Guest',
+            totalQuestions,
+            score: correctCount,
+            accuracy,
+            timeSpentSeconds: secondsElapsed,
+            userAnswers,
+          }).catch(() => {});
+        }
       }
 
       setCompletedAttempt(attempt);
@@ -306,7 +314,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       setSelectedOption(null);
       setIsAnswerSubmitted(false);
     }
-  }, [isLastQuestion, userAnswers, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode]);
+  }, [isLastQuestion, userAnswers, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode, onGuestAttemptSaved]);
 
   // Countdown Timer: Auto-submit when time runs out (00:00)
   const handleTimeExpiredAutoSubmit = useCallback(() => {
@@ -360,16 +368,19 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         }
       : storageService.saveAttempt(attemptData);
 
-    if (guestMode && shareCode) {
-      saveGuestAttempt({
-        shareCode,
-        guestName: guestName || 'Guest',
-        totalQuestions,
-        score: correctCount,
-        accuracy,
-        timeSpentSeconds: timeLimitMinutes * 60,
-        userAnswers: finalAnswers,
-      }).catch(() => {});
+    if (guestMode) {
+      onGuestAttemptSaved?.(attempt);
+      if (shareCode) {
+        saveGuestAttempt({
+          shareCode,
+          guestName: guestName || 'Guest',
+          totalQuestions,
+          score: correctCount,
+          accuracy,
+          timeSpentSeconds: timeLimitMinutes * 60,
+          userAnswers: finalAnswers,
+        }).catch(() => {});
+      }
     }
 
     setUserAnswers(finalAnswers);
@@ -387,6 +398,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     guestMode,
     guestName,
     shareCode,
+    onGuestAttemptSaved,
   ]);
 
   // Effect: Auto-submit quiz when countdown hits 00:00
