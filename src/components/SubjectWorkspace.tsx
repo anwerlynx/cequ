@@ -207,8 +207,8 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
       </div>
 
       {/* Subject Header Banner */}
-      <div className="p-4 sm:p-6 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5">
-        <div className="flex items-center gap-3 sm:gap-3.5 flex-1">
+      <div className="p-4 sm:p-6 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-5">
+        <div className="flex items-center gap-3 sm:gap-3.5 flex-1 min-w-0">
           <div
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 font-bold text-base shadow-xs"
             style={{ backgroundColor: subject.color || '#18181b' }}
@@ -216,7 +216,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
             <DynamicIcon name={subject.icon} className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-white" />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-0.5">
               <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                 {isArabic ? 'مادة دراسية' : 'Course Workspace'}
@@ -227,14 +227,14 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
               </span>
             </div>
 
-            <h1 dir="auto" className="text-lg sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+            <h1 dir="auto" className="text-lg sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight break-words">
               {subject.title}
             </h1>
           </div>
         </div>
 
         {/* Header Right Actions */}
-        <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto flex-wrap">
+        <div className="flex items-center justify-between lg:justify-end gap-2.5 w-full lg:w-auto flex-wrap">
           {stats.totalQuizzes > 0 && (
             <div
               className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-start"
@@ -297,9 +297,9 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
           <button
             onClick={onOpenSmartPrompt}
-            className="btn-tactile-primary h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 md:flex-none"
+            className="btn-tactile-primary min-h-9 sm:min-h-10 py-1.5 px-3.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer flex-1 md:flex-none whitespace-nowrap"
           >
-            <Zap className="w-3.5 h-3.5 text-zinc-300" />
+            <Zap className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
             <span>{isArabic ? 'اختبار ذكي عبر البرومبت' : 'Smart Prompt Quiz'}</span>
           </button>
         </div>
@@ -394,7 +394,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                 <div
                   key={quiz.id}
                   onContextMenu={(e) => handleOpenLectureContextMenu(quiz, e)}
-                  className="group p-3.5 sm:p-5 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4"
+                  className="group p-3.5 sm:p-5 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:shadow-md transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4"
                 >
                   <div className="flex-1 min-w-0">
                     {/* Ordered Lecture Tag & Metadata */}
@@ -496,14 +496,14 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                         </p>
                       </div>
                     ) : (
-                      <h3 dir="auto" className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 text-start truncate">
+                      <h3 dir="auto" className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 text-start line-clamp-2">
                         {quiz.title}
                       </h3>
                     )}
                   </div>
 
                   {/* Actions Buttons with Tactile Classes */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap w-full md:w-auto pt-2.5 md:pt-0 border-t border-zinc-100 dark:border-zinc-800 md:border-0 justify-end">
+                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full lg:w-auto pt-2.5 lg:pt-0 border-t border-zinc-100 dark:border-zinc-800 lg:border-0 justify-end">
                     {/* Open Notebook */}
                     <button
                       onClick={() => onViewSummary(quiz)}

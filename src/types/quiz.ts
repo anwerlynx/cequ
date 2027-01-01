@@ -54,9 +54,12 @@ export interface DrawingStroke {
   points: StrokePoint[];
 }
 
+export type QuestionType = 'mcq' | 'true_false' | 'mixed';
+
 export interface Question {
   id: string;
   question_text: string;
+  question_type?: 'mcq' | 'true_false';
   options: string[];
   correct_index: number;
   explanation: string;
@@ -153,6 +156,7 @@ export interface PromptConfig {
   language: Language;
   includeExplanations: boolean;
   keywordColor?: string;
+  questionType?: QuestionType;
 }
 
 export type DayOfWeek = 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';

@@ -188,7 +188,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {!isMobile ? (
             <button
               onClick={onToggleCollapsed}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors hidden md:block cursor-pointer"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors hidden lg:block cursor-pointer"
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {collapsed ? (
@@ -489,24 +489,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* 1. Desktop Persistent Sidebar */}
       <aside
-        className={`fixed top-0 bottom-0 z-40 bg-white dark:bg-[#09090b] border-e border-zinc-200/80 dark:border-zinc-800 transition-all duration-300 hidden md:flex flex-col justify-between ${
+        className={`fixed top-0 bottom-0 z-40 bg-white dark:bg-[#09090b] border-e border-zinc-200/80 dark:border-zinc-800 transition-all duration-300 hidden lg:flex flex-col justify-between ${
           isArabic ? 'right-0' : 'left-0'
         } ${isCollapsed ? 'w-20' : 'w-64'}`}
       >
         {renderSidebarBody(isCollapsed, false)}
       </aside>
 
-      {/* 2. Mobile Drawer Backdrop */}
+      {/* 2. Mobile & Tablet Drawer Backdrop */}
       {isMobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-xs md:hidden animate-fade-in"
+          className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-xs lg:hidden animate-fade-in"
         />
       )}
 
-      {/* 3. Mobile Slide-Over Drawer */}
+      {/* 3. Mobile & Tablet Slide-Over Drawer */}
       <aside
-        className={`fixed top-0 bottom-0 z-50 bg-white dark:bg-[#09090b] border-e border-zinc-200/80 dark:border-zinc-800 transition-transform duration-300 ease-in-out flex flex-col justify-between w-72 max-w-[85vw] md:hidden shadow-2xl ${
+        className={`fixed top-0 bottom-0 z-50 bg-white dark:bg-[#09090b] border-e border-zinc-200/80 dark:border-zinc-800 transition-transform duration-300 ease-in-out flex flex-col justify-between w-72 max-w-[85vw] lg:hidden shadow-2xl ${
           isArabic ? 'right-0' : 'left-0'
         } ${
           isMobileOpen

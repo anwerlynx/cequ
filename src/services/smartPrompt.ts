@@ -25,40 +25,44 @@ export function generateSmartPrompt(config: PromptConfig, subjectTitle?: string)
     : 'in academic English';
 
   const kwColor = (config.keywordColor || '#f59e0b').trim();
+  const qType = config.questionType || 'mcq';
+  const tfOptions = isArabic ? '["صح", "خطأ"]' : '["True", "False"]';
 
-  // Base prompt structure is standardized in English for maximum AI model adherence and valid JSON formatting
-  return `You are a distinguished university professor and assessment designer specializing in [${subjectTitle || 'Subject Area'}].
+  const assessmentTypeInstruction =
+    qType === 'true_false'
+      ? `**${config.numQuestions} True/False questions (EXACTLY 2 options only per question)**`
+      : qType === 'mixed'
+      ? `**${config.numQuestions} questions mixing Multiple-Choice (MCQs) and True/False questions**`
+      : `**${config.numQuestions} multiple-choice questions (MCQs)**`;
 
-Your Task:
-I will provide you with lecture notes, slides, or textbook excerpts. Please analyze the material thoroughly and execute the following three steps:
-1. Formulate a **comprehensive, structured lecture summary (Markdown)** ${outputLanguageInstruction}:
-   - Organize content under clear hierarchical headers (## and ###).
-   - Use bullet points (- or *) for core concepts, mechanisms, and key takeaways.
-   - Retain technical terminology, standard acronyms, and formulas accurately.
-   - Highlight high-yield exam insights using blockquotes (> Key takeaway: ...).
-2. Generate a high-quality pedagogical assessment of **${config.numQuestions} multiple-choice questions (MCQs)** at **[${difficultyLabelEn}]** difficulty level ${outputLanguageInstruction}.
-3. Formulate **8 to 12 high-yield, bilingual/technical flashcards** capturing core terminology, definitions, formulas, and relationships for Spaced Repetition (SM-2):
-   - Each card features \`front\` (concept, prompt, or term ${isArabic ? 'in Arabic or English' : ''}), \`back\` (concise, high-yield explanation or definition ${isArabic ? 'in Arabic' : ''}), and optional \`term_en\` (the corresponding technical English term).
+  const optionsRules =
+    qType === 'true_false'
+      ? `- EVERY question MUST be a True/False question with \`"question_type": "true_false"\` and EXACTLY 2 options ONLY: ${tfOptions}. NEVER output 4 options.
+- \`correct_index\` must be an integer: \`0\` for ${isArabic ? '"صح"' : '"True"'} or \`1\` for ${isArabic ? '"خطأ"' : '"False"'}.`
+      : qType === 'mixed'
+      ? `- Include both \`"question_type": "mcq"\` and \`"question_type": "true_false"\` questions.
+- For \`"mcq"\` questions: feature exactly 4 plausible, distinct options of similar length and \`correct_index\` from 0 to 3.
+- For \`"true_false"\` questions: feature EXACTLY 2 options ONLY (${tfOptions}) and \`correct_index\` 0 or 1. NEVER output 4 options for True/False.`
+      : `- Each question must include \`"question_type": "mcq"\` and feature exactly 4 plausible, distinct, and non-trivial options of similar length (correct option must NOT consistently be the longest).
+- \`correct_index\` must be an integer (0 for Option A, 1 for Option B, 2 for Option C, 3 for Option D).`;
 
-⚠️ STRICT OUTPUT RULES (VALID JSON ONLY):
-- Output MUST be strictly valid JSON enclosed within a single \`\`\`json ... \`\`\` code block.
-- Each question must feature exactly 4 plausible, distinct, and non-trivial options of similar length (correct option must NOT consistently be the longest).
-- \`correct_index\` must be an integer (0 for Option A, 1 for Option B, 2 for Option C, 3 for Option D).
-- For EVERY question, include a \`keyword_hint\` object for rapid memorization (بصمجة):
-  - \`question_keyword\`: one distinctive word or short phrase copied VERBATIM from \`question_text\`.
-  - \`answer_keyword\`: one distinctive word or short phrase copied VERBATIM from the correct option.
-  - \`link_ar\`: a very short Arabic bridge (3–6 words) linking them (e.g. "ماتلاب يعني ThingSpeak").
-  - \`color\`: "${kwColor}" (hex color code used to highlight this keyword pair in the UI).
-${config.includeExplanations ? '- Provide a thorough pedagogical rationale in the `explanation` field clarifying why the correct choice is valid and addressing common student misconceptions.' : '- Provide a concise rationale in the `explanation` field.'}
-- Do NOT output any conversational preamble, greetings, or markdown chatter outside the JSON code block.
-
-Required JSON Schema:
-\`\`\`json
-{
-  "quiz_title": "Concise & Engaging Lecture Title",
-  "lecture_summary": "Comprehensive structured Markdown summary featuring subheadings, bullet points, and key takeaways",
-  "questions": [
-    {
+  const schemaQuestions =
+    qType === 'true_false'
+      ? `    {
+      "question_type": "true_false",
+      "question_text": "${isArabic ? 'عبارة واضحة ومحددة لاختبار الفهم (صح أم خطأ)؟' : 'Clear, unambiguous statement testing conceptual accuracy (True or False).'}",
+      "options": ${tfOptions},
+      "correct_index": 0,
+      "explanation": "Detailed pedagogical explanation clarifying why this statement is true or false.",
+      "keyword_hint": {
+        "question_keyword": "distinctive word from question",
+        "answer_keyword": "${isArabic ? 'صح' : 'True'}",
+        "link_ar": "جسر عربي قصير يربطهما",
+        "color": "${kwColor}"
+      }
+    }`
+      : `    {
+      "question_type": "mcq",
       "question_text": "Clear, concept-driven question text testing understanding?",
       "options": [
         "Option A",
@@ -74,7 +78,57 @@ Required JSON Schema:
         "link_ar": "جسر عربي قصير يربطهما",
         "color": "${kwColor}"
       }
-    }
+    }${
+      qType === 'mixed'
+        ? `,
+    {
+      "question_type": "true_false",
+      "question_text": "Clear True/False statement testing understanding.",
+      "options": ${tfOptions},
+      "correct_index": 1,
+      "explanation": "Clear explanation of why the statement is true or false.",
+      "keyword_hint": {
+        "question_keyword": "distinctive word from question",
+        "answer_keyword": "${isArabic ? 'خطأ' : 'False'}",
+        "link_ar": "جسر عربي قصير يربطهما",
+        "color": "${kwColor}"
+      }
+    }`
+        : ''
+    }`;
+
+  // Base prompt structure is standardized in English for maximum AI model adherence and valid JSON formatting
+  return `You are a distinguished university professor and assessment designer specializing in [${subjectTitle || 'Subject Area'}].
+
+Your Task:
+I will provide you with lecture notes, slides, or textbook excerpts. Please analyze the material thoroughly and execute the following three steps:
+1. Formulate a **comprehensive, structured lecture summary (Markdown)** ${outputLanguageInstruction}:
+   - Organize content under clear hierarchical headers (## and ###).
+   - Use bullet points (- or *) for core concepts, mechanisms, and key takeaways.
+   - Retain technical terminology, standard acronyms, and formulas accurately.
+   - Highlight high-yield exam insights using blockquotes (> Key takeaway: ...).
+2. Generate a high-quality pedagogical assessment of ${assessmentTypeInstruction} at **[${difficultyLabelEn}]** difficulty level ${outputLanguageInstruction}.
+3. Formulate **8 to 12 high-yield, bilingual/technical flashcards** capturing core terminology, definitions, formulas, and relationships for Spaced Repetition (SM-2):
+   - Each card features \`front\` (concept, prompt, or term ${isArabic ? 'in Arabic or English' : ''}), \`back\` (concise, high-yield explanation or definition ${isArabic ? 'in Arabic' : ''}), and optional \`term_en\` (the corresponding technical English term).
+
+⚠️ STRICT OUTPUT RULES (VALID JSON ONLY):
+- Output MUST be strictly valid JSON enclosed within a single \`\`\`json ... \`\`\` code block.
+${optionsRules}
+- For EVERY question, include a \`keyword_hint\` object for rapid memorization (بصمجة):
+  - \`question_keyword\`: one distinctive word or short phrase copied VERBATIM from \`question_text\`.
+  - \`answer_keyword\`: one distinctive word or short phrase copied VERBATIM from the correct option.
+  - \`link_ar\`: a very short Arabic bridge (3–6 words) linking them (e.g. "ماتلاب يعني ThingSpeak").
+  - \`color\`: "${kwColor}" (hex color code used to highlight this keyword pair in the UI).
+${config.includeExplanations ? '- Provide a thorough pedagogical rationale in the `explanation` field clarifying why the correct choice is valid and addressing common student misconceptions.' : '- Provide a concise rationale in the `explanation` field.'}
+- Do NOT output any conversational preamble, greetings, or markdown chatter outside the JSON code block.
+
+Required JSON Schema:
+\`\`\`json
+{
+  "quiz_title": "Concise & Engaging Lecture Title",
+  "lecture_summary": "Comprehensive structured Markdown summary featuring subheadings, bullet points, and key takeaways",
+  "questions": [
+${schemaQuestions}
   ],
   "flashcards": [
     {
@@ -153,6 +207,9 @@ export function parseAIQuizResponse(rawText: string): ParseResult {
       return { success: false, error: `Question #${i + 1} is missing "question_text".` };
     }
 
+    const rawType = (q.question_type || q.type || '').toString().trim().toLowerCase();
+    const isExplicitTF = rawType === 'true_false' || rawType === 'tf' || rawType === 'boolean' || rawType === 'true/false';
+
     let options: string[] = [];
     if (Array.isArray(q.options)) {
       options = q.options.map((opt: any) => opt.toString().trim()).filter(Boolean);
@@ -161,18 +218,32 @@ export function parseAIQuizResponse(rawText: string): ParseResult {
       options = Object.values(q.options).map((opt: any) => opt.toString().trim()).filter(Boolean);
     }
 
+    if (options.length === 0 && isExplicitTF) {
+      const hasArabic = /[\u0600-\u06FF]/.test(question_text);
+      options = hasArabic ? ['صح', 'خطأ'] : ['True', 'False'];
+    }
+
+    if (isExplicitTF && options.length > 2) {
+      options = options.slice(0, 2);
+    }
+
     if (options.length < 2) {
       return { success: false, error: `Question #${i + 1} ("${question_text.slice(0, 30)}...") has fewer than 2 options.` };
     }
+
+    const question_type: 'mcq' | 'true_false' =
+      isExplicitTF || options.length === 2 ? 'true_false' : 'mcq';
 
     // Determine correct_index
     let correct_index = 0;
     if (typeof q.correct_index === 'number') {
       correct_index = Math.floor(q.correct_index);
+    } else if (typeof q.correct_answer === 'boolean') {
+      correct_index = q.correct_answer ? 0 : 1;
     } else if (typeof q.correct_answer === 'string') {
       const char = q.correct_answer.trim().toUpperCase();
-      if (char === 'A' || char === '1') correct_index = 0;
-      else if (char === 'B' || char === '2') correct_index = 1;
+      if (char === 'A' || char === '1' || char === 'TRUE' || char === 'T' || char === 'صح' || char === 'صواب') correct_index = 0;
+      else if (char === 'B' || char === '2' || char === 'FALSE' || char === 'F' || char === 'خطأ' || char === 'غلط') correct_index = 1;
       else if (char === 'C' || char === '3') correct_index = 2;
       else if (char === 'D' || char === '4') correct_index = 3;
       else {
@@ -181,6 +252,8 @@ export function parseAIQuizResponse(rawText: string): ParseResult {
       }
     } else if (typeof q.answer === 'number') {
       correct_index = q.answer;
+    } else if (typeof q.answer === 'boolean') {
+      correct_index = q.answer ? 0 : 1;
     }
 
     // Ensure in bounds
@@ -209,6 +282,7 @@ export function parseAIQuizResponse(rawText: string): ParseResult {
     validatedQuestions.push({
       id: 'q-' + Date.now().toString(36) + '-' + (i + 1) + '-' + Math.random().toString(36).substring(2, 5),
       question_text,
+      question_type,
       options,
       correct_index,
       explanation,

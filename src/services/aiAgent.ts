@@ -446,23 +446,52 @@ export async function analyzeLectureWithAI(
         ? 'Hard / Advanced'
         : 'Medium / Standard';
 
+  const qType = config.questionType || 'mcq';
+  const tfOptions = isArabic ? '["صح", "خطأ"]' : '["True", "False"]';
+  const typeLabel =
+    qType === 'true_false'
+      ? `True/False ONLY (2 options: ${tfOptions})`
+      : qType === 'mixed'
+      ? 'Mixed (Multiple-Choice 4 options + True/False 2 options)'
+      : 'Multiple-Choice (MCQs, 4 options)';
+
+  const optionsRule =
+    qType === 'true_false'
+      ? `- EVERY question MUST be True/False with "question_type": "true_false" and EXACTLY 2 options ONLY: ${tfOptions}. NEVER output 4 options.\n- correct_index must be 0 or 1.`
+      : qType === 'mixed'
+      ? `- Mix "question_type": "mcq" (4 options, correct_index 0-3) and "question_type": "true_false" (EXACTLY 2 options ONLY: ${tfOptions}, correct_index 0 or 1).`
+      : `- Every question must have "question_type": "mcq" and exactly 4 non-empty options.\n- correct_index must be an integer from 0 to 3.`;
+
+  const sampleSchemaQuestion =
+    qType === 'true_false'
+      ? `    {
+      "question_type": "true_false",
+      "question_text": "Statement text?",
+      "options": ${tfOptions},
+      "correct_index": 0,
+      "explanation": "Clear explanation of why this statement is true or false"
+    }`
+      : `    {
+      "question_type": "mcq",
+      "question_text": "Question text?",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correct_index": 0,
+      "explanation": "Clear explanation of why this answer is correct"
+    }`;
+
   const systemPrompt = `You are a distinguished university professor and pedagogical assessment designer.
 Analyze the following lecture notes for the course "${subjectTitle}" (Topic: "${targetTitle}").
 Language: ${isArabic ? 'Arabic' : 'English'}.
 Difficulty: ${diffStr}.
-MCQs Count: ${config.numQuestions}.
+Question Type: ${typeLabel}.
+Questions Count: ${config.numQuestions}.
 
 Return a STRICT JSON object with these EXACT keys:
 {
   "quiz_title": "${targetTitle}",
   "lecture_summary": "Comprehensive structured summary in markdown with bullet points and subheadings",
   "questions": [
-    {
-      "question_text": "Question text?",
-      "options": ["Option A", "Option B", "Option C", "Option D"],
-      "correct_index": 0,
-      "explanation": "Clear explanation of why this answer is correct"
-    }
+${sampleSchemaQuestion}
   ],
   "flashcards": [
     {
@@ -473,8 +502,7 @@ Return a STRICT JSON object with these EXACT keys:
   ]
 }
 
-- Every question must have exactly 4 non-empty options.
-- correct_index must be an integer from 0 to 3.
+${optionsRule}
 - Generate 8 to 12 high-yield flashcards in the "flashcards" array for Spaced Repetition (SM-2).
 - Output ONLY valid JSON matching this schema.`;
 

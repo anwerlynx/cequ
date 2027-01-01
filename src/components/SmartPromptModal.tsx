@@ -19,7 +19,7 @@ import {
   Loader2,
   Trash2
 } from 'lucide-react';
-import type { PromptConfig, Quiz, Subject } from '../types/quiz';
+import type { PromptConfig, QuestionType, Quiz, Subject } from '../types/quiz';
 import { generateSmartPrompt, parseAIQuizResponse } from '../services/smartPrompt';
 import {
   getAIConfig,
@@ -59,6 +59,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   // Shared Parameters
   const [lectureTitle, setLectureTitle] = useState('');
   const [numQuestions, setNumQuestions] = useState<5 | 10 | 15 | 20>(10);
+  const [questionType, setQuestionType] = useState<QuestionType>('mcq');
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [language, setLanguage] = useState<'ar' | 'en'>('en');
   const [keywordColor, setKeywordColor] = useState<string>('#f59e0b');
@@ -98,7 +99,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
     language,
     includeExplanations: true,
     keywordColor,
-  }), [numQuestions, difficulty, language, keywordColor]);
+    questionType,
+  }), [numQuestions, difficulty, language, keywordColor, questionType]);
 
   const targetTitle = lectureTitle.trim() || subject.title;
   const basePromptText = useMemo(() => {
@@ -159,6 +161,57 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   };
 
   const handleLoadSample = () => {
+    if (questionType === 'true_false') {
+      const tfSample = language === 'ar'
+        ? `\`\`\`json
+{
+  "quiz_title": "أسئلة صح وخطأ - ${targetTitle}",
+  "lecture_summary": "ملخص شامل يغطي أهم الركائز والمفاهيم الأساسية في ${targetTitle}.",
+  "questions": [
+    {
+      "question_type": "true_false",
+      "question_text": "التصميم المعياري للأنظمة يسهل الصيانة وعزل الأعطال دون التأثير على باقي المكونات.",
+      "options": ["صح", "خطأ"],
+      "correct_index": 0,
+      "explanation": "صحيح، لأن فصل المكونات (Modularity) يتيح تطوير واختبار كل جزء بشكل مستقل."
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "إهمال الاختبارات التلقائية يزيد من موثوقية النظام عند التوسع.",
+      "options": ["صح", "خطأ"],
+      "correct_index": 1,
+      "explanation": "خطأ، فالاختبارات التلقائية ضرورية لضمان عدم كسر الوظائف عند التعديل أو التوسع."
+    }
+  ]
+}
+\`\`\``
+        : `\`\`\`json
+{
+  "quiz_title": "True/False Check - ${targetTitle}",
+  "lecture_summary": "A concise overview of the core principles of ${targetTitle}.",
+  "questions": [
+    {
+      "question_type": "true_false",
+      "question_text": "Modular architecture improves maintainability and isolates faults across independent components.",
+      "options": ["True", "False"],
+      "correct_index": 0,
+      "explanation": "True. Decoupling components allows independent iteration and easier fault isolation."
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "Skipping automated unit and integration tests improves production reliability.",
+      "options": ["True", "False"],
+      "correct_index": 1,
+      "explanation": "False. Automated tests catch regressions early and protect production stability."
+    }
+  ]
+}
+\`\`\``;
+      setAiOutput(tfSample);
+      setBridgeError(null);
+      return;
+    }
+
     const sample = language === 'ar'
       ? `\`\`\`json
 {
@@ -523,6 +576,29 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                       }`}
                   >
                     {lvl === 'easy' ? (isArabic ? 'سهل' : 'Easy') : lvl === 'medium' ? (isArabic ? 'متوسط' : 'Med') : (isArabic ? 'صعب' : 'Hard')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Question Type */}
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 dark:text-zinc-400 font-medium">
+                {isArabic ? 'النوع:' : 'Type:'}
+              </span>
+              <div className="segmented-control">
+                {([
+                  { id: 'mcq', labelAr: 'اختيارات (4)', labelEn: 'MCQ (4)' },
+                  { id: 'true_false', labelAr: 'صح / خطأ (2)', labelEn: 'True / False' },
+                  { id: 'mixed', labelAr: 'مختلط', labelEn: 'Mixed' },
+                ] as const).map(qt => (
+                  <button
+                    key={qt.id}
+                    type="button"
+                    onClick={() => setQuestionType(qt.id)}
+                    className={`px-2 py-0.5 text-xs font-semibold cursor-pointer transition-all ${questionType === qt.id ? 'segmented-pill-active' : 'segmented-pill-inactive'}`}
+                  >
+                    {isArabic ? qt.labelAr : qt.labelEn}
                   </button>
                 ))}
               </div>

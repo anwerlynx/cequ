@@ -8,6 +8,13 @@ interface QuestionDrawingCanvasProps {
   isDrawingMode: boolean;
   onToggleDrawingMode: () => void;
   isArabic: boolean;
+  showControls?: boolean;
+  tool?: 'pen' | 'highlighter' | 'eraser';
+  onChangeTool?: (tool: 'pen' | 'highlighter' | 'eraser') => void;
+  color?: string;
+  onChangeColor?: (color: string) => void;
+  showStrokes?: boolean;
+  onToggleShowStrokes?: () => void;
 }
 
 const COLORS = ['#ef4444', '#f59e0b', '#00bcff'];
@@ -18,11 +25,34 @@ export const QuestionDrawingCanvas: React.FC<QuestionDrawingCanvasProps> = ({
   isDrawingMode,
   onToggleDrawingMode,
   isArabic,
+  showControls = true,
+  tool: controlledTool,
+  onChangeTool,
+  color: controlledColor,
+  onChangeColor,
+  showStrokes: controlledShowStrokes,
+  onToggleShowStrokes,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [tool, setTool] = useState<'pen' | 'highlighter' | 'eraser'>('pen');
-  const [color, setColor] = useState<string>(COLORS[0]);
-  const [showStrokes, setShowStrokes] = useState(true);
+  const [internalTool, setInternalTool] = useState<'pen' | 'highlighter' | 'eraser'>('pen');
+  const [internalColor, setInternalColor] = useState<string>(COLORS[0]);
+  const [internalShowStrokes, setInternalShowStrokes] = useState(true);
+
+  const tool = controlledTool ?? internalTool;
+  const setTool = (next: 'pen' | 'highlighter' | 'eraser') => {
+    if (onChangeTool) onChangeTool(next);
+    else setInternalTool(next);
+  };
+  const color = controlledColor ?? internalColor;
+  const setColor = (next: string) => {
+    if (onChangeColor) onChangeColor(next);
+    else setInternalColor(next);
+  };
+  const showStrokes = controlledShowStrokes ?? internalShowStrokes;
+  const toggleShowStrokes = () => {
+    if (onToggleShowStrokes) onToggleShowStrokes();
+    else setInternalShowStrokes(prev => !prev);
+  };
 
   const activeStrokeRef = useRef<DrawingStroke | null>(null);
   const isPointerDownRef = useRef(false);
@@ -192,119 +222,121 @@ export const QuestionDrawingCanvas: React.FC<QuestionDrawingCanvasProps> = ({
       />
 
       {/* Floating Pen Toolbar & 48px "رسم / تم" Button */}
-      <div className="fixed bottom-16 sm:bottom-20 end-4 sm:end-6 z-40 flex items-center gap-2">
-        {isDrawingMode && (
-          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-700 shadow-xl backdrop-blur-sm animate-fade-in">
-            <button
-              type="button"
-              onClick={() => setTool('pen')}
-              className={`p-1.5 rounded-full cursor-pointer transition-colors ${
-                tool === 'pen' ? 'bg-zinc-900 text-white dark:bg-[#00bcff] dark:text-zinc-950' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-              }`}
-              title={isArabic ? 'قلم' : 'Pen'}
-            >
-              <PenTool className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTool('highlighter')}
-              className={`p-1.5 rounded-full cursor-pointer transition-colors ${
-                tool === 'highlighter' ? 'bg-zinc-900 text-white dark:bg-[#00bcff] dark:text-zinc-950' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-              }`}
-              title={isArabic ? 'هايلايتر' : 'Highlighter'}
-            >
-              <Highlighter className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTool('eraser')}
-              className={`p-1.5 rounded-full cursor-pointer transition-colors ${
-                tool === 'eraser' ? 'bg-rose-600 text-white' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-              }`}
-              title={isArabic ? 'ممحاة' : 'Eraser'}
-            >
-              <Eraser className="w-3.5 h-3.5" />
-            </button>
-
-            <span className="w-px h-4 bg-zinc-200 dark:bg-zinc-700 mx-0.5" />
-
-            {COLORS.map(c => (
+      {showControls && (
+        <div className="fixed bottom-16 sm:bottom-20 end-3 sm:end-6 z-40 flex items-center justify-end gap-2 max-w-[calc(100vw-1.5rem)] flex-wrap">
+          {isDrawingMode && (
+            <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-700 shadow-xl backdrop-blur-sm animate-fade-in">
               <button
-                key={c}
                 type="button"
-                onClick={() => {
-                  setColor(c);
-                  if (tool === 'eraser') setTool('pen');
-                }}
-                className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
-                  color === c && tool !== 'eraser' ? 'scale-125 ring-2 ring-zinc-900 dark:ring-white' : ''
+                onClick={() => setTool('pen')}
+                className={`p-1.5 rounded-full cursor-pointer transition-colors ${
+                  tool === 'pen' ? 'bg-zinc-900 text-white dark:bg-[#00bcff] dark:text-zinc-950' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
                 }`}
-                style={{ backgroundColor: c }}
-              />
-            ))}
+                title={isArabic ? 'قلم' : 'Pen'}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+              </button>
 
-            <span className="w-px h-4 bg-zinc-200 dark:bg-zinc-700 mx-0.5" />
+              <button
+                type="button"
+                onClick={() => setTool('highlighter')}
+                className={`p-1.5 rounded-full cursor-pointer transition-colors ${
+                  tool === 'highlighter' ? 'bg-zinc-900 text-white dark:bg-[#00bcff] dark:text-zinc-950' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                }`}
+                title={isArabic ? 'هايلايتر' : 'Highlighter'}
+              >
+                <Highlighter className="w-3.5 h-3.5" />
+              </button>
 
+              <button
+                type="button"
+                onClick={() => setTool('eraser')}
+                className={`p-1.5 rounded-full cursor-pointer transition-colors ${
+                  tool === 'eraser' ? 'bg-rose-600 text-white' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                }`}
+                title={isArabic ? 'ممحاة' : 'Eraser'}
+              >
+                <Eraser className="w-3.5 h-3.5" />
+              </button>
+
+              <span className="w-px h-4 bg-zinc-200 dark:bg-zinc-700 mx-0.5" />
+
+              {COLORS.map(c => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setColor(c);
+                    if (tool === 'eraser') setTool('pen');
+                  }}
+                  className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                    color === c && tool !== 'eraser' ? 'scale-125 ring-2 ring-zinc-900 dark:ring-white' : ''
+                  }`}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+
+              <span className="w-px h-4 bg-zinc-200 dark:bg-zinc-700 mx-0.5" />
+
+              <button
+                type="button"
+                disabled={strokes.length === 0}
+                onClick={() => onChangeStrokes(strokes.slice(0, -1))}
+                className="p-1.5 rounded-full text-zinc-500 hover:text-zinc-900 dark:hover:text-white disabled:opacity-30 cursor-pointer"
+                title={isArabic ? 'تراجع' : 'Undo'}
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                disabled={strokes.length === 0}
+                onClick={() => onChangeStrokes([])}
+                className="p-1.5 rounded-full text-rose-500 hover:text-rose-600 disabled:opacity-30 cursor-pointer"
+                title={isArabic ? 'مسح الكل' : 'Clear all'}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Eye Toggle when strokes exist & Drawing Mode is OFF */}
+          {!isDrawingMode && strokes.length > 0 && (
             <button
               type="button"
-              disabled={strokes.length === 0}
-              onClick={() => onChangeStrokes(strokes.slice(0, -1))}
-              className="p-1.5 rounded-full text-zinc-500 hover:text-zinc-900 dark:hover:text-white disabled:opacity-30 cursor-pointer"
-              title={isArabic ? 'تراجع' : 'Undo'}
+              onClick={toggleShowStrokes}
+              className="w-10 h-10 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-lg flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+              title={showStrokes ? (isArabic ? 'إخفاء الرسم' : 'Hide marks') : (isArabic ? 'إظهار الرسم' : 'Show marks')}
             >
-              <Undo2 className="w-3.5 h-3.5" />
+              {showStrokes ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
             </button>
+          )}
 
-            <button
-              type="button"
-              disabled={strokes.length === 0}
-              onClick={() => onChangeStrokes([])}
-              className="p-1.5 rounded-full text-rose-500 hover:text-rose-600 disabled:opacity-30 cursor-pointer"
-              title={isArabic ? 'مسح الكل' : 'Clear all'}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Eye Toggle when strokes exist & Drawing Mode is OFF */}
-        {!isDrawingMode && strokes.length > 0 && (
+          {/* 48px Floating Pen / Done Button */}
           <button
             type="button"
-            onClick={() => setShowStrokes(prev => !prev)}
-            className="w-10 h-10 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-lg flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
-            title={showStrokes ? (isArabic ? 'إخفاء الرسم' : 'Hide marks') : (isArabic ? 'إظهار الرسم' : 'Show marks')}
+            onClick={onToggleDrawingMode}
+            className={`h-12 px-3.5 rounded-full shadow-xl flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-all ${
+              isDrawingMode
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                : 'bg-zinc-900 hover:bg-zinc-800 dark:bg-[#00bcff] dark:hover:bg-[#00a8e8] text-white dark:text-zinc-950'
+            }`}
+            title={isArabic ? 'وضع الرسم بالقلم (D)' : 'Drawing Mode (D)'}
           >
-            {showStrokes ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+            {isDrawingMode ? (
+              <>
+                <Check className="w-4 h-4" />
+                <span>{isArabic ? 'تم' : 'Done'}</span>
+              </>
+            ) : (
+              <>
+                <PenTool className="w-4 h-4" />
+                <span>{isArabic ? 'رسم' : 'Draw'}</span>
+              </>
+            )}
           </button>
-        )}
-
-        {/* 48px Floating Pen / Done Button */}
-        <button
-          type="button"
-          onClick={onToggleDrawingMode}
-          className={`h-12 px-3.5 rounded-full shadow-xl flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-all ${
-            isDrawingMode
-              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-              : 'bg-zinc-900 hover:bg-zinc-800 dark:bg-[#00bcff] dark:hover:bg-[#00a8e8] text-white dark:text-zinc-950'
-          }`}
-          title={isArabic ? 'وضع الرسم بالقلم (D)' : 'Drawing Mode (D)'}
-        >
-          {isDrawingMode ? (
-            <>
-              <Check className="w-4 h-4" />
-              <span>{isArabic ? 'تم' : 'Done'}</span>
-            </>
-          ) : (
-            <>
-              <PenTool className="w-4 h-4" />
-              <span>{isArabic ? 'رسم' : 'Draw'}</span>
-            </>
-          )}
-        </button>
-      </div>
+        </div>
+      )}
     </>
   );
 };

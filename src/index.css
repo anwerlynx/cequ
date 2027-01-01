@@ -17,7 +17,7 @@
   }
 
   html, body {
-    overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100vw;
     width: 100%;
     min-height: 100dvh;
@@ -212,6 +212,7 @@ html.dark .btn-tactile-secondary:hover:not(:disabled) {
   color: #ffffff;
 }
 
+@layer components {
 /* Segmented Pill Control (Raycast / Vercel style) */
 .segmented-control {
   background-color: #f4f4f5;
@@ -255,6 +256,7 @@ html.dark .segmented-pill-inactive {
 }
 html.dark .segmented-pill-inactive:hover {
   color: #ffffff;
+}
 }
 
 /* Physical Keyboard Keycap Badge */

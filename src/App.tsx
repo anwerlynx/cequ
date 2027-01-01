@@ -572,14 +572,14 @@ export function App() {
         className={`min-h-screen transition-all duration-300 ${
           currentView !== 'quiz'
             ? isArabic
-              ? isSidebarCollapsed ? 'md:mr-20' : 'md:mr-64'
-              : isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
+              ? isSidebarCollapsed ? 'lg:mr-20' : 'lg:mr-64'
+              : isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'
             : ''
         }`}
       >
-        {/* Top Navbar (Mobile only) */}
+        {/* Top Navbar (Mobile & Tablet) */}
         {currentView !== 'quiz' && (
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <Navbar
               currentView={currentView}
               onNavigateHome={handleNavigateHome}
