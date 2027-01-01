@@ -196,6 +196,7 @@ export const ShareQuizModal: React.FC<ShareQuizModalProps> = ({
                     <input
                       type="text"
                       readOnly
+                      dir="ltr"
                       value={shareData.shareUrl}
                       onClick={e => (e.target as HTMLInputElement).select()}
                       className="w-full text-xs font-mono bg-zinc-100/80 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#00bcff]"

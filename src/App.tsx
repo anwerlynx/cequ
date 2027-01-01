@@ -199,10 +199,70 @@ export function App() {
     setSubjects(storageService.getSubjects());
   };
 
+  const pushAppUrl = (path: string) => {
+    try {
+      if (typeof window !== 'undefined' && window.location.pathname !== path) {
+        window.history.pushState({}, '', path);
+      }
+    } catch {}
+  };
+
+  const syncRouteFromUrl = () => {
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname;
+    const subjMatch = path.match(/^\/subjects\/([^/]+)\/?$/);
+    if (subjMatch) {
+      const subjId = decodeURIComponent(subjMatch[1]);
+      const found = storageService.getSubjects().find(s => s.id === subjId);
+      if (found) {
+        setSelectedSubject(found);
+        setActiveQuiz(null);
+        setCurrentView('subject');
+        return;
+      }
+    }
+
+    const quizMatch = path.match(/^\/quiz\/([^/]+)\/?$/);
+    if (quizMatch) {
+      const qId = decodeURIComponent(quizMatch[1]);
+      const foundQuiz = storageService.getQuiz(qId);
+      if (foundQuiz) {
+        const parentSubj = storageService.getSubjects().find(s => s.id === foundQuiz.subjectId) || null;
+        setSelectedSubject(parentSubj);
+        setActiveQuiz(foundQuiz);
+        setCurrentView('quiz');
+        return;
+      }
+    }
+
+    if (path === '/mistakes' || path === '/mistakes/') {
+      setActiveQuiz(null);
+      setSelectedSubject(null);
+      setLibraryInitialFilter('mistakes');
+      setCurrentView('library');
+      return;
+    }
+
+    if (path === '/' || path === '') {
+      setActiveQuiz(null);
+      setSelectedSubject(null);
+      setCurrentView('home');
+    }
+  };
+
+  useEffect(() => {
+    if (!user || pendingShareCode) return;
+    syncRouteFromUrl();
+    const onPopState = () => syncRouteFromUrl();
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [user, pendingShareCode, subjects.length]);
+
   const handleSelectSubject = (subject: Subject) => {
     setSelectedSubject(subject);
     setActiveQuiz(null);
     setCurrentView('subject');
+    pushAppUrl(`/subjects/${encodeURIComponent(subject.id)}`);
   };
 
   const handleStartQuiz = (
@@ -216,17 +276,25 @@ export function App() {
     setInitialShuffle(!!shouldShuffle);
     setInitialTimeLimitMinutes(timeLimitMinutes);
     setCurrentView('quiz');
+    pushAppUrl(`/quiz/${encodeURIComponent(quiz.id)}`);
   };
 
   const handleExitQuiz = () => {
+    if (activeQuiz) {
+      try {
+        localStorage.removeItem(`cequ_active_quiz_progress_${activeQuiz.id}`);
+      } catch {}
+    }
     setActiveQuiz(null);
     setFilterQuestionIds(undefined);
     setInitialShuffle(false);
     setInitialTimeLimitMinutes(undefined);
     if (selectedSubject) {
       setCurrentView('subject');
+      pushAppUrl(`/subjects/${encodeURIComponent(selectedSubject.id)}`);
     } else {
       setCurrentView('home');
+      pushAppUrl('/');
     }
   };
 
@@ -237,6 +305,7 @@ export function App() {
     setInitialShuffle(false);
     setInitialTimeLimitMinutes(undefined);
     setCurrentView('home');
+    pushAppUrl('/');
     handleRefreshSubjects();
   };
 
@@ -332,6 +401,7 @@ export function App() {
       setSelectedSubject(null);
       setLibraryInitialFilter('mistakes');
       setCurrentView('library');
+      pushAppUrl('/mistakes');
     }
   };
 

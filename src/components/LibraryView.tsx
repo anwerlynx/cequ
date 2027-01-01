@@ -265,13 +265,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       {quiz.title}
                     </h3>
 
-                    <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mb-3">
-                      <span>{quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mb-3">
+                      <span>{quiz.questions.length} {isArabic ? 'أسئلة' : 'Questions'} (~{Math.max(1, quiz.questions.length)} {isArabic ? 'د' : 'm'})</span>
                       <span>•</span>
                       {lastAttempt ? (
-                        <span className="text-zinc-700 dark:text-zinc-300 font-medium">
-                          {isArabic ? `آخر نتيجة: ${lastAttempt.score}/${lastAttempt.totalQuestions}` : `Score: ${lastAttempt.score}/${lastAttempt.totalQuestions}`}
-                        </span>
+                        <>
+                          <span className="text-zinc-700 dark:text-zinc-300 font-medium">
+                            {isArabic ? `${qAttempts.length} محاولات` : `${qAttempts.length} attempts`}
+                          </span>
+                          <span>•</span>
+                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                            {isArabic ? 'أعلى:' : 'Best:'} <span dir="ltr">{Math.max(...qAttempts.map(a => a.accuracy))}%</span>
+                          </span>
+                          <span>•</span>
+                          <span className="text-zinc-700 dark:text-zinc-300 font-medium">
+                            {isArabic ? 'آخر:' : 'Last:'} <span dir="ltr">{lastAttempt.accuracy}%</span>
+                          </span>
+                        </>
                       ) : (
                         <span className="text-zinc-400 dark:text-zinc-500">{isArabic ? 'لم يُختبر بعد' : 'Unattempted'}</span>
                       )}

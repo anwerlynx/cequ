@@ -50,8 +50,28 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 }) => {
   const quizIsArabic = quiz.language === 'ar';
 
+  const progressStorageKey = !guestMode && !filterQuestionIds ? `cequ_active_quiz_progress_${quiz.id}` : null;
+
+  const savedProgress = useMemo(() => {
+    if (!progressStorageKey) return null;
+    try {
+      const raw = localStorage.getItem(progressStorageKey);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        currentIndex?: number;
+        answersMap?: Record<string, number>;
+        userAnswers?: UserAnswer[];
+        secondsElapsed?: number;
+        feedbackMode?: FeedbackMode;
+      };
+    } catch {
+      return null;
+    }
+  }, [progressStorageKey]);
+
   // Read saved feedback mode or default to initialMode or 'instant'
   const [feedbackMode, setFeedbackMode] = useState<FeedbackMode>(() => {
+    if (savedProgress?.feedbackMode) return savedProgress.feedbackMode;
     if (initialMode) return initialMode;
     const saved = localStorage.getItem('smartquiz_feedback_mode');
     return (saved === 'end' || saved === 'instant') ? saved : 'instant';
@@ -89,20 +109,52 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     return copy;
   }, [baseQuestions, isShuffled, shuffleSeed]);
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    const idx = savedProgress?.currentIndex ?? 0;
+    return idx >= 0 && idx < baseQuestions.length ? idx : 0;
+  });
 
   // For Exam Mode: stores selected option index per question
-  const [answersMap, setAnswersMap] = useState<Record<string, number>>({});
+  const [answersMap, setAnswersMap] = useState<Record<string, number>>(
+    () => savedProgress?.answersMap ?? {}
+  );
 
   // For Instant Mode: stores single question state
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
-  const [userAnswers, setUserAnswers] = useState<UserAnswer[]>([]);
+  const [userAnswers, setUserAnswers] = useState<UserAnswer[]>(
+    () => savedProgress?.userAnswers ?? []
+  );
 
   // Timer and Completion state
-  const [secondsElapsed, setSecondsElapsed] = useState(0);
+  const [secondsElapsed, setSecondsElapsed] = useState(
+    () => savedProgress?.secondsElapsed ?? 0
+  );
   const [isCompleted, setIsCompleted] = useState(false);
   const [completedAttempt, setCompletedAttempt] = useState<QuizAttempt | null>(null);
+
+  // Auto-save mid-quiz progress on every change, clear on completion
+  useEffect(() => {
+    if (!progressStorageKey) return;
+    if (isCompleted) {
+      try {
+        localStorage.removeItem(progressStorageKey);
+      } catch {}
+      return;
+    }
+    try {
+      localStorage.setItem(
+        progressStorageKey,
+        JSON.stringify({
+          currentIndex,
+          answersMap,
+          userAnswers,
+          secondsElapsed,
+          feedbackMode,
+        })
+      );
+    } catch {}
+  }, [progressStorageKey, isCompleted, currentIndex, answersMap, userAnswers, secondsElapsed, feedbackMode]);
 
   // Remaining Countdown Seconds (for pressure timer)
   const remainingSeconds = useMemo(() => {
@@ -752,7 +804,13 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                     {/* Explanation */}
                     <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
                       <strong className="block text-zinc-900 dark:text-zinc-100 mb-0.5 font-medium">{appIsArabic ? 'التفسير والتعليل:' : 'Explanation:'}</strong>
-                      <p dir="auto" className="m-0">{question.explanation}</p>
+                      <p
+                        dir="auto"
+                        style={{ unicodeBidi: 'plaintext', whiteSpace: 'pre-line' }}
+                        className="m-0 text-[15px] leading-[1.8]"
+                      >
+                        {question.explanation}
+                      </p>
                     </div>
                   </div>
                 );
@@ -1084,7 +1142,12 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                       {letter}
                     </span>
 
-                    <span dir="auto" className={`text-xs sm:text-base leading-relaxed ${textClasses}`}>
+                    <span
+                      dir={!/[\u0600-\u06FF]/.test(optionText) ? 'ltr' : 'auto'}
+                      className={`text-xs sm:text-base leading-relaxed flex-1 ${
+                        !/[\u0600-\u06FF]/.test(optionText) ? 'text-left' : 'text-start'
+                      } ${textClasses}`}
+                    >
                       {optionText}
                     </span>
                   </div>
@@ -1124,7 +1187,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                   </>
                 )}
               </div>
-              <p dir="auto" className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed m-0 font-normal">
+              <p
+                dir="auto"
+                style={{ unicodeBidi: 'plaintext', whiteSpace: 'pre-line' }}
+                className="text-[15px] text-zinc-700 dark:text-zinc-300 leading-[1.8] m-0 font-normal"
+              >
                 {currentQuestion.explanation}
               </p>
 

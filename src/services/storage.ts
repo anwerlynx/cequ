@@ -125,6 +125,62 @@ export const storageService = {
     return this.updateSubject(id, { icon: newIcon });
   },
 
+  normalizeSubjectTitle(title: string): string {
+    return title
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/[\u064B-\u065F\u0670]/g, '');
+  },
+
+  findDuplicateSubject(title: string, excludeId?: string): Subject | undefined {
+    const normalized = this.normalizeSubjectTitle(title);
+    if (!normalized) return undefined;
+    return this.getSubjects().find(
+      s => s.id !== excludeId && this.normalizeSubjectTitle(s.title) === normalized
+    );
+  },
+
+  mergeSubjects(targetSubjectId: string, sourceSubjectId: string): { movedQuizzes: number; movedAttempts: number } {
+    if (targetSubjectId === sourceSubjectId) {
+      return { movedQuizzes: 0, movedAttempts: 0 };
+    }
+
+    const allQuizzes = this.getQuizzes();
+    let movedQuizzes = 0;
+    const movedQuizIds = new Set<string>();
+
+    const updatedQuizzes = allQuizzes.map(q => {
+      if (q.subjectId === sourceSubjectId) {
+        movedQuizzes++;
+        movedQuizIds.add(q.id);
+        const updated = { ...q, subjectId: targetSubjectId, updatedAt: Date.now() };
+        if (isSupabaseConfigured()) {
+          upsertLectureInSupabase(updated).catch(console.warn);
+        }
+        return updated;
+      }
+      return q;
+    });
+
+    localStorage.setItem(getStorageKey('quizzes'), JSON.stringify(updatedQuizzes));
+
+    const movedAttempts = this.getAttempts().filter(a => movedQuizIds.has(a.quizId)).length;
+
+    // Delete now-empty source subject
+    const subjects = this.getSubjects().filter(s => s.id !== sourceSubjectId);
+    localStorage.setItem(getStorageKey('subjects'), JSON.stringify(subjects));
+    if (isSupabaseConfigured()) {
+      deleteCourseFromSupabase(sourceSubjectId).catch(console.warn);
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'course_merged', targetSubjectId, sourceSubjectId } }));
+    } catch {}
+
+    return { movedQuizzes, movedAttempts };
+  },
+
   deleteSubject(id: string): void {
     const subjects = this.getSubjects().filter(s => s.id !== id);
     localStorage.setItem(getStorageKey('subjects'), JSON.stringify(subjects));

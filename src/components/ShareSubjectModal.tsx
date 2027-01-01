@@ -9,6 +9,7 @@ import {
   UserCheck,
   Lock,
   Sparkles,
+  FileCode2,
 } from 'lucide-react';
 import { Subject, Quiz } from '../types/quiz';
 import {
@@ -16,6 +17,7 @@ import {
   updateSharedRequireAuth,
   ShareLectureResult,
 } from '../services/shareService';
+import { downloadSubjectHtml } from '../services/htmlExporter';
 import { DynamicIcon } from '../services/iconService';
 
 interface ShareSubjectModalProps {
@@ -327,6 +329,7 @@ export const ShareSubjectModal: React.FC<ShareSubjectModalProps> = ({
                   <input
                     type="text"
                     readOnly
+                    dir="ltr"
                     value={shareData.shareUrl}
                     onClick={e => (e.target as HTMLInputElement).select()}
                     className="flex-1 text-xs font-mono bg-zinc-100/80 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#00bcff]"
@@ -376,6 +379,14 @@ export const ShareSubjectModal: React.FC<ShareSubjectModalProps> = ({
                   <span>{isArabic ? 'مشاركة عبر الهاتف' : 'System Share'}</span>
                 </button>
               </div>
+
+              <button
+                onClick={() => downloadSubjectHtml(subject, quizzes)}
+                className="w-full h-9 px-3 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <FileCode2 className="w-3.5 h-3.5" />
+                <span>{isArabic ? 'تصدير كملف HTML مستقل (لإرساله مباشرة)' : 'Export Standalone HTML File'}</span>
+              </button>
 
               <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed bg-zinc-50/50 dark:bg-zinc-900/30 p-2.5 rounded-lg border border-zinc-100 dark:border-zinc-800/60">
                 <Sparkles className="w-3.5 h-3.5 text-[#00bcff] inline-block me-1 -mt-0.5" />

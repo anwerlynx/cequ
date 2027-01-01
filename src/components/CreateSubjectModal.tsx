@@ -49,14 +49,27 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
   const [selectedColor, setSelectedColor] = useState(PRESET_COLORS[0]);
   const [selectedIcon, setSelectedIcon] = useState('Brain');
 
+  const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    const trimmed = title.trim();
+    if (!trimmed) return;
+
+    const existing = storageService.findDuplicateSubject(trimmed);
+    if (existing) {
+      setDuplicateWarning(
+        isArabic
+          ? `توجد مادة بنفس الاسم بالفعل ("${existing.title}"). يرجى اختيار اسم مختلف أو فتح المادة الموجودة.`
+          : `A subject named "${existing.title}" already exists. Please use a different name.`
+      );
+      return;
+    }
 
     const created = storageService.saveSubject({
-      title: title.trim(),
+      title: trimmed,
       description: description.trim() || (isArabic ? 'مادة دراسية' : 'Study Course'),
       color: selectedColor,
       icon: selectedIcon,
@@ -65,6 +78,7 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
     onCreated(created);
     setTitle('');
     setDescription('');
+    setDuplicateWarning(null);
     onClose();
   };
 
@@ -129,10 +143,18 @@ export const CreateSubjectModal: React.FC<CreateSubjectModalProps> = ({
               type="text"
               required
               value={title}
-              onChange={e => setTitle(e.target.value)}
+              onChange={e => {
+                setTitle(e.target.value);
+                if (duplicateWarning) setDuplicateWarning(null);
+              }}
               placeholder={isArabic ? 'مثال: الذكاء الاصطناعي (AI)' : 'e.g. Operating Systems'}
               className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-400 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"
             />
+            {duplicateWarning && (
+              <p className="mt-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5">
+                {duplicateWarning}
+              </p>
+            )}
           </div>
 
           <div>

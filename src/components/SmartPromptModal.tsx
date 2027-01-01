@@ -684,8 +684,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
               {/* Optional Collapsible Prompt Preview */}
               {showPromptPreview && (
-                <div className="p-3.5 rounded-lg bg-zinc-900 dark:bg-zinc-950 text-zinc-200 dark:text-zinc-300 font-mono text-xs leading-relaxed min-h-[140px] max-h-60 sm:max-h-72 overflow-y-auto animate-fade-in border border-zinc-800">
-                  <pre className="whitespace-pre-wrap">{promptText}</pre>
+                <div dir="ltr" className="p-3.5 rounded-lg bg-zinc-900 dark:bg-zinc-950 text-zinc-200 dark:text-zinc-300 font-mono text-xs leading-relaxed min-h-[140px] max-h-60 sm:max-h-72 overflow-y-auto animate-fade-in border border-zinc-800 text-left">
+                  <pre dir="ltr" className="whitespace-pre-wrap font-mono">{promptText}</pre>
                 </div>
               )}
 
@@ -725,6 +725,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
                 <textarea
                   id="bridge-output-textarea"
+                  dir="ltr"
                   value={aiOutput}
                   onChange={e => {
                     setAiOutput(e.target.value);
