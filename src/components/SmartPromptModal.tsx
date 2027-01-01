@@ -26,7 +26,9 @@ import {
   saveAIConfig,
   analyzeLectureWithAI,
   testAIConnection,
+  getSessionWorkingGeminiModel,
   AIAuthError,
+  AIRuntimeError,
   AIProvider,
   AIAgentConfig
 } from '../services/aiAgent';
@@ -84,6 +86,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   const [isTestingKey, setIsTestingKey] = useState(false);
   const [keyTestResult, setKeyTestResult] = useState<{ ok: boolean; messageAr: string; rawError?: string } | null>(null);
   const [agentRawError, setAgentRawError] = useState<string | null>(null);
+  const [activeModelName, setActiveModelName] = useState<string | null>(() => getSessionWorkingGeminiModel());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -256,6 +259,9 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
     const res = await testAIConnection(providerToTest, clean);
     setIsTestingKey(false);
     setKeyTestResult(res);
+    if (res.selectedModel) {
+      setActiveModelName(res.selectedModel);
+    }
     const updatedConf: AIAgentConfig = {
       provider: providerToTest,
       apiKey: clean,
@@ -371,8 +377,13 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         lectureContent,
         promptConfig,
         subject.title,
-        lectureTitle.trim() || undefined
+        lectureTitle.trim() || undefined,
+        (modelName) => setActiveModelName(modelName)
       );
+
+      if (result.modelUsed) {
+        setActiveModelName(result.modelUsed);
+      }
 
       const saved = storageService.saveQuiz({
         subjectId: subject.id,
@@ -396,6 +407,9 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
         const unverified: AIAgentConfig = { ...aiConfig, verified: false };
         saveAIConfig(unverified);
         setAiConfig(unverified);
+      } else if (err instanceof AIRuntimeError) {
+        setAgentError(err.message);
+        setAgentRawError(err.rawError);
       } else {
         const msg = err instanceof Error ? err.message : String(err);
         setAgentError(msg || (isArabic ? 'حدث خطأ أثناء تحليل المحاضرة.' : 'Failed to analyze lecture.'));
@@ -828,6 +842,14 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                               : (isArabic ? 'متصل بـ Groq Llama 3.3 70B (المفتاح شغال)' : 'Connected to Groq (Verified)')
                             : (isArabic ? 'مفتاح محفوظ — اضغط «اختبار الاتصال» للتحقق' : 'Key saved — click Test Connection')}
                         </span>
+                        {activeModelName && (
+                          <span
+                            dir="ltr"
+                            className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#00bcff]/10 text-[#00bcff] border border-[#00bcff]/20"
+                          >
+                            {isArabic ? `النموذج المستخدم: ${activeModelName}` : `Model: ${activeModelName}`}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">

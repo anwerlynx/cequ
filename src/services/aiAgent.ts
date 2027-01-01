@@ -11,12 +11,13 @@ export interface AIAgentConfig {
 
 const STORAGE_KEY = 'cequ_ai_agent_config';
 
-export const GEMINI_FALLBACK_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-pro',
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
-];
+// Session-scoped memory of the last working Gemini model & key
+let sessionWorkingGeminiKey: string | null = null;
+let sessionWorkingGeminiModel: string | null = null;
+
+export function getSessionWorkingGeminiModel(): string | null {
+  return sessionWorkingGeminiModel;
+}
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -35,13 +36,22 @@ function isAuthError(status: number, message: string): boolean {
   );
 }
 
-function isFallbackEligibleError(status: number, message: string): boolean {
-  if (isAuthError(status, message)) return false;
+function isNotFoundError(status: number, message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    status === 404 ||
+    lower.includes('not found') ||
+    lower.includes('not_found') ||
+    lower.includes('is not supported for generatecontent')
+  );
+}
+
+function isTransientError(status: number, message: string): boolean {
+  if (isAuthError(status, message) || isNotFoundError(status, message)) return false;
   const lower = message.toLowerCase();
   return (
     status === 503 ||
     status === 429 ||
-    status === 404 ||
     status === 500 ||
     lower.includes('high demand') ||
     lower.includes('overloaded') ||
@@ -49,8 +59,6 @@ function isFallbackEligibleError(status: number, message: string): boolean {
     lower.includes('resource has been exhausted') ||
     lower.includes('rate limit') ||
     lower.includes('quota') ||
-    lower.includes('no longer available') ||
-    lower.includes('not found') ||
     lower.includes('503') ||
     lower.includes('429')
   );
@@ -62,6 +70,145 @@ export class AIAuthError extends Error {
     super(messageAr);
     this.rawError = rawError;
   }
+}
+
+export class AIRuntimeError extends Error {
+  rawError: string;
+  constructor(messageAr: string, rawError: string) {
+    super(messageAr);
+    this.rawError = rawError;
+  }
+}
+
+interface GeminiModelEntry {
+  name?: string;
+  supportedGenerationMethods?: string[];
+}
+
+function parseGeminiVersionScore(id: string): number {
+  const match = id.match(/gemini-(\d+)(?:\.(\d+))?/i);
+  if (!match) return 0;
+  const major = parseInt(match[1], 10) || 0;
+  const minor = parseInt(match[2] || '0', 10) || 0;
+  return major * 100 + minor;
+}
+
+function scoreGeminiModel(id: string): number {
+  const lower = id.toLowerCase();
+  // Exclude non-text/specialized models from primary selection
+  if (
+    !lower.includes('gemini') ||
+    lower.includes('embedding') ||
+    lower.includes('imagen') ||
+    lower.includes('veo') ||
+    lower.includes('tts') ||
+    lower.includes('robotics') ||
+    lower.includes('aqa')
+  ) {
+    return -1;
+  }
+
+  let score = 0;
+
+  // 1. Flash before Pro (free-tier quota priority)
+  if (lower.includes('flash')) {
+    score += 100000;
+  } else if (lower.includes('pro')) {
+    score += 50000;
+  } else {
+    score += 10000;
+  }
+
+  // 2. Stable before preview / experimental
+  const isPreview = /preview|exp|experimental/i.test(lower);
+  if (!isPreview) {
+    score += 10000;
+  }
+
+  // 3. Newest version first
+  score += parseGeminiVersionScore(lower) * 10;
+
+  // 4. Slight preference for standard flash over flash-lite / 8b when same version
+  if (lower.includes('flash') && !lower.includes('lite') && !lower.includes('8b')) {
+    score += 2;
+  }
+
+  return score;
+}
+
+/**
+ * Calls Gemini ListModels with x-goog-api-key, filters to models supporting generateContent,
+ * and returns an ordered fallback list: newest stable Flash -> preview Flash -> Pro.
+ */
+export async function fetchAvailableGeminiModels(apiKey: string): Promise<string[]> {
+  const cleanKey = apiKey.replace(/[\r\n\s]+/g, '').trim();
+  if (!cleanKey) {
+    throw new AIAuthError('يرجى لصق مفتاح Gemini API أولاً.', 'Empty API key');
+  }
+
+  let res: Response;
+  try {
+    res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      method: 'GET',
+      headers: {
+        'x-goog-api-key': cleanKey,
+      },
+    });
+  } catch (err: unknown) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    throw new AIRuntimeError(
+      'تعذر الاتصال بخادم Google Gemini لجلب النماذج المتاحة. تأكد من اتصالك بالإنترنت.',
+      rawMsg
+    );
+  }
+
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    const rawMsg = errJson.error?.message || `HTTP ${res.status}: ${res.statusText}`;
+    if (isAuthError(res.status, rawMsg)) {
+      throw new AIAuthError(
+        'المفتاح مش صالح: اعمل مفتاح جديد من Google AI Studio والصقه هنا',
+        rawMsg
+      );
+    }
+    throw new AIRuntimeError(
+      'فشل جلب قائمة النماذج المتاحة من Google Gemini.',
+      rawMsg
+    );
+  }
+
+  const data = await res.json().catch(() => ({}));
+  const models: GeminiModelEntry[] = Array.isArray(data.models) ? data.models : [];
+
+  const eligible = models
+    .filter(
+      m =>
+        typeof m.name === 'string' &&
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent')
+    )
+    .map(m => m.name!.replace(/^models\//, ''))
+    .filter(id => scoreGeminiModel(id) >= 0);
+
+  if (eligible.length === 0) {
+    throw new AIRuntimeError(
+      'لا توجد نماذج Gemini متاحة تدعم توليد المحتوى (generateContent) لهذا المفتاح.',
+      JSON.stringify({ totalModelsReturned: models.length })
+    );
+  }
+
+  eligible.sort((a, b) => scoreGeminiModel(b) - scoreGeminiModel(a));
+
+  // If a model already worked in this session for this key, prioritize it first
+  if (sessionWorkingGeminiKey === cleanKey && sessionWorkingGeminiModel) {
+    const idx = eligible.indexOf(sessionWorkingGeminiModel);
+    if (idx > 0) {
+      eligible.splice(idx, 1);
+      eligible.unshift(sessionWorkingGeminiModel);
+    }
+  }
+
+  return eligible;
 }
 
 async function callSingleGeminiModel(
@@ -111,12 +258,12 @@ async function callSingleGeminiModel(
 }
 
 /**
- * Minimal connection test for Gemini (using x-goog-api-key header) or Groq.
+ * Minimal connection test for Gemini (using ListModels + x-goog-api-key header) or Groq.
  */
 export async function testAIConnection(
   provider: AIProvider,
   apiKey: string
-): Promise<{ ok: boolean; messageAr: string; rawError?: string }> {
+): Promise<{ ok: boolean; messageAr: string; rawError?: string; selectedModel?: string }> {
   const cleanKey = apiKey.replace(/[\r\n\s]+/g, '').trim();
   if (!cleanKey) {
     return {
@@ -127,21 +274,13 @@ export async function testAIConnection(
 
   try {
     if (provider === 'gemini') {
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-        method: 'GET',
-        headers: {
-          'x-goog-api-key': cleanKey,
-        },
-      });
-      if (res.ok) {
-        return { ok: true, messageAr: 'المفتاح شغال ✅' };
-      }
-      const errJson = await res.json().catch(() => ({}));
-      const rawMsg = errJson.error?.message || `HTTP ${res.status}: ${res.statusText}`;
+      const models = await fetchAvailableGeminiModels(cleanKey);
+      sessionWorkingGeminiKey = cleanKey;
+      sessionWorkingGeminiModel = models[0];
       return {
-        ok: false,
-        messageAr: 'المفتاح مش صالح: اعمل مفتاح جديد من Google AI Studio والصقه هنا',
-        rawError: rawMsg,
+        ok: true,
+        messageAr: `المفتاح شغال ✅ (النموذج المختار: ${models[0]})`,
+        selectedModel: models[0],
       };
     } else {
       const res = await fetch('https://api.groq.com/openai/v1/models', {
@@ -151,7 +290,11 @@ export async function testAIConnection(
         },
       });
       if (res.ok) {
-        return { ok: true, messageAr: 'المفتاح شغال ✅' };
+        return {
+          ok: true,
+          messageAr: 'المفتاح شغال ✅',
+          selectedModel: 'llama-3.3-70b-versatile',
+        };
       }
       const errJson = await res.json().catch(() => ({}));
       const rawMsg = errJson.error?.message || `HTTP ${res.status}: ${res.statusText}`;
@@ -162,6 +305,9 @@ export async function testAIConnection(
       };
     }
   } catch (err: unknown) {
+    if (err instanceof AIAuthError || err instanceof AIRuntimeError) {
+      return { ok: false, messageAr: err.message, rawError: err.rawError };
+    }
     const rawMsg = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -172,15 +318,26 @@ export async function testAIConnection(
 }
 
 /**
- * Calls Gemini with automatic 1.5s exponential backoff retry and sequential model fallback.
+ * Calls Gemini using dynamic ListModels fallback:
+ * - On NOT_FOUND, immediately falls through to the next model.
+ * - On transient 429/503/500, retries once after 1.5s, then falls through.
+ * - Remembers the working model for the session.
  */
-async function executeGeminiWithFallback(apiKey: string, fullPrompt: string): Promise<string> {
+async function executeGeminiWithFallback(
+  apiKey: string,
+  fullPrompt: string,
+  onModelChange?: (model: string) => void
+): Promise<{ text: string; modelUsed: string }> {
+  const cleanKey = apiKey.replace(/[\r\n\s]+/g, '').trim();
+  const orderedModels = await fetchAvailableGeminiModels(cleanKey);
+
   let lastError = '';
 
-  for (let i = 0; i < GEMINI_FALLBACK_MODELS.length; i++) {
-    const model = GEMINI_FALLBACK_MODELS[i];
+  for (let i = 0; i < orderedModels.length; i++) {
+    const model = orderedModels[i];
+    onModelChange?.(model);
 
-    let result = await callSingleGeminiModel(model, apiKey, fullPrompt);
+    let result = await callSingleGeminiModel(model, cleanKey, fullPrompt);
 
     if (!result.ok && result.error) {
       if (isAuthError(result.status, result.error)) {
@@ -190,10 +347,16 @@ async function executeGeminiWithFallback(apiKey: string, fullPrompt: string): Pr
         );
       }
 
-      if (isFallbackEligibleError(result.status, result.error)) {
+      if (isNotFoundError(result.status, result.error)) {
+        console.warn(`[Gemini Fallback] Model ${model} returned NOT_FOUND (${result.error}). Trying next model...`);
+        lastError = result.error;
+        continue;
+      }
+
+      if (isTransientError(result.status, result.error)) {
         console.warn(`[Gemini Fallback] Model ${model} returned (${result.error}). Retrying in 1.5s...`);
         await sleep(1500);
-        result = await callSingleGeminiModel(model, apiKey, fullPrompt);
+        result = await callSingleGeminiModel(model, cleanKey, fullPrompt);
         if (!result.ok && result.error && isAuthError(result.status, result.error)) {
           throw new AIAuthError(
             'المفتاح مش صالح: اعمل مفتاح جديد من Google AI Studio والصقه هنا',
@@ -204,13 +367,18 @@ async function executeGeminiWithFallback(apiKey: string, fullPrompt: string): Pr
     }
 
     if (result.ok && result.text) {
-      return result.text;
+      sessionWorkingGeminiKey = cleanKey;
+      sessionWorkingGeminiModel = model;
+      return { text: result.text, modelUsed: model };
     }
 
     lastError = result.error || 'Unknown error';
   }
 
-  throw new Error(`تعذر الاتصال بنماذج Gemini المتاحة حالياً. (${lastError})`);
+  throw new AIRuntimeError(
+    'تعذر توليد الاختبار عبر جميع نماذج Gemini المتاحة حالياً.',
+    lastError
+  );
 }
 
 export function getAIConfig(): AIAgentConfig {
@@ -250,13 +418,15 @@ export interface AnalyzeResult {
   lecture_summary: string;
   questions: Question[];
   flashcards?: Flashcard[];
+  modelUsed?: string;
 }
 
 export async function analyzeLectureWithAI(
   lectureText: string,
   config: PromptConfig,
   subjectTitle: string,
-  lectureTitle?: string
+  lectureTitle?: string,
+  onModelChange?: (model: string) => void
 ): Promise<AnalyzeResult> {
   if (!lectureText.trim()) {
     throw new Error('يرجى لصق نص أو مذكرات المحاضرة أولاً.');
@@ -269,7 +439,12 @@ export async function analyzeLectureWithAI(
 
   const isArabic = config.language === 'ar';
   const targetTitle = lectureTitle?.trim() || `${subjectTitle} - Lecture`;
-  const diffStr = config.difficulty === 'easy' ? 'Easy / Foundational' : config.difficulty === 'hard' ? 'Hard / Advanced' : 'Medium / Standard';
+  const diffStr =
+    config.difficulty === 'easy'
+      ? 'Easy / Foundational'
+      : config.difficulty === 'hard'
+        ? 'Hard / Advanced'
+        : 'Medium / Standard';
 
   const systemPrompt = `You are a distinguished university professor and pedagogical assessment designer.
 Analyze the following lecture notes for the course "${subjectTitle}" (Topic: "${targetTitle}").
@@ -306,40 +481,45 @@ Return a STRICT JSON object with these EXACT keys:
   const fullPrompt = `${systemPrompt}\n\n--- LECTURE CONTENT ---\n${lectureText}`;
 
   let rawOutput = '';
+  let modelUsed = '';
 
   if (aiConfig.provider === 'gemini') {
-    rawOutput = await executeGeminiWithFallback(aiConfig.apiKey, fullPrompt);
+    const res = await executeGeminiWithFallback(aiConfig.apiKey, fullPrompt, onModelChange);
+    rawOutput = res.text;
+    modelUsed = res.modelUsed;
   } else {
-    // Groq API
+    modelUsed = 'llama-3.3-70b-versatile';
+    onModelChange?.(modelUsed);
     const url = 'https://api.groq.com/openai/v1/chat/completions';
     const payload = {
-      model: 'llama-3.3-70b-versatile',
+      model: modelUsed,
       messages: [
         {
           role: 'system',
-          content: 'You are an educational AI assistant that outputs structured lecture summaries and MCQs strictly in valid JSON format.'
+          content:
+            'You are an educational AI assistant that outputs structured lecture summaries and MCQs strictly in valid JSON format.',
         },
         {
           role: 'user',
-          content: fullPrompt
-        }
+          content: fullPrompt,
+        },
       ],
-      response_format: { type: 'json_object' }
+      response_format: { type: 'json_object' },
     };
 
     const res = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${aiConfig.apiKey}`
+        Authorization: `Bearer ${aiConfig.apiKey}`,
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
       const msg = errJson.error?.message || `HTTP ${res.status}: ${res.statusText}`;
-      throw new Error(`خطأ في Groq API: ${msg}`);
+      throw new AIRuntimeError(`خطأ في Groq API: ${msg}`, msg);
     }
 
     const data = await res.json();
@@ -352,8 +532,10 @@ Return a STRICT JSON object with these EXACT keys:
 
   const parseResult = parseAIQuizResponse(rawOutput);
   if (!parseResult.success || !parseResult.data) {
-    throw new Error(parseResult.error || 'فشل في تحليل هيكل الاختبار المستخرج من الذكاء الاصطناعي.');
+    throw new Error(
+      parseResult.error || 'فشل في تحليل هيكل الاختبار المستخرج من الذكاء الاصطناعي.'
+    );
   }
 
-  return parseResult.data;
+  return { ...parseResult.data, modelUsed };
 }
