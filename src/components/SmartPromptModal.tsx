@@ -61,6 +61,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   const [numQuestions, setNumQuestions] = useState<5 | 10 | 15 | 20>(10);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [language, setLanguage] = useState<'ar' | 'en'>('en');
+  const [keywordColor, setKeywordColor] = useState<string>('#f59e0b');
 
   // Mode 1: Bridge State
   const [copied, setCopied] = useState(false);
@@ -96,7 +97,8 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
     difficulty,
     language,
     includeExplanations: true,
-  }), [numQuestions, difficulty, language]);
+    keywordColor,
+  }), [numQuestions, difficulty, language, keywordColor]);
 
   const targetTitle = lectureTitle.trim() || subject.title;
   const basePromptText = useMemo(() => {
@@ -543,6 +545,35 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     {l}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Keyword Highlight Color Picker (Bsmaja) */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                {isArabic ? 'لون الكلمة المميزة:' : 'Keyword Color:'}
+              </span>
+              <div className="flex items-center gap-1">
+                {['#f59e0b', '#00bcff', '#10b981', '#ec4899', '#a855f7'].map(c => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setKeywordColor(c)}
+                    className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                      keywordColor.toLowerCase() === c ? 'scale-125 ring-2 ring-zinc-900 dark:ring-white' : ''
+                    }`}
+                    style={{ backgroundColor: c }}
+                    title={c}
+                  />
+                ))}
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={keywordColor}
+                  onChange={e => setKeywordColor(e.target.value)}
+                  className="w-16 h-6 px-1.5 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono text-[10px] text-center"
+                  title={isArabic ? 'كود اللون (Hex)' : 'Hex Color Code'}
+                />
               </div>
             </div>
           </div>

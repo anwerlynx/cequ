@@ -16,12 +16,16 @@ import {
   Play,
   LayoutGrid,
   Layers,
+  Settings,
+  Tag,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import type { Quiz, Question, UserAnswer, QuizAttempt, FeedbackMode } from '../types/quiz';
+import type { Quiz, Question, UserAnswer, QuizAttempt, FeedbackMode, DrawingStroke } from '../types/quiz';
 import { storageService } from '../services/storage';
 import { saveGuestAttempt } from '../services/shareService';
 import { mistakeBank, createFlashcardsFromQuestions } from '../services/mistakeBank';
+import { QuestionDrawingCanvas } from './QuestionDrawingCanvas';
+import { renderHighlightedText } from '../utils/keywordHighlight';
 
 interface QuizPlayerProps {
   quiz: Quiz;
@@ -73,6 +77,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         userAnswers?: UserAnswer[];
         secondsElapsed?: number;
         feedbackMode?: FeedbackMode;
+        strokesByQuestion?: Record<string, DrawingStroke[]>;
       };
     } catch {
       return null;
@@ -165,6 +170,29 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     }
   });
 
+  // P1.5 & P2 Controls: Drawing Mode, Normalized Strokes, In-Quiz Settings, Keyword Hint & Inline Bsmaja Editor
+  const [isDrawingMode, setIsDrawingMode] = useState(false);
+  const [strokesByQuestion, setStrokesByQuestion] = useState<Record<string, DrawingStroke[]>>(
+    () => savedProgress?.strokesByQuestion ?? {}
+  );
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showKeywordHint, setShowKeywordHint] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('cequ_show_keyword_hint');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [editingKeywordForId, setEditingKeywordForId] = useState<string | null>(null);
+  const [kwQuestion, setKwQuestion] = useState('');
+  const [kwAnswer, setKwAnswer] = useState('');
+  const [kwLink, setKwLink] = useState('');
+  const [kwColor, setKwColor] = useState('#f59e0b');
+  const [localKeywordOverrides, setLocalKeywordOverrides] = useState<
+    Record<string, Question['keyword_hint']>
+  >({});
+
   // Timer and Completion state
   const [secondsElapsed, setSecondsElapsed] = useState(
     () => savedProgress?.secondsElapsed ?? 0
@@ -190,11 +218,12 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           userAnswers,
           secondsElapsed,
           feedbackMode,
+          strokesByQuestion,
           questionIds: activeQuestions.map(q => q.id),
         })
       );
     } catch {}
-  }, [progressStorageKey, isCompleted, currentIndex, answersMap, userAnswers, secondsElapsed, feedbackMode, activeQuestions]);
+  }, [progressStorageKey, isCompleted, currentIndex, answersMap, userAnswers, secondsElapsed, feedbackMode, strokesByQuestion, activeQuestions]);
 
   // Remaining Countdown Seconds (for pressure timer)
   const remainingSeconds = useMemo(() => {
@@ -243,6 +272,46 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     if (lockMode) return;
     setFeedbackMode(mode);
     localStorage.setItem('smartquiz_feedback_mode', mode);
+  };
+
+  const handleToggleShowKeywordHint = (next: boolean) => {
+    setShowKeywordHint(next);
+    try {
+      localStorage.setItem('cequ_show_keyword_hint', String(next));
+    } catch {}
+  };
+
+  const openKeywordEditor = (q: Question) => {
+    const existing = localKeywordOverrides[q.id] ?? q.keyword_hint;
+    setEditingKeywordForId(q.id);
+    setKwQuestion(existing?.question_keyword || '');
+    setKwAnswer(existing?.answer_keyword || '');
+    setKwLink(existing?.link_ar || '');
+    setKwColor(existing?.color || '#f59e0b');
+  };
+
+  const handleSaveInlineKeywordHint = () => {
+    if (!editingKeywordForId || guestMode) return;
+    const hint =
+      kwQuestion.trim() || kwAnswer.trim() || kwLink.trim()
+        ? {
+            question_keyword: kwQuestion.trim(),
+            answer_keyword: kwAnswer.trim(),
+            link_ar: kwLink.trim(),
+            color: kwColor || '#f59e0b',
+          }
+        : undefined;
+
+    setLocalKeywordOverrides(prev => ({
+      ...prev,
+      [editingKeywordForId]: hint,
+    }));
+
+    const updatedQuestions = quiz.questions.map(q =>
+      q.id === editingKeywordForId ? { ...q, keyword_hint: hint } : q
+    );
+    storageService.updateQuiz(quiz.id, { questions: updatedQuestions });
+    setEditingKeywordForId(null);
   };
 
   const handleToggleShuffle = () => {
@@ -326,6 +395,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         isCorrect: selected === q.correct_index,
         timeMs: perQuestionTimeMs[q.id],
         flagged: flaggedIds.includes(q.id),
+        strokes: strokesByQuestion[q.id],
       };
     });
 
@@ -382,7 +452,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       }
     } catch {}
-  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode, onGuestAttemptSaved]);
+  }, [activeQuestions, answersMap, totalQuestions, quiz.id, secondsElapsed, timeLimitMinutes, guestMode, guestName, shareCode, onGuestAttemptSaved, strokesByQuestion, perQuestionTimeMs, flaggedIds, feedbackMode, quiz]);
 
   // Instant Mode: Proceed to next question or complete
   const handleNextInstantQuestion = useCallback(() => {
@@ -395,6 +465,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         ...a,
         timeMs: perQuestionTimeMs[a.questionId] ?? a.timeMs,
         flagged: flaggedIds.includes(a.questionId),
+        strokes: strokesByQuestion[a.questionId],
       }));
 
       const attemptData = {
@@ -576,13 +647,26 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isCompleted) return;
+      const target = e.target as HTMLElement | null;
+      const isTyping = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
       if (e.key === 'Escape') {
-        if (showExitConfirm) setShowExitConfirm(false);
+        if (isDrawingMode) setIsDrawingMode(false);
+        else if (editingKeywordForId) setEditingKeywordForId(null);
+        else if (showSettingsModal) setShowSettingsModal(false);
+        else if (showExitConfirm) setShowExitConfirm(false);
         else if (showNavigator) setShowNavigator(false);
         else if (isPaused) setIsPaused(false);
         return;
       }
-      if (isPaused || showExitConfirm) return;
+      if (isTyping || isPaused || showExitConfirm || showSettingsModal) return;
+
+      if (e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setIsDrawingMode(prev => !prev);
+        return;
+      }
+      if (isDrawingMode) return;
 
       if (e.key === '1' || e.key.toLowerCase() === 'a') {
         if (currentQuestion && currentQuestion.options.length > 0) handleSelectOption(0);
@@ -1188,6 +1272,16 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
               </button>
             )}
+
+            {/* In-Quiz Settings Button */}
+            <button
+              type="button"
+              onClick={() => setShowSettingsModal(true)}
+              className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
+              title={quizIsArabic ? 'إعدادات الاختبار' : 'Quiz Settings'}
+            >
+              <Settings className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300" />
+            </button>
           </div>
         </div>
       </header>
@@ -1284,128 +1378,277 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           </div>
         )}
         <div>
-          {/* Question Title & Tag */}
-          <div className="mb-2.5 sm:mb-4 text-start">
-            <div className="flex items-center gap-2 mb-1 sm:mb-1.5">
-              <span className="text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400 px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">
-                {quiz.title}
-              </span>
-              <span className="text-[10px] sm:text-[11px] text-zinc-400 dark:text-zinc-500">
-                {feedbackMode === 'end'
-                  ? (quizIsArabic ? 'وضع الاختبار' : 'Exam Mode')
-                  : (quizIsArabic ? 'وضع التدريب الفوري' : 'Instant Practice')}
-              </span>
-            </div>
+          {(() => {
+            const currentHint = localKeywordOverrides[currentQuestion.id] ?? currentQuestion.keyword_hint;
+            const hintsVisible = feedbackMode !== 'end' && showKeywordHint;
+            const hintColor = currentHint?.color || '#f59e0b';
 
-            <h1 dir="auto" className="text-base sm:text-xl font-semibold text-zinc-900 dark:text-zinc-100 leading-snug sm:leading-relaxed">
-              {currentQuestion.question_text}
-            </h1>
-          </div>
+            return (
+              <>
+                {/* Question + Options Area with Pen Drawing Overlay */}
+                <div className="relative">
+                  {/* Question Title & Tag */}
+                  <div className="mb-2.5 sm:mb-4 text-start">
+                    <div className="flex items-center justify-between gap-2 mb-1 sm:mb-1.5 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400 px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">
+                          {quiz.title}
+                        </span>
+                        <span className="text-[10px] sm:text-[11px] text-zinc-400 dark:text-zinc-500">
+                          {feedbackMode === 'end'
+                            ? (quizIsArabic ? 'وضع الاختبار' : 'Exam Mode')
+                            : (quizIsArabic ? 'وضع التدريب الفوري' : 'Instant Practice')}
+                        </span>
+                      </div>
 
-          {/* 3. Tactile Option Rows */}
-          <div className="space-y-2 sm:space-y-3">
-            {currentQuestion.options.map((optionText, optIndex) => {
-              const letter = optionLetters[optIndex] || `${optIndex + 1}`;
-              const isSelected = selectedOption === optIndex;
-              const isCorrectAnswer = optIndex === currentQuestion.correct_index;
+                      {!guestMode && feedbackMode !== 'end' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            editingKeywordForId === currentQuestion.id
+                              ? setEditingKeywordForId(null)
+                              : openKeywordEditor(currentQuestion)
+                          }
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+                            currentHint?.question_keyword || currentHint?.answer_keyword
+                              ? 'border-amber-300/80 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
+                              : 'border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                          }`}
+                          title={quizIsArabic ? 'تحديد كلمة مميزة للبصمجة' : 'Set memorization keyword hint'}
+                        >
+                          <Tag className="w-3 h-3" />
+                          <span>{quizIsArabic ? 'بصمجة' : 'Keyword'}</span>
+                        </button>
+                      )}
+                    </div>
 
-              let cardClasses = 'bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 border-b-2 border-b-zinc-300/80 dark:border-b-zinc-700 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 active:translate-y-[1px] text-zinc-800 dark:text-zinc-200';
-              let badgeClasses = 'text-zinc-600 dark:text-zinc-400';
-              let textClasses = 'text-zinc-800 dark:text-zinc-200 font-normal';
-              let animationClass = '';
-
-              if (feedbackMode === 'end') {
-                if (isSelected) {
-                  cardClasses = 'bg-zinc-900/[0.03] dark:bg-[#00bcff]/10 border border-zinc-900 dark:border-[#00bcff] border-b-2 border-b-zinc-900 dark:border-b-[#00bcff] ring-1 ring-zinc-900 dark:ring-[#00bcff] text-zinc-950 dark:text-white font-semibold';
-                  badgeClasses = 'bg-zinc-900 dark:bg-[#00bcff] text-white border-zinc-900 dark:border-[#00bcff]';
-                  textClasses = 'text-zinc-950 dark:text-white font-semibold';
-                }
-              } else {
-                if (!isAnswerSubmitted) {
-                  if (isSelected) {
-                    cardClasses = 'bg-zinc-900/[0.03] dark:bg-[#00bcff]/10 border border-zinc-900 dark:border-[#00bcff] border-b-2 border-b-zinc-900 dark:border-b-[#00bcff] ring-1 ring-zinc-900 dark:ring-[#00bcff] text-zinc-950 dark:text-white font-semibold';
-                    badgeClasses = 'bg-zinc-900 dark:bg-[#00bcff] text-white border-zinc-900 dark:border-[#00bcff]';
-                    textClasses = 'text-zinc-950 dark:text-white font-semibold';
-                  }
-                } else {
-                  if (isCorrectAnswer) {
-                    cardClasses = 'bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-600 dark:border-emerald-500 border-b-2 border-b-emerald-700 dark:border-b-emerald-600 text-emerald-950 dark:text-emerald-200 font-semibold';
-                    badgeClasses = 'bg-emerald-600 text-white border-emerald-700';
-                    textClasses = 'text-emerald-950 dark:text-emerald-200 font-semibold';
-                  } else if (isSelected && !isCorrectAnswer) {
-                    cardClasses = 'bg-rose-50/60 dark:bg-rose-950/40 border border-rose-600 dark:border-rose-500 border-b-2 border-b-rose-700 dark:border-b-rose-600 text-rose-950 dark:text-rose-200 font-semibold animate-answer-nudge';
-                    badgeClasses = 'bg-rose-600 text-white border-rose-700';
-                    textClasses = 'text-rose-950 dark:text-rose-200 font-semibold';
-                  } else {
-                    cardClasses = 'border border-zinc-200/60 dark:border-zinc-800/60 bg-white/60 dark:bg-zinc-900/40 opacity-40 cursor-not-allowed text-zinc-500 dark:text-zinc-500';
-                  }
-                }
-              }
-
-              return (
-                <button
-                  key={optIndex}
-                  disabled={feedbackMode === 'instant' && isAnswerSubmitted}
-                  onClick={() => handleSelectOption(optIndex)}
-                  className={`w-full text-start px-3 py-2.5 sm:px-4 sm:py-3.5 rounded-lg sm:rounded-xl transition-all text-xs sm:text-base flex items-center justify-between group focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900 cursor-pointer ${cardClasses} ${animationClass}`}
-                >
-                  <div className="flex items-center gap-2.5 sm:gap-3.5 flex-1">
-                    <span className={`kbd-keycap flex-shrink-0 text-[10px] sm:text-xs min-w-5 h-5 sm:min-w-5.5 sm:h-5.5 ${badgeClasses}`}>
-                      {letter}
-                    </span>
-
-                    <span
-                      dir={!/[\u0600-\u06FF]/.test(optionText) ? 'ltr' : 'auto'}
-                      className={`text-xs sm:text-base leading-relaxed flex-1 ${
-                        !/[\u0600-\u06FF]/.test(optionText) ? 'text-left' : 'text-start'
-                      } ${textClasses}`}
-                    >
-                      {optionText}
-                    </span>
-                  </div>
-
-                  {/* Status Indicator Icon */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 ms-2 sm:ms-3">
-                    {feedbackMode === 'instant' && isAnswerSubmitted ? (
-                      isCorrectAnswer ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                      ) : isSelected ? (
-                        <XCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
-                      ) : null
-                    ) : (
-                      <span className="hidden sm:inline-block text-[11px] font-mono text-zinc-400 group-hover:text-zinc-600">
-                        {optIndex + 1}
-                      </span>
+                    {/* Inline Manual Bsmaja Editor */}
+                    {editingKeywordForId === currentQuestion.id && (
+                      <div className="mb-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2 text-start">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                            {quizIsArabic ? 'تعديل الكلمة المميزة (بصمجة)' : 'Edit Memorization Keyword'}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {['#f59e0b', '#10b981', '#00bcff', '#ec4899', '#8b5cf6'].map(c => (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() => setKwColor(c)}
+                                className={`w-4.5 h-4.5 rounded-full border cursor-pointer ${
+                                  kwColor === c ? 'ring-2 ring-zinc-900 dark:ring-white ring-offset-1' : 'border-zinc-300 dark:border-zinc-700'
+                                }`}
+                                style={{ backgroundColor: c }}
+                                title={c}
+                              />
+                            ))}
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={kwColor}
+                              onChange={e => setKwColor(e.target.value)}
+                              className="w-20 h-6 px-1.5 text-[11px] font-mono rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+                              placeholder="#f59e0b"
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            dir="auto"
+                            value={kwQuestion}
+                            onChange={e => setKwQuestion(e.target.value)}
+                            placeholder={quizIsArabic ? 'كلمة من السؤال' : 'Question keyword'}
+                            className="h-8 px-2.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+                          />
+                          <input
+                            type="text"
+                            dir="auto"
+                            value={kwAnswer}
+                            onChange={e => setKwAnswer(e.target.value)}
+                            placeholder={quizIsArabic ? 'كلمة من الإجابة' : 'Answer keyword'}
+                            className="h-8 px-2.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+                          />
+                          <input
+                            type="text"
+                            dir="rtl"
+                            value={kwLink}
+                            onChange={e => setKwLink(e.target.value)}
+                            placeholder={quizIsArabic ? 'الرابط بالعربي (مثال: X يعني Y)' : 'Short link'}
+                            className="h-8 px-2.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+                          />
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingKeywordForId(null)}
+                            className="px-2.5 py-1 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 cursor-pointer"
+                          >
+                            {quizIsArabic ? 'إلغاء' : 'Cancel'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSaveInlineKeywordHint}
+                            className="btn-tactile-primary px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                          >
+                            {quizIsArabic ? 'حفظ' : 'Save'}
+                          </button>
+                        </div>
+                      </div>
                     )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
 
-          {/* 4. Explanation Box & Immediate Mobile Action Button */}
-          {feedbackMode === 'instant' && isAnswerSubmitted && (
-            <div className="mt-2.5 sm:mt-4 p-3 sm:p-4 rounded-xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm animate-slide-up-fade text-start space-y-2">
-              <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900 dark:text-zinc-100">
-                {selectedOption === currentQuestion.correct_index ? (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-emerald-700 dark:text-emerald-400">{quizIsArabic ? 'إجابة صحيحة' : 'Correct Answer'}</span>
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                    <span className="text-rose-700 dark:text-rose-400">{quizIsArabic ? 'إجابة غير صحيحة' : 'Incorrect Answer'}</span>
-                  </>
-                )}
-              </div>
-              <p
-                dir="auto"
-                style={{ unicodeBidi: 'plaintext', whiteSpace: 'pre-line' }}
-                className="text-[15px] text-zinc-700 dark:text-zinc-300 leading-[1.8] m-0 font-normal"
-              >
-                {currentQuestion.explanation}
-              </p>
+                    <h1 dir="auto" className="text-base sm:text-xl font-semibold text-zinc-900 dark:text-zinc-100 leading-snug sm:leading-relaxed">
+                      {hintsVisible
+                        ? renderHighlightedText(currentQuestion.question_text, currentHint?.question_keyword, hintColor)
+                        : currentQuestion.question_text}
+                    </h1>
+                  </div>
+
+                  {/* 3. Tactile Option Rows */}
+                  <div className={`space-y-2 sm:space-y-3 ${isDrawingMode ? 'pointer-events-none select-none' : ''}`}>
+                    {currentQuestion.options.map((optionText, optIndex) => {
+                      const letter = optionLetters[optIndex] || `${optIndex + 1}`;
+                      const isSelected = selectedOption === optIndex;
+                      const isCorrectAnswer = optIndex === currentQuestion.correct_index;
+
+                      let cardClasses = 'bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 border-b-2 border-b-zinc-300/80 dark:border-b-zinc-700 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 active:translate-y-[1px] text-zinc-800 dark:text-zinc-200';
+                      let badgeClasses = 'text-zinc-600 dark:text-zinc-400';
+                      let textClasses = 'text-zinc-800 dark:text-zinc-200 font-normal';
+                      let animationClass = '';
+
+                      if (feedbackMode === 'end') {
+                        if (isSelected) {
+                          cardClasses = 'bg-zinc-900/[0.03] dark:bg-[#00bcff]/10 border border-zinc-900 dark:border-[#00bcff] border-b-2 border-b-zinc-900 dark:border-b-[#00bcff] ring-1 ring-zinc-900 dark:ring-[#00bcff] text-zinc-950 dark:text-white font-semibold';
+                          badgeClasses = 'bg-zinc-900 dark:bg-[#00bcff] text-white border-zinc-900 dark:border-[#00bcff]';
+                          textClasses = 'text-zinc-950 dark:text-white font-semibold';
+                        }
+                      } else {
+                        if (!isAnswerSubmitted) {
+                          if (isSelected) {
+                            cardClasses = 'bg-zinc-900/[0.03] dark:bg-[#00bcff]/10 border border-zinc-900 dark:border-[#00bcff] border-b-2 border-b-zinc-900 dark:border-b-[#00bcff] ring-1 ring-zinc-900 dark:ring-[#00bcff] text-zinc-950 dark:text-white font-semibold';
+                            badgeClasses = 'bg-zinc-900 dark:bg-[#00bcff] text-white border-zinc-900 dark:border-[#00bcff]';
+                            textClasses = 'text-zinc-950 dark:text-white font-semibold';
+                          }
+                        } else {
+                          if (isCorrectAnswer) {
+                            cardClasses = 'bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-600 dark:border-emerald-500 border-b-2 border-b-emerald-700 dark:border-b-emerald-600 text-emerald-950 dark:text-emerald-200 font-semibold';
+                            badgeClasses = 'bg-emerald-600 text-white border-emerald-700';
+                            textClasses = 'text-emerald-950 dark:text-emerald-200 font-semibold';
+                          } else if (isSelected && !isCorrectAnswer) {
+                            cardClasses = 'bg-rose-50/60 dark:bg-rose-950/40 border border-rose-600 dark:border-rose-500 border-b-2 border-b-rose-700 dark:border-b-rose-600 text-rose-950 dark:text-rose-200 font-semibold animate-answer-nudge';
+                            badgeClasses = 'bg-rose-600 text-white border-rose-700';
+                            textClasses = 'text-rose-950 dark:text-rose-200 font-semibold';
+                          } else {
+                            cardClasses = 'border border-zinc-200/60 dark:border-zinc-800/60 bg-white/60 dark:bg-zinc-900/40 opacity-40 cursor-not-allowed text-zinc-500 dark:text-zinc-500';
+                          }
+                        }
+                      }
+
+                      const showOptionHighlight =
+                        hintsVisible && isAnswerSubmitted && isCorrectAnswer && currentHint?.answer_keyword;
+
+                      return (
+                        <button
+                          key={optIndex}
+                          disabled={feedbackMode === 'instant' && isAnswerSubmitted}
+                          onClick={() => handleSelectOption(optIndex)}
+                          className={`w-full text-start px-3 py-2.5 sm:px-4 sm:py-3.5 rounded-lg sm:rounded-xl transition-all text-xs sm:text-base flex items-center justify-between group focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900 cursor-pointer ${cardClasses} ${animationClass}`}
+                        >
+                          <div className="flex items-center gap-2.5 sm:gap-3.5 flex-1">
+                            <span className={`kbd-keycap flex-shrink-0 text-[10px] sm:text-xs min-w-5 h-5 sm:min-w-5.5 sm:h-5.5 ${badgeClasses}`}>
+                              {letter}
+                            </span>
+
+                            <span
+                              dir={!/[\u0600-\u06FF]/.test(optionText) ? 'ltr' : 'auto'}
+                              className={`text-xs sm:text-base leading-relaxed flex-1 ${
+                                !/[\u0600-\u06FF]/.test(optionText) ? 'text-left' : 'text-start'
+                              } ${textClasses}`}
+                            >
+                              {showOptionHighlight
+                                ? renderHighlightedText(optionText, currentHint?.answer_keyword, hintColor)
+                                : optionText}
+                            </span>
+                          </div>
+
+                          {/* Status Indicator Icon */}
+                          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 ms-2 sm:ms-3">
+                            {feedbackMode === 'instant' && isAnswerSubmitted ? (
+                              isCorrectAnswer ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                              ) : isSelected ? (
+                                <XCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                              ) : null
+                            ) : (
+                              <span className="hidden sm:inline-block text-[11px] font-mono text-zinc-400 group-hover:text-zinc-600">
+                                {optIndex + 1}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* P2: Pen Drawing Canvas Overlay (covers only Question + Options) */}
+                  <QuestionDrawingCanvas
+                    strokes={strokesByQuestion[currentQuestion.id] || []}
+                    onChangeStrokes={next =>
+                      setStrokesByQuestion(prev => ({
+                        ...prev,
+                        [currentQuestion.id]: next,
+                      }))
+                    }
+                    isDrawingMode={isDrawingMode}
+                    onToggleDrawingMode={() => setIsDrawingMode(prev => !prev)}
+                    isArabic={quizIsArabic}
+                  />
+                </div>
+
+                {/* 4. Explanation Box & Immediate Mobile Action Button */}
+                {feedbackMode === 'instant' && isAnswerSubmitted && (
+                  <div className="mt-2.5 sm:mt-4 p-3 sm:p-4 rounded-xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm animate-slide-up-fade text-start space-y-2">
+                    <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900 dark:text-zinc-100">
+                      {selectedOption === currentQuestion.correct_index ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span className="text-emerald-700 dark:text-emerald-400">{quizIsArabic ? 'إجابة صحيحة' : 'Correct Answer'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                          <span className="text-rose-700 dark:text-rose-400">{quizIsArabic ? 'إجابة غير صحيحة' : 'Incorrect Answer'}</span>
+                        </>
+                      )}
+                    </div>
+
+                    {hintsVisible && currentHint?.link_ar && (
+                      <div
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-2 flex-wrap"
+                        style={{
+                          backgroundColor: `${hintColor}18`,
+                          borderColor: `${hintColor}55`,
+                        }}
+                      >
+                        {currentHint.question_keyword && (
+                          <span dir="auto" className="font-mono">{currentHint.question_keyword}</span>
+                        )}
+                        <span className="opacity-60">←</span>
+                        <span dir="rtl">{currentHint.link_ar}</span>
+                        <span className="opacity-60">→</span>
+                        {currentHint.answer_keyword && (
+                          <span dir="auto" className="font-mono">{currentHint.answer_keyword}</span>
+                        )}
+                      </div>
+                    )}
+
+                    <p
+                      dir="auto"
+                      style={{ unicodeBidi: 'plaintext', whiteSpace: 'pre-line' }}
+                      className="text-[15px] text-zinc-700 dark:text-zinc-300 leading-[1.8] m-0 font-normal"
+                    >
+                      {currentQuestion.explanation}
+                    </p>
 
               {/* Elevated Action Button on Mobile: Sits directly under the explanation so it never drops off-screen */}
               <div className="pt-1.5 sm:hidden">
@@ -1421,8 +1664,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                   <ArrowRight className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
                 </button>
               </div>
-            </div>
-          )}
+                </div>
+              )}
+            </>
+          );
+        })()}
         </div>
       </main>
 
@@ -1644,6 +1890,164 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 {quizIsArabic ? 'إلغاء' : 'Cancel'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-Quiz Settings Modal (accessible anytime via ⚙️) */}
+      {showSettingsModal && (
+        <div
+          className="fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowSettingsModal(false)}
+        >
+          <div
+            className="bg-white dark:bg-[#121214] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 max-w-md w-full space-y-4 shadow-2xl text-start"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-zinc-900 dark:text-zinc-100">
+                <Settings className="w-4 h-4 text-[#00bcff]" />
+                <span>{quizIsArabic ? 'إعدادات الاختبار' : 'Quiz Settings'}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Mode */}
+            {!lockMode && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block">
+                  {quizIsArabic ? 'وضع التصحيح' : 'Feedback Mode'}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSetFeedbackMode('instant')}
+                    className={`p-2.5 rounded-xl border text-start transition-all cursor-pointer ${
+                      feedbackMode === 'instant'
+                        ? 'border-[#00bcff] bg-[#00bcff]/10 text-zinc-900 dark:text-white'
+                        : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">{quizIsArabic ? 'فوري' : 'Instant'}</div>
+                    <div className="text-[11px] opacity-75 mt-0.5">
+                      {quizIsArabic ? 'تصحيح وشرح بعد كل سؤال' : 'Explain after each question'}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSetFeedbackMode('end')}
+                    className={`p-2.5 rounded-xl border text-start transition-all cursor-pointer ${
+                      feedbackMode === 'end'
+                        ? 'border-[#00bcff] bg-[#00bcff]/10 text-zinc-900 dark:text-white'
+                        : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">{quizIsArabic ? 'امتحان' : 'Exam'}</div>
+                    <div className="text-[11px] opacity-75 mt-0.5">
+                      {quizIsArabic ? 'النتيجة والشرح في الآخر' : 'Results & review at end'}
+                    </div>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Shuffle & Keyword Hint Toggles */}
+            <div className="space-y-2">
+              {!lockMode && (
+                <button
+                  type="button"
+                  onClick={handleToggleShuffle}
+                  className="w-full flex items-center justify-between p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 cursor-pointer"
+                >
+                  <div className="text-start">
+                    <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {quizIsArabic ? 'ترتيب عشوائي للأسئلة' : 'Shuffle Questions'}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      isShuffled
+                        ? 'bg-[#00bcff]/15 text-[#00bcff]'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'
+                    }`}
+                  >
+                    {isShuffled ? (quizIsArabic ? 'مفعّل' : 'ON') : (quizIsArabic ? 'متوقف' : 'OFF')}
+                  </span>
+                </button>
+              )}
+
+              {feedbackMode !== 'end' && (
+                <button
+                  type="button"
+                  onClick={() => handleToggleShowKeywordHint(!showKeywordHint)}
+                  className="w-full flex items-center justify-between p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 cursor-pointer"
+                >
+                  <div className="text-start">
+                    <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {quizIsArabic ? 'إظهار الكلمة المميزة (بصمجة)' : 'Show Keyword Hint'}
+                    </div>
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {quizIsArabic ? 'تمييز الكلمة الدلالية داخل السؤال والإجابة' : 'Highlight linking keywords'}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      showKeywordHint
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'
+                    }`}
+                  >
+                    {showKeywordHint ? (quizIsArabic ? 'مفعّل' : 'ON') : (quizIsArabic ? 'متوقف' : 'OFF')}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* Timer */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block">
+                {quizIsArabic ? 'المؤقت' : 'Timer'}
+              </label>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  { value: 0, label: quizIsArabic ? 'بدون' : 'Off' },
+                  { value: 5, label: '5m' },
+                  { value: 10, label: '10m' },
+                  { value: 15, label: '15m' },
+                  { value: 30, label: '30m' },
+                ].map(t => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    onClick={() => {
+                      setTimeLimitMinutes(t.value);
+                      if (t.value > 0) setSecondsElapsed(0);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                      timeLimitMinutes === t.value
+                        ? 'border-[#00bcff] bg-[#00bcff]/10 text-[#00bcff]'
+                        : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowSettingsModal(false)}
+              className="btn-tactile-primary w-full h-10 rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              {quizIsArabic ? 'تم' : 'Done'}
+            </button>
           </div>
         </div>
       )}

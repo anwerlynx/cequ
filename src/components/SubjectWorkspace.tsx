@@ -18,6 +18,7 @@ import {
   ArrowUp,
   ArrowDown,
   Trash2,
+  Sparkles,
 } from 'lucide-react';
 import type { Subject, Quiz, QuizAttempt } from '../types/quiz';
 import { storageService } from '../services/storage';
@@ -29,6 +30,7 @@ import { MixedExamModal } from './MixedExamModal';
 import { ShareQuizModal } from './ShareQuizModal';
 import { ShareSubjectModal } from './ShareSubjectModal';
 import { AttemptReviewModal } from './AttemptReviewModal';
+import { MemorizationModeModal } from './MemorizationModeModal';
 
 interface SubjectWorkspaceProps {
   subject: Subject;
@@ -77,6 +79,9 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
   // Share Exam Modal State
   const [sharingQuiz, setSharingQuiz] = useState<Quiz | null>(null);
+
+  // Memorization Mode (وضع البصمجة) State
+  const [memorizingQuiz, setMemorizingQuiz] = useState<Quiz | null>(null);
 
   // Share Entire Subject Modal State
   const [isShareSubjectOpen, setIsShareSubjectOpen] = useState(false);
@@ -507,6 +512,17 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                     >
                       <BookOpen className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                       <span>{isArabic ? 'دفتر المحاضرة' : 'Notebook'}</span>
+                    </button>
+
+                    {/* Memorization Mode (وضع البصمجة) */}
+                    <button
+                      type="button"
+                      onClick={() => setMemorizingQuiz(quiz)}
+                      className="h-8.5 sm:h-9 px-2.5 sm:px-3 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 transition-colors cursor-pointer flex items-center justify-center gap-1"
+                      title={isArabic ? 'وضع البصمجة: مراجعة سريعة بالكلمة المميزة' : 'Memorization Mode'}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <span>{isArabic ? 'بصمجة' : 'Memorize'}</span>
                     </button>
 
                     {/* Retake Missed Only if any */}
@@ -954,6 +970,17 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {memorizingQuiz && (
+        <MemorizationModeModal
+          quiz={memorizingQuiz}
+          onClose={() => setMemorizingQuiz(null)}
+          onQuizUpdated={() => {
+            reloadData();
+            onRefreshStats();
+          }}
+        />
       )}
     </div>
   );

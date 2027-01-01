@@ -39,6 +39,19 @@ export interface KeywordHint {
   question_keyword: string;
   answer_keyword: string;
   link_ar: string;
+  color?: string;
+}
+
+export interface StrokePoint {
+  x: number;
+  y: number;
+}
+
+export interface DrawingStroke {
+  tool: 'pen' | 'highlighter';
+  color: string;
+  width: number;
+  points: StrokePoint[];
 }
 
 export interface Question {
@@ -79,6 +92,7 @@ export interface UserAnswer {
   isCorrect: boolean;
   timeMs?: number;
   flagged?: boolean;
+  strokes?: DrawingStroke[];
 }
 
 export interface QuizAttempt {
@@ -138,6 +152,7 @@ export interface PromptConfig {
   difficulty: Difficulty;
   language: Language;
   includeExplanations: boolean;
+  keywordColor?: string;
 }
 
 export type DayOfWeek = 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';

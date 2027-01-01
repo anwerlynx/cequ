@@ -24,6 +24,8 @@ export function generateSmartPrompt(config: PromptConfig, subjectTitle?: string)
     ? 'in Arabic (while preserving all essential English technical terminology, standard acronyms, and formulas accurately in parentheses)'
     : 'in academic English';
 
+  const kwColor = (config.keywordColor || '#f59e0b').trim();
+
   // Base prompt structure is standardized in English for maximum AI model adherence and valid JSON formatting
   return `You are a distinguished university professor and assessment designer specializing in [${subjectTitle || 'Subject Area'}].
 
@@ -40,8 +42,13 @@ I will provide you with lecture notes, slides, or textbook excerpts. Please anal
 
 ⚠️ STRICT OUTPUT RULES (VALID JSON ONLY):
 - Output MUST be strictly valid JSON enclosed within a single \`\`\`json ... \`\`\` code block.
-- Each question must feature exactly 4 plausible, distinct, and non-trivial options.
+- Each question must feature exactly 4 plausible, distinct, and non-trivial options of similar length (correct option must NOT consistently be the longest).
 - \`correct_index\` must be an integer (0 for Option A, 1 for Option B, 2 for Option C, 3 for Option D).
+- For EVERY question, include a \`keyword_hint\` object for rapid memorization (بصمجة):
+  - \`question_keyword\`: one distinctive word or short phrase copied VERBATIM from \`question_text\`.
+  - \`answer_keyword\`: one distinctive word or short phrase copied VERBATIM from the correct option.
+  - \`link_ar\`: a very short Arabic bridge (3–6 words) linking them (e.g. "ماتلاب يعني ThingSpeak").
+  - \`color\`: "${kwColor}" (hex color code used to highlight this keyword pair in the UI).
 ${config.includeExplanations ? '- Provide a thorough pedagogical rationale in the `explanation` field clarifying why the correct choice is valid and addressing common student misconceptions.' : '- Provide a concise rationale in the `explanation` field.'}
 - Do NOT output any conversational preamble, greetings, or markdown chatter outside the JSON code block.
 
@@ -60,7 +67,13 @@ Required JSON Schema:
         "Option D"
       ],
       "correct_index": 0,
-      "explanation": "Detailed pedagogical explanation clarifying why this choice is correct and addressing misconceptions."
+      "explanation": "Detailed pedagogical explanation clarifying why this choice is correct and addressing misconceptions.",
+      "keyword_hint": {
+        "question_keyword": "distinctive word from question",
+        "answer_keyword": "distinctive word from correct option",
+        "link_ar": "جسر عربي قصير يربطهما",
+        "color": "${kwColor}"
+      }
     }
   ],
   "flashcards": [
@@ -177,12 +190,31 @@ export function parseAIQuizResponse(rawText: string): ParseResult {
 
     const explanation = (q.explanation || q.reason || q.rationale || 'No explanation provided.').toString().trim();
 
+    let keyword_hint = undefined;
+    if (q.keyword_hint && typeof q.keyword_hint === 'object') {
+      const qk = (q.keyword_hint.question_keyword || '').toString().trim();
+      const ak = (q.keyword_hint.answer_keyword || '').toString().trim();
+      const link = (q.keyword_hint.link_ar || '').toString().trim();
+      const color = q.keyword_hint.color ? q.keyword_hint.color.toString().trim() : undefined;
+      if (qk || ak || link) {
+        keyword_hint = {
+          question_keyword: qk,
+          answer_keyword: ak,
+          link_ar: link,
+          ...(color ? { color } : {}),
+        };
+      }
+    }
+
     validatedQuestions.push({
       id: 'q-' + Date.now().toString(36) + '-' + (i + 1) + '-' + Math.random().toString(36).substring(2, 5),
       question_text,
       options,
       correct_index,
-      explanation
+      explanation,
+      ...(keyword_hint ? { keyword_hint } : {}),
+      ...(q.chapter ? { chapter: q.chapter.toString().trim() } : {}),
+      ...(q.topic ? { topic: q.topic.toString().trim() } : {}),
     });
   }
 

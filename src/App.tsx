@@ -342,24 +342,28 @@ export function App() {
     shouldShuffle?: boolean,
     timeLimitMinutes?: number
   ) => {
-    // MixedExamModal passes explicit timeLimitMinutes: launch directly
-    if (timeLimitMinutes !== undefined) {
-      setActiveQuiz(quiz);
-      setFilterQuestionIds(missedIds);
-      setInitialShuffle(!!shouldShuffle);
-      setInitialShuffleOptions(false);
-      setInitialMode(undefined);
-      setInitialTimeLimitMinutes(timeLimitMinutes);
-      setLockMode(false);
-      setCurrentView('quiz');
-      pushAppUrl(`/quiz/${encodeURIComponent(quiz.id)}`);
-      return;
-    }
+    let savedMode: FeedbackMode | undefined = undefined;
+    let savedShuffleOptions = false;
+    try {
+      const raw = localStorage.getItem(`cequ_quiz_setup_${quiz.subjectId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.mode === 'instant' || parsed?.mode === 'end') {
+          savedMode = parsed.mode;
+        }
+        savedShuffleOptions = !!parsed?.shuffleOptions;
+      }
+    } catch {}
 
-    setSetupQuizState({
-      quiz,
-      initialSource: missedIds && missedIds.length > 0 ? 'mistakes' : undefined,
-    });
+    setActiveQuiz(quiz);
+    setFilterQuestionIds(missedIds);
+    setInitialShuffle(!!shouldShuffle);
+    setInitialShuffleOptions(savedShuffleOptions);
+    setInitialMode(savedMode);
+    setInitialTimeLimitMinutes(timeLimitMinutes ?? 0);
+    setLockMode(false);
+    setCurrentView('quiz');
+    pushAppUrl(`/quiz/${encodeURIComponent(quiz.id)}`);
   };
 
   const handleExitQuiz = () => {
