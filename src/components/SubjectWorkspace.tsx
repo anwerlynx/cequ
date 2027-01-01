@@ -15,6 +15,9 @@ import {
   GitMerge,
   Search,
   TrendingUp,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
 } from 'lucide-react';
 import type { Subject, Quiz, QuizAttempt } from '../types/quiz';
 import { storageService } from '../services/storage';
@@ -86,17 +89,41 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
   // Merge Duplicate Subject Modal State
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
   const [mergeTargetId, setMergeTargetId] = useState<string>('');
+  const [mergeConfirmText, setMergeConfirmText] = useState<string>('');
 
   const otherSubjects = storageService.getSubjects().filter(s => s.id !== subject.id);
   const subjectQuizIds = new Set(quizzes.map(q => q.id));
   const subjectAttempts = attempts.filter(a => subjectQuizIds.has(a.quizId));
   const stats = storageService.getSubjectStats(subject.id);
+  const inProgressQuizzes = storageService.getInProgressQuizzes(subject.id);
 
   const reloadData = () => {
     setQuizzes(storageService.getQuizzes(subject.id));
     setAttempts(storageService.getAttempts());
     onRefreshStats();
   };
+
+  const handleMoveLecture = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= quizzes.length) return;
+    const ids = quizzes.map(q => q.id);
+    [ids[index], ids[targetIdx]] = [ids[targetIdx], ids[index]];
+    storageService.saveLectureOrder(subject.id, ids);
+    setQuizzes(storageService.getQuizzes(subject.id));
+  };
+
+  // Immediately reset state whenever subject.id changes (prevents stale sidebar data)
+  useEffect(() => {
+    setQuizzes(storageService.getQuizzes(subject.id));
+    setAttempts(storageService.getAttempts());
+    setActiveTab('lectures');
+    setHistorySearch('');
+    setHistoryQuizFilter('all');
+    setReviewingAttempt(null);
+    setIsMergeModalOpen(false);
+    setMergeTargetId('');
+    setMergeConfirmText('');
+  }, [subject.id]);
 
   useEffect(() => {
     const handleDataUpdated = () => {
@@ -203,21 +230,34 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
 
         {/* Header Right Actions */}
         <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto flex-wrap">
-          {stats.avgMastery > 0 && (
-            <div className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-start">
+          {stats.totalQuizzes > 0 && (
+            <div
+              className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-start"
+              title={
+                isArabic
+                  ? 'الإتقان = متوسط دقة المحاولات الكاملة × نسبة تغطية المحاضرات'
+                  : 'Mastery = average full-attempt accuracy × lecture coverage'
+              }
+            >
               <span className="text-[9px] sm:text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block">
                 {isArabic ? 'الإتقان' : 'Mastery'}
               </span>
-              <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                {stats.avgMastery}%
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span dir="ltr" className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  {stats.avgMastery}%
+                </span>
+                <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                  ({isArabic ? `اتحل ${stats.testedLectures} من ${stats.totalQuizzes}` : `${stats.testedLectures}/${stats.totalQuizzes}`})
+                </span>
+              </div>
             </div>
           )}
 
           {otherSubjects.length > 0 && (
             <button
               onClick={() => {
-                setMergeTargetId(otherSubjects[0].id);
+                setMergeTargetId('');
+                setMergeConfirmText('');
                 setIsMergeModalOpen(true);
               }}
               className="btn-tactile-secondary h-9 sm:h-10 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
@@ -286,6 +326,35 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
       {/* Ordered Lectures View */}
       {activeTab === 'lectures' && (
         <div className="space-y-3">
+          {/* Resume In-Progress Quiz Banner */}
+          {inProgressQuizzes.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-[#00bcff]/10 border border-[#00bcff]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="text-xs">
+                <span className="font-bold text-zinc-900 dark:text-white block">
+                  {isArabic
+                    ? `استكمال الاختبار: ${inProgressQuizzes[0].quiz.title}`
+                    : `Resume Quiz: ${inProgressQuizzes[0].quiz.title}`}
+                </span>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                  {isArabic
+                    ? `توقفت عند السؤال ${inProgressQuizzes[0].currentIndex + 1} من ${inProgressQuizzes[0].totalQuestions} (تم حل ${inProgressQuizzes[0].answeredCount})`
+                    : `Stopped at Q${inProgressQuizzes[0].currentIndex + 1} of ${inProgressQuizzes[0].totalQuestions}`}
+                </span>
+              </div>
+              <button
+                onClick={() => onStartQuiz(inProgressQuizzes[0].quiz)}
+                className="btn-tactile-primary h-8.5 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>
+                  {isArabic
+                    ? `استكمال من السؤال ${inProgressQuizzes[0].currentIndex + 1}`
+                    : `Resume Q${inProgressQuizzes[0].currentIndex + 1}`}
+                </span>
+              </button>
+            </div>
+          )}
+
           {quizzes.length === 0 ? (
             <div className="p-8 sm:p-12 text-center rounded-xl bg-white dark:bg-[#18181b] border border-dashed border-zinc-300 dark:border-zinc-800 space-y-3">
               <FileQuestion className="w-9 h-9 sm:w-10 sm:h-10 text-zinc-300 dark:text-zinc-600 mx-auto" />
@@ -303,11 +372,17 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
           ) : (
             quizzes.map((quiz, index) => {
               const quizAttempts = getQuizAttempts(quiz.id);
-              const latestAttempt = quizAttempts[0] || null;
-              const hasMissed = latestAttempt && latestAttempt.missedQuestionIds.length > 0;
-              const bestScore = quizAttempts.length > 0
-                ? Math.max(...quizAttempts.map(a => a.accuracy))
+              const fullAttempts = quizAttempts.filter(
+                a => quiz.questions.length > 0 && a.totalQuestions >= quiz.questions.length
+              );
+              const latestFull = fullAttempts[0] || null;
+              const latestAny = quizAttempts[0] || null;
+              const hasMissed = latestAny && latestAny.missedQuestionIds.length > 0;
+              const bestScore = fullAttempts.length > 0
+                ? Math.max(...fullAttempts.map(a => a.accuracy))
                 : null;
+              const hasOnlyPartial = quizAttempts.length > 0 && fullAttempts.length === 0;
+              const savedForThisQuiz = inProgressQuizzes.find(p => p.quiz.id === quiz.id);
               const isRenaming = renamingQuizId === quiz.id;
 
               return (
@@ -336,8 +411,26 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                           : (isArabic ? `${quizAttempts.length} محاولات` : `${quizAttempts.length} attempts`)}
                       </span>
 
-                      {/* Best & Last Score */}
-                      {bestScore !== null && latestAttempt && (
+                      {hasOnlyPartial && (
+                        <span className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800">
+                          {isArabic ? 'محاولة جزئية' : 'Partial only'}
+                        </span>
+                      )}
+
+                      {savedForThisQuiz && (
+                        <button
+                          type="button"
+                          onClick={() => onStartQuiz(quiz)}
+                          className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded bg-[#00bcff]/15 text-[#00bcff] hover:bg-[#00bcff]/25 cursor-pointer"
+                        >
+                          {isArabic
+                            ? `استكمال من السؤال ${savedForThisQuiz.currentIndex + 1}`
+                            : `Resume Q${savedForThisQuiz.currentIndex + 1}`}
+                        </button>
+                      )}
+
+                      {/* Best & Last Score (Full attempts only) */}
+                      {bestScore !== null && latestFull && (
                         <>
                           <span className="text-zinc-300 dark:text-zinc-700">•</span>
                           <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded ${
@@ -348,10 +441,10 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                             {isArabic ? 'أعلى:' : 'Best:'} <span dir="ltr">{bestScore}%</span>
                           </span>
                           <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-                            {isArabic ? 'آخر:' : 'Last:'} <span dir="ltr">{latestAttempt.accuracy}%</span>
+                            {isArabic ? 'آخر:' : 'Last:'} <span dir="ltr">{latestFull.accuracy}%</span>
                           </span>
                           <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                            {new Date(latestAttempt.timestamp).toLocaleDateString(isArabic ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' })}
+                            {new Date(latestFull.timestamp).toLocaleDateString(isArabic ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' })}
                           </span>
                         </>
                       )}
@@ -417,15 +510,39 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                     </button>
 
                     {/* Retake Missed Only if any */}
-                    {hasMissed && (
+                    {hasMissed && latestAny && (
                       <button
-                        onClick={() => onStartQuiz(quiz, latestAttempt.missedQuestionIds)}
+                        onClick={() => onStartQuiz(quiz, latestAny.missedQuestionIds)}
                         className="h-8.5 sm:h-9 px-2.5 sm:px-3 rounded-lg text-xs font-semibold border border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 transition-colors cursor-pointer flex items-center justify-center gap-1"
                         title={isArabic ? 'إعادة الأسئلة الخاطئة فقط' : 'Retake Missed Only'}
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-                        <span>{isArabic ? `الأخطاء (${latestAttempt.missedQuestionIds.length})` : `Missed (${latestAttempt.missedQuestionIds.length})`}</span>
+                        <span>{isArabic ? `الأخطاء (${latestAny.missedQuestionIds.length})` : `Missed (${latestAny.missedQuestionIds.length})`}</span>
                       </button>
+                    )}
+
+                    {/* Manual Reorder Up/Down */}
+                    {quizzes.length > 1 && (
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => handleMoveLecture(index, -1)}
+                          className="w-7 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+                          title={isArabic ? 'تحريك لأعلى' : 'Move up'}
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === quizzes.length - 1}
+                          onClick={() => handleMoveLecture(index, 1)}
+                          className="w-7 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+                          title={isArabic ? 'تحريك لأسفل' : 'Move down'}
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
 
                     {/* Practice Again (Shuffle) Button */}
@@ -723,32 +840,91 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
             <div className="flex items-center gap-2.5">
               <GitMerge className="w-5 h-5 text-[#00bcff]" />
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-                {isArabic ? 'دمج مادة مكررة' : 'Merge Duplicate Subject'}
+                {isArabic ? 'دمج أو حذف مادة مكررة' : 'Merge or Delete Duplicate Subject'}
               </h3>
             </div>
 
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              {isArabic
-                ? `سيتم نقل جميع المحاضرات (${quizzes.length}) والمحاولات (${subjectAttempts.length}) من "${subject.title}" إلى المادة المختارة، ثم حذف هذه النسخة الفارغة.`
-                : `All ${quizzes.length} lectures and ${subjectAttempts.length} attempts will move from "${subject.title}" into the selected subject, then this empty shell will be deleted.`}
-            </p>
+            {quizzes.length === 0 && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 space-y-2">
+                <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">
+                  {isArabic
+                    ? `هذه المادة ("${subject.title}") فارغة تماماً (0 محاضرات / 0 أسئلة). يمكنك حذفها مباشرة:`
+                    : `This subject ("${subject.title}") is an empty shell (0/0). You can delete it directly:`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    storageService.deleteSubject(subject.id);
+                    setIsMergeModalOpen(false);
+                    onRefreshStats();
+                    onBack();
+                  }}
+                  className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isArabic ? 'حذف النسخة الفارغة (0/0)' : 'Delete Empty Shell (0/0)'}</span>
+                </button>
+              </div>
+            )}
+
+            <div className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed space-y-1">
+              <p>
+                {isArabic
+                  ? `المصدر: "${subject.title}" (${quizzes.length} محاضرات • ${stats.totalQuestions} سؤال • ${subjectAttempts.length} محاولات)`
+                  : `Source: "${subject.title}" (${quizzes.length} lectures • ${stats.totalQuestions} Qs • ${subjectAttempts.length} attempts)`}
+              </p>
+              {mergeTargetId && (() => {
+                const target = otherSubjects.find(s => s.id === mergeTargetId);
+                if (!target) return null;
+                const tStats = storageService.getSubjectStats(target.id);
+                return (
+                  <p className="font-semibold text-[#00bcff]">
+                    {isArabic
+                      ? `← الهدف: "${target.title}" (${tStats.totalQuizzes} محاضرات • ${tStats.totalQuestions} سؤال)`
+                      : `→ Target: "${target.title}" (${tStats.totalQuizzes} lectures • ${tStats.totalQuestions} Qs)`}
+                  </p>
+                );
+              })()}
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                {isArabic ? 'المادة المستهدفة (التي ستحتفظ بالبيانات):' : 'Target subject to keep:'}
+                {isArabic ? 'اختر المادة المستهدفة (يجب الاختيار يدوياً):' : 'Select target subject (explicit choice required):'}
               </label>
               <select
                 value={mergeTargetId}
                 onChange={e => setMergeTargetId(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100"
               >
-                {otherSubjects.map(s => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
+                <option value="">{isArabic ? '— اختر المادة المستهدفة —' : '— Select target subject —'}</option>
+                {otherSubjects.map(s => {
+                  const sStats = storageService.getSubjectStats(s.id);
+                  const createdDate = s.createdAt
+                    ? new Date(s.createdAt).toLocaleDateString(isArabic ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' })
+                    : '';
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {s.title} ({sStats.totalQuizzes} {isArabic ? 'محاضرات' : 'lec'} • {sStats.totalQuestions} {isArabic ? 'سؤال' : 'Q'} • {createdDate} • #{s.id.slice(-4)})
+                    </option>
+                  );
+                })}
               </select>
             </div>
+
+            {mergeTargetId && (
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  {isArabic ? 'اكتب كلمة "تأكيد" للمتابعة:' : 'Type "confirm" to proceed:'}
+                </label>
+                <input
+                  type="text"
+                  value={mergeConfirmText}
+                  onChange={e => setMergeConfirmText(e.target.value)}
+                  placeholder={isArabic ? 'تأكيد' : 'confirm'}
+                  className="w-full h-9 px-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs"
+                />
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -760,6 +936,10 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
               </button>
               <button
                 type="button"
+                disabled={
+                  !mergeTargetId ||
+                  (mergeConfirmText.trim() !== 'تأكيد' && mergeConfirmText.trim().toLowerCase() !== 'confirm')
+                }
                 onClick={() => {
                   if (!mergeTargetId) return;
                   storageService.mergeSubjects(mergeTargetId, subject.id);
@@ -767,7 +947,7 @@ export const SubjectWorkspace: React.FC<SubjectWorkspaceProps> = ({
                   onRefreshStats();
                   onBack();
                 }}
-                className="btn-tactile-primary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                className="btn-tactile-primary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {isArabic ? 'تأكيد الدمج' : 'Confirm Merge'}
               </button>

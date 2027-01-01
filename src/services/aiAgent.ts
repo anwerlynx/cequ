@@ -6,26 +6,37 @@ export type AIProvider = 'gemini' | 'groq';
 export interface AIAgentConfig {
   provider: AIProvider;
   apiKey: string;
+  verified?: boolean;
 }
 
 const STORAGE_KEY = 'cequ_ai_agent_config';
 
-/**
- * Ordered fallback chain for Gemini models:
- * If primary experiences high demand (503), rate limits (429), or unavailability,
- * the service retries once and falls back down the chain.
- */
 export const GEMINI_FALLBACK_MODELS = [
-  'gemini-3.8-flash',
+  'gemini-2.5-flash',
   'gemini-2.5-pro',
   'gemini-2.0-flash',
-  'gemini-2.5-flash',
   'gemini-1.5-flash',
 ];
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+function isAuthError(status: number, message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    status === 401 ||
+    status === 403 ||
+    (status === 400 &&
+      (lower.includes('api_key_invalid') ||
+        lower.includes('api key not valid') ||
+        lower.includes('invalid api key') ||
+        lower.includes('unauthenticated'))) ||
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid')
+  );
+}
+
 function isFallbackEligibleError(status: number, message: string): boolean {
+  if (isAuthError(status, message)) return false;
   const lower = message.toLowerCase();
   return (
     status === 503 ||
@@ -45,12 +56,21 @@ function isFallbackEligibleError(status: number, message: string): boolean {
   );
 }
 
+export class AIAuthError extends Error {
+  rawError: string;
+  constructor(messageAr: string, rawError: string) {
+    super(messageAr);
+    this.rawError = rawError;
+  }
+}
+
 async function callSingleGeminiModel(
   model: string,
   apiKey: string,
   fullPrompt: string
 ): Promise<{ ok: boolean; status: number; text?: string; error?: string }> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const cleanKey = apiKey.replace(/[\r\n\s]+/g, '').trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const payload = {
     contents: [
       {
@@ -65,7 +85,10 @@ async function callSingleGeminiModel(
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cleanKey,
+      },
       body: JSON.stringify(payload),
     });
 
@@ -88,6 +111,67 @@ async function callSingleGeminiModel(
 }
 
 /**
+ * Minimal connection test for Gemini (using x-goog-api-key header) or Groq.
+ */
+export async function testAIConnection(
+  provider: AIProvider,
+  apiKey: string
+): Promise<{ ok: boolean; messageAr: string; rawError?: string }> {
+  const cleanKey = apiKey.replace(/[\r\n\s]+/g, '').trim();
+  if (!cleanKey) {
+    return {
+      ok: false,
+      messageAr: 'يرجى لصق مفتاح API أولاً.',
+    };
+  }
+
+  try {
+    if (provider === 'gemini') {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+        method: 'GET',
+        headers: {
+          'x-goog-api-key': cleanKey,
+        },
+      });
+      if (res.ok) {
+        return { ok: true, messageAr: 'المفتاح شغال ✅' };
+      }
+      const errJson = await res.json().catch(() => ({}));
+      const rawMsg = errJson.error?.message || `HTTP ${res.status}: ${res.statusText}`;
+      return {
+        ok: false,
+        messageAr: 'المفتاح مش صالح: اعمل مفتاح جديد من Google AI Studio والصقه هنا',
+        rawError: rawMsg,
+      };
+    } else {
+      const res = await fetch('https://api.groq.com/openai/v1/models', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${cleanKey}`,
+        },
+      });
+      if (res.ok) {
+        return { ok: true, messageAr: 'المفتاح شغال ✅' };
+      }
+      const errJson = await res.json().catch(() => ({}));
+      const rawMsg = errJson.error?.message || `HTTP ${res.status}: ${res.statusText}`;
+      return {
+        ok: false,
+        messageAr: 'المفتاح مش صالح: تأكد من مفتاح Groq وأعد لصقه هنا',
+        rawError: rawMsg,
+      };
+    }
+  } catch (err: unknown) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      messageAr: 'تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.',
+      rawError: rawMsg,
+    };
+  }
+}
+
+/**
  * Calls Gemini with automatic 1.5s exponential backoff retry and sequential model fallback.
  */
 async function executeGeminiWithFallback(apiKey: string, fullPrompt: string): Promise<string> {
@@ -96,41 +180,37 @@ async function executeGeminiWithFallback(apiKey: string, fullPrompt: string): Pr
   for (let i = 0; i < GEMINI_FALLBACK_MODELS.length; i++) {
     const model = GEMINI_FALLBACK_MODELS[i];
 
-    // Attempt 1 for this model
     let result = await callSingleGeminiModel(model, apiKey, fullPrompt);
 
     if (!result.ok && result.error) {
-      // If API key itself is completely invalid, abort immediately to alert user
-      if (
-        result.status === 400 &&
-        (result.error.includes('API_KEY_INVALID') || result.error.includes('API key not valid'))
-      ) {
-        throw new Error(`مفتاح Gemini API غير صالح: ${result.error}`);
+      if (isAuthError(result.status, result.error)) {
+        throw new AIAuthError(
+          'المفتاح مش صالح: اعمل مفتاح جديد من Google AI Studio والصقه هنا',
+          result.error
+        );
       }
 
-      // Check if error is due to high demand, rate limiting, or availability
       if (isFallbackEligibleError(result.status, result.error)) {
         console.warn(`[Gemini Fallback] Model ${model} returned (${result.error}). Retrying in 1.5s...`);
         await sleep(1500);
-
-        // Attempt 2: retry once after 1.5 seconds
         result = await callSingleGeminiModel(model, apiKey, fullPrompt);
+        if (!result.ok && result.error && isAuthError(result.status, result.error)) {
+          throw new AIAuthError(
+            'المفتاح مش صالح: اعمل مفتاح جديد من Google AI Studio والصقه هنا',
+            result.error
+          );
+        }
       }
     }
 
-    // Success check
     if (result.ok && result.text) {
-      if (i > 0) {
-        console.info(`[Gemini Fallback] Successfully served request using fallback model: ${model}`);
-      }
       return result.text;
     }
 
     lastError = result.error || 'Unknown error';
-    console.warn(`[Gemini Fallback] Model ${model} failed after retry (${lastError}). Failing over to next model...`);
   }
 
-  throw new Error(`تعذر الاتصال بكافة نماذج Gemini المتاحة. آخر خطأ: ${lastError}`);
+  throw new Error(`تعذر الاتصال بنماذج Gemini المتاحة حالياً. (${lastError})`);
 }
 
 export function getAIConfig(): AIAgentConfig {
@@ -141,19 +221,24 @@ export function getAIConfig(): AIAgentConfig {
       if (parsed && typeof parsed.apiKey === 'string') {
         return {
           provider: parsed.provider === 'groq' ? 'groq' : 'gemini',
-          apiKey: parsed.apiKey.trim(),
+          apiKey: parsed.apiKey.replace(/[\r\n\s]+/g, '').trim(),
+          verified: !!parsed.verified,
         };
       }
     }
   } catch {}
-  return { provider: 'gemini', apiKey: '' };
+  return { provider: 'gemini', apiKey: '', verified: false };
 }
 
 export function saveAIConfig(config: AIAgentConfig): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({
-    provider: config.provider,
-    apiKey: config.apiKey.trim(),
-  }));
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({
+      provider: config.provider,
+      apiKey: config.apiKey.replace(/[\r\n\s]+/g, '').trim(),
+      verified: !!config.verified,
+    })
+  );
 }
 
 export function clearAIConfig(): void {

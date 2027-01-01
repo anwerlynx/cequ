@@ -1444,8 +1444,12 @@ export const LectureSummaryModal: React.FC<LectureSummaryModalProps> = ({
                       </div>
 
                       <div className="my-auto py-3 overflow-y-auto max-h-[160px] pe-1">
-                        <div dir="auto" className="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-relaxed whitespace-pre-wrap">
-                          {renderInlineContent(currentCard.back)}
+                        <div
+                          dir="auto"
+                          style={{ unicodeBidi: 'plaintext', whiteSpace: 'pre-line' }}
+                          className="text-sm sm:text-base font-medium text-zinc-900 dark:text-zinc-100 leading-[1.8]"
+                        >
+                          {currentCard.back}
                         </div>
                       </div>
 

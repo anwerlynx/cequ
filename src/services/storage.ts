@@ -197,6 +197,34 @@ export const storageService = {
     } catch {}
   },
 
+  getLectureOrder(subjectId: string): string[] {
+    try {
+      const raw = localStorage.getItem(`cequ_lecture_order_${subjectId}`);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveLectureOrder(subjectId: string, orderedQuizIds: string[]): void {
+    try {
+      localStorage.setItem(`cequ_lecture_order_${subjectId}`, JSON.stringify(orderedQuizIds));
+      window.dispatchEvent(new CustomEvent('cequ_data_changed', { detail: { type: 'lecture_order', subjectId } }));
+    } catch {}
+  },
+
+  extractChapterNumber(title: string): number | null {
+    const match = title.match(/(?:chapter|ch\.?|lecture|lec\.?|unit|module|محاضرة|المحاضرة|فصل|الفصل|درس|الدرس)\s*#?\s*(\d+)/i)
+      || title.match(/^\s*(\d+)\s*[-–.:)]/);
+    if (match && match[1]) {
+      const n = parseInt(match[1], 10);
+      return Number.isFinite(n) ? n : null;
+    }
+    return null;
+  },
+
   getQuizzes(subjectId?: string): Quiz[] {
     try {
       const key = getStorageKey('quizzes');
@@ -209,12 +237,69 @@ export const storageService = {
         quizzes = JSON.parse(data);
       }
       if (subjectId) {
-        return quizzes.filter(q => q.subjectId === subjectId);
+        const filtered = quizzes.filter(q => q.subjectId === subjectId);
+        const customOrder = this.getLectureOrder(subjectId);
+        const orderMap = new Map(customOrder.map((id, idx) => [id, idx]));
+
+        return filtered.sort((a, b) => {
+          const idxA = orderMap.get(a.id);
+          const idxB = orderMap.get(b.id);
+          if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+          if (idxA !== undefined) return -1;
+          if (idxB !== undefined) return 1;
+
+          const chapA = this.extractChapterNumber(a.title);
+          const chapB = this.extractChapterNumber(b.title);
+          if (chapA !== null && chapB !== null && chapA !== chapB) {
+            return chapA - chapB;
+          }
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        });
       }
       return quizzes;
     } catch {
       return [];
     }
+  },
+
+  getInProgressQuizzes(subjectId?: string): Array<{
+    quiz: Quiz;
+    currentIndex: number;
+    answeredCount: number;
+    totalQuestions: number;
+  }> {
+    const quizzes = this.getQuizzes(subjectId);
+    const results: Array<{
+      quiz: Quiz;
+      currentIndex: number;
+      answeredCount: number;
+      totalQuestions: number;
+    }> = [];
+
+    for (const q of quizzes) {
+      try {
+        const raw = localStorage.getItem(`cequ_active_quiz_progress_${q.id}`);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.currentIndex !== 'number') continue;
+        const answeredCount =
+          parsed.feedbackMode === 'end'
+            ? Object.keys(parsed.answersMap || {}).length
+            : Array.isArray(parsed.userAnswers)
+              ? parsed.userAnswers.length
+              : 0;
+        const totalQuestions = Array.isArray(parsed.questionIds)
+          ? parsed.questionIds.length
+          : q.questions.length;
+        results.push({
+          quiz: q,
+          currentIndex: parsed.currentIndex,
+          answeredCount,
+          totalQuestions,
+        });
+      } catch {}
+    }
+    return results;
   },
 
   getQuiz(id: string): Quiz | null {
@@ -400,30 +485,49 @@ export const storageService = {
     return newAttempt;
   },
 
-  getSubjectStats(subjectId: string): { totalQuizzes: number; totalQuestions: number; avgMastery: number; lastScore: number | null } {
+  getSubjectStats(subjectId: string): {
+    totalQuizzes: number;
+    totalQuestions: number;
+    testedLectures: number;
+    avgMastery: number;
+    lastScore: number | null;
+  } {
     const quizzes = this.getQuizzes(subjectId);
     const totalQuizzes = quizzes.length;
     const totalQuestions = quizzes.reduce((sum, q) => sum + (q.questions ? q.questions.length : 0), 0);
 
-    const quizIds = new Set(quizzes.map(q => q.id));
-    const attempts = this.getAttempts().filter(a => quizIds.has(a.quizId));
-
-    if (attempts.length === 0) {
-      return { totalQuizzes, totalQuestions, avgMastery: 0, lastScore: null };
+    if (totalQuizzes === 0) {
+      return { totalQuizzes: 0, totalQuestions: 0, testedLectures: 0, avgMastery: 0, lastScore: null };
     }
 
-    const latestAttemptsByQuiz = new Map<string, QuizAttempt>();
-    for (const att of attempts) {
-      if (!latestAttemptsByQuiz.has(att.quizId) || latestAttemptsByQuiz.get(att.quizId)!.timestamp < att.timestamp) {
-        latestAttemptsByQuiz.set(att.quizId, att);
+    const quizMap = new Map(quizzes.map(q => [q.id, q]));
+    const attempts = this.getAttempts().filter(a => quizMap.has(a.quizId));
+
+    // Only full attempts (answered >= quiz.questions.length) count toward official Mastery & Coverage
+    const fullAttempts = attempts.filter(a => {
+      const q = quizMap.get(a.quizId);
+      return q && q.questions.length > 0 && a.totalQuestions >= q.questions.length;
+    });
+
+    if (fullAttempts.length === 0) {
+      return { totalQuizzes, totalQuestions, testedLectures: 0, avgMastery: 0, lastScore: null };
+    }
+
+    const latestFullByQuiz = new Map<string, QuizAttempt>();
+    for (const att of fullAttempts) {
+      if (!latestFullByQuiz.has(att.quizId) || latestFullByQuiz.get(att.quizId)!.timestamp < att.timestamp) {
+        latestFullByQuiz.set(att.quizId, att);
       }
     }
 
-    const latestList = Array.from(latestAttemptsByQuiz.values());
-    const avgMastery = Math.round(latestList.reduce((acc, a) => acc + a.accuracy, 0) / latestList.length);
-    const lastScore = attempts[0].accuracy;
+    const latestList = Array.from(latestFullByQuiz.values());
+    const testedLectures = latestList.length;
+    const avgFullAccuracy = latestList.reduce((acc, a) => acc + a.accuracy, 0) / testedLectures;
+    const coverage = testedLectures / totalQuizzes;
+    const avgMastery = Math.round(avgFullAccuracy * coverage);
+    const lastScore = fullAttempts[0].accuracy;
 
-    return { totalQuizzes, totalQuestions, avgMastery, lastScore };
+    return { totalQuizzes, totalQuestions, testedLectures, avgMastery, lastScore };
   },
 
   getStudyTasks(): StudyTask[] {

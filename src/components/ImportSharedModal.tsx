@@ -312,11 +312,14 @@ export const ImportSharedModal: React.FC<ImportSharedModalProps> = ({
                           onChange={e => setSelectedSubjectId(e.target.value)}
                           className="mt-2 w-full text-xs bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#00bcff]"
                         >
-                          {currentSubjects.map(s => (
-                            <option key={s.id} value={s.id}>
-                              {s.title}
-                            </option>
-                          ))}
+                          {currentSubjects.map(s => {
+                            const sStats = storageService.getSubjectStats(s.id);
+                            return (
+                              <option key={s.id} value={s.id}>
+                                {s.title} ({sStats.totalQuizzes} {isArabic ? 'محاضرات' : 'lec'} • {sStats.totalQuestions} {isArabic ? 'سؤال' : 'Q'} • #{s.id.slice(-4)})
+                              </option>
+                            );
+                          })}
                         </select>
                       )}
                     </div>

@@ -25,6 +25,8 @@ import {
   getAIConfig,
   saveAIConfig,
   analyzeLectureWithAI,
+  testAIConnection,
+  AIAuthError,
   AIProvider,
   AIAgentConfig
 } from '../services/aiAgent';
@@ -79,6 +81,9 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   const [lectureContent, setLectureContent] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
+  const [isTestingKey, setIsTestingKey] = useState(false);
+  const [keyTestResult, setKeyTestResult] = useState<{ ok: boolean; messageAr: string; rawError?: string } | null>(null);
+  const [agentRawError, setAgentRawError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -243,15 +248,31 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
   };
 
   // Mode 2 Handlers
-  const handleSaveAPIKey = () => {
-    if (!tempKey.trim()) return;
-    const newConf: AIAgentConfig = {
-      provider: tempProvider,
-      apiKey: tempKey.trim(),
+  const handleTestAPIKey = async (providerToTest: AIProvider, keyToTest: string) => {
+    const clean = keyToTest.replace(/[\r\n\s]+/g, '').trim();
+    if (!clean) return;
+    setIsTestingKey(true);
+    setKeyTestResult(null);
+    const res = await testAIConnection(providerToTest, clean);
+    setIsTestingKey(false);
+    setKeyTestResult(res);
+    const updatedConf: AIAgentConfig = {
+      provider: providerToTest,
+      apiKey: clean,
+      verified: res.ok,
     };
-    saveAIConfig(newConf);
-    setAiConfig(newConf);
-    setIsEditingKey(false);
+    saveAIConfig(updatedConf);
+    setAiConfig(updatedConf);
+    if (res.ok) {
+      setIsEditingKey(false);
+    }
+  };
+
+  const handleSaveAPIKey = async () => {
+    const clean = tempKey.replace(/[\r\n\s]+/g, '').trim();
+    if (!clean) return;
+    setTempKey(clean);
+    await handleTestAPIKey(tempProvider, clean);
   };
 
   const handleProcessDocument = async (file: File) => {
@@ -333,6 +354,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
 
   const handleAgentGenerate = async () => {
     setAgentError(null);
+    setAgentRawError(null);
     if (!lectureContent.trim()) {
       setAgentError(isArabic ? 'يرجى لصق نص أو مذكرات المحاضرة أولاً.' : 'Please paste lecture notes or content first.');
       return;
@@ -366,9 +388,18 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
       setIsGenerating(false);
       onQuizCreated(saved);
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsGenerating(false);
-      setAgentError(err.message || (isArabic ? 'حدث خطأ أثناء تحليل المحاضرة.' : 'Failed to analyze lecture.'));
+      if (err instanceof AIAuthError) {
+        setAgentError(err.message);
+        setAgentRawError(err.rawError);
+        const unverified: AIAgentConfig = { ...aiConfig, verified: false };
+        saveAIConfig(unverified);
+        setAiConfig(unverified);
+      } else {
+        const msg = err instanceof Error ? err.message : String(err);
+        setAgentError(msg || (isArabic ? 'حدث خطأ أثناء تحليل المحاضرة.' : 'Failed to analyze lecture.'));
+      }
     }
   };
 
@@ -782,27 +813,67 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
               {/* API Key Strip */}
               <div className="p-4 rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs space-y-2.5">
                 {!isEditingKey && aiConfig.apiKey ? (
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        {aiConfig.provider === 'gemini'
-                          ? (isArabic ? 'متصل بـ Google Gemini (تحديد تلقائي مع دعم Fallback)' : 'Connected to Google Gemini (Auto Fallback)')
-                          : (isArabic ? 'متصل بـ Groq Llama 3.3 70B (فائق السرعة)' : 'Connected to Groq Llama 3.3 70B (Fast)')}
-                      </span>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            aiConfig.verified ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                          }`}
+                        />
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                          {aiConfig.verified
+                            ? aiConfig.provider === 'gemini'
+                              ? (isArabic ? 'متصل بـ Google Gemini (المفتاح شغال)' : 'Connected to Google Gemini (Verified)')
+                              : (isArabic ? 'متصل بـ Groq Llama 3.3 70B (المفتاح شغال)' : 'Connected to Groq (Verified)')
+                            : (isArabic ? 'مفتاح محفوظ — اضغط «اختبار الاتصال» للتحقق' : 'Key saved — click Test Connection')}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isTestingKey}
+                          onClick={() => handleTestAPIKey(aiConfig.provider, aiConfig.apiKey)}
+                          className="btn-tactile-secondary px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {isTestingKey
+                            ? (isArabic ? 'جارٍ الاختبار...' : 'Testing...')
+                            : (isArabic ? 'اختبار الاتصال' : 'Test Connection')}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTempKey(aiConfig.apiKey);
+                            setTempProvider(aiConfig.provider);
+                            setKeyTestResult(null);
+                            setIsEditingKey(true);
+                          }}
+                          className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 underline cursor-pointer"
+                        >
+                          {isArabic ? 'تغيير المفتاح' : 'Change Key'}
+                        </button>
+                      </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTempKey(aiConfig.apiKey);
-                        setTempProvider(aiConfig.provider);
-                        setIsEditingKey(true);
-                      }}
-                      className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 underline cursor-pointer"
-                    >
-                      {isArabic ? 'تغيير المفتاح' : 'Change Key'}
-                    </button>
+                    {keyTestResult && (
+                      <div
+                        className={`p-2.5 rounded-lg text-xs border ${
+                          keyTestResult.ok
+                            ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300'
+                        }`}
+                      >
+                        <p className="font-semibold">{keyTestResult.messageAr}</p>
+                        {keyTestResult.rawError && (
+                          <details className="mt-1 text-[11px] opacity-80">
+                            <summary className="cursor-pointer">{isArabic ? 'تفاصيل الخطأ' : 'Error details'}</summary>
+                            <pre dir="ltr" className="mt-1 whitespace-pre-wrap font-mono text-[10px]">{keyTestResult.rawError}</pre>
+                          </details>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -835,11 +906,15 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                     <div className="flex items-center gap-2">
                       <input
                         type="password"
+                        dir="ltr"
                         value={tempKey}
-                        onChange={e => setTempKey(e.target.value)}
+                        onChange={e => {
+                          setTempKey(e.target.value);
+                          setKeyTestResult(null);
+                        }}
                         placeholder={
                           tempProvider === 'gemini'
-                            ? (isArabic ? 'ألصق Gemini API Key هنا (AIza...)' : 'Paste Gemini API Key here (AIza...)')
+                            ? (isArabic ? 'ألصق Gemini Auth Key هنا (AQ... أو AIza...)' : 'Paste Gemini Key here (AQ... or AIza...)')
                             : (isArabic ? 'ألصق Groq API Key هنا (gsk_...)' : 'Paste Groq API Key here (gsk_...)')
                         }
                         className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-zinc-900 dark:focus:border-[#00bcff]"
@@ -848,12 +923,32 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                       <button
                         type="button"
                         onClick={handleSaveAPIKey}
-                        disabled={!tempKey.trim()}
-                        className="btn-tactile-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40"
+                        disabled={!tempKey.trim() || isTestingKey}
+                        className="btn-tactile-primary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40"
                       >
-                        {isArabic ? 'حفظ المفتاح' : 'Save Key'}
+                        {isTestingKey
+                          ? (isArabic ? 'جارٍ الاختبار...' : 'Testing...')
+                          : (isArabic ? 'حفظ واختبار' : 'Save & Test')}
                       </button>
                     </div>
+
+                    {keyTestResult && (
+                      <div
+                        className={`p-2.5 rounded-lg text-xs border ${
+                          keyTestResult.ok
+                            ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300'
+                        }`}
+                      >
+                        <p className="font-semibold">{keyTestResult.messageAr}</p>
+                        {keyTestResult.rawError && (
+                          <details className="mt-1 text-[11px] opacity-80">
+                            <summary className="cursor-pointer">{isArabic ? 'تفاصيل الخطأ' : 'Error details'}</summary>
+                            <pre dir="ltr" className="mt-1 whitespace-pre-wrap font-mono text-[10px]">{keyTestResult.rawError}</pre>
+                          </details>
+                        )}
+                      </div>
+                    )}
 
                     <div className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between">
                       <span>
@@ -916,6 +1011,7 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                 </div>
 
                 <textarea
+                  dir="auto"
                   value={lectureContent}
                   onChange={e => {
                     setLectureContent(e.target.value);
@@ -931,9 +1027,17 @@ export const SmartPromptModal: React.FC<SmartPromptModalProps> = ({
                 />
 
                 {agentError && (
-                  <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0" />
-                    <span>{agentError}</span>
+                  <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs space-y-1">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0" />
+                      <span className="font-semibold">{agentError}</span>
+                    </div>
+                    {agentRawError && (
+                      <details className="ps-6 text-[11px] opacity-80">
+                        <summary className="cursor-pointer">{isArabic ? 'تفاصيل الخطأ للمراجعة' : 'Error details'}</summary>
+                        <pre dir="ltr" className="mt-1 whitespace-pre-wrap font-mono text-[10px]">{agentRawError}</pre>
+                      </details>
+                    )}
                   </div>
                 )}
               </div>

@@ -205,6 +205,37 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         );
       })()}
 
+      {/* Resume In-Progress Quiz Banner */}
+      {(() => {
+        const inProgress = storageService.getInProgressQuizzes();
+        if (inProgress.length === 0) return null;
+        const first = inProgress[0];
+        return (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-[#00bcff]/10 border border-[#00bcff]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs">
+              <span className="font-bold text-zinc-900 dark:text-white block">
+                {isArabic
+                  ? `استكمال الاختبار: ${first.quiz.title}`
+                  : `Resume Quiz: ${first.quiz.title}`}
+              </span>
+              <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                {isArabic
+                  ? `توقفت عند السؤال ${first.currentIndex + 1} من ${first.totalQuestions} (تم حل ${first.answeredCount})`
+                  : `Stopped at Q${first.currentIndex + 1} of ${first.totalQuestions}`}
+              </span>
+            </div>
+            <button
+              onClick={() => onStartQuiz(first.quiz)}
+              className="btn-tactile-primary h-8.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer self-start sm:self-auto"
+            >
+              {isArabic
+                ? `استكمال من السؤال ${first.currentIndex + 1}`
+                : `Resume Q${first.currentIndex + 1}`}
+            </button>
+          </div>
+        );
+      })()}
+
       {/* 3-Column Subject Cards Grid */}
       {subjects.length === 0 ? (
         <div className="p-8 sm:p-12 text-center rounded-xl bg-white dark:bg-[#18181b] border border-dashed border-zinc-300 dark:border-zinc-800 space-y-3">
@@ -297,11 +328,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
                 {/* Footer Controls with Tactile Buttons */}
                 <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500 dark:text-zinc-400 font-medium text-[11px] sm:text-xs">
+                  <span
+                    className="text-zinc-500 dark:text-zinc-400 font-medium text-[11px] sm:text-xs"
+                    title={
+                      isArabic
+                        ? 'الإتقان = متوسط دقة المحاولات الكاملة × نسبة تغطية المحاضرات'
+                        : 'Mastery = average full-attempt accuracy × lecture coverage'
+                    }
+                  >
                     {stats.totalQuestions} {isArabic ? 'سؤالاً' : 'questions'}
-                    {stats.avgMastery > 0 && (
+                    {stats.totalQuizzes > 0 && (
                       <span className="text-zinc-400 dark:text-zinc-500 ms-1 sm:ms-1.5">
-                        • {isArabic ? `${stats.avgMastery}%` : `${stats.avgMastery}%`}
+                        • <span dir="ltr">{stats.avgMastery}%</span> ({isArabic ? `اتحل ${stats.testedLectures} من ${stats.totalQuizzes}` : `${stats.testedLectures}/${stats.totalQuizzes}`})
                       </span>
                     )}
                   </span>

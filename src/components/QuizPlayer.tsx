@@ -190,10 +190,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           userAnswers,
           secondsElapsed,
           feedbackMode,
+          questionIds: activeQuestions.map(q => q.id),
         })
       );
     } catch {}
-  }, [progressStorageKey, isCompleted, currentIndex, answersMap, userAnswers, secondsElapsed, feedbackMode]);
+  }, [progressStorageKey, isCompleted, currentIndex, answersMap, userAnswers, secondsElapsed, feedbackMode, activeQuestions]);
 
   // Remaining Countdown Seconds (for pressure timer)
   const remainingSeconds = useMemo(() => {

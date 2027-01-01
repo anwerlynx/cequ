@@ -626,6 +626,7 @@ export function App() {
 
           {currentView === 'subject' && selectedSubject && (
             <SubjectWorkspace
+              key={selectedSubject.id}
               subject={selectedSubject}
               onBack={handleNavigateHome}
               onOpenSmartPrompt={() => handleOpenSmartPrompt(selectedSubject)}
