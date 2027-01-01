@@ -8,10 +8,13 @@ import {
   Trash2,
   Play,
   RotateCcw,
-  CheckCircle2
+  CheckCircle2,
+  Layers,
+  X,
 } from 'lucide-react';
-import { Subject, Quiz } from '../types/quiz';
+import { Subject, Quiz, MistakeItem, Question } from '../types/quiz';
 import { storageService } from '../services/storage';
+import { mistakeBank } from '../services/mistakeBank';
 
 interface LibraryViewProps {
   subjects: Subject[];
@@ -43,6 +46,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
   const [, setTick] = useState(0);
 
+  // Spaced Repetition Flashcard Review state
+  const [isFlashcardReviewOpen, setIsFlashcardReviewOpen] = useState(false);
+  const [flashcardIdx, setFlashcardIdx] = useState(0);
+  const [showAnswerInCard, setShowAnswerInCard] = useState(false);
+  const [undoMistakesBackup, setUndoMistakesBackup] = useState<MistakeItem[] | null>(null);
+
   useEffect(() => {
     const handleDataChanged = () => setTick(t => t + 1);
     window.addEventListener('cequ_data_changed', handleDataChanged);
@@ -50,6 +59,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }, []);
 
   const allQuizzes = storageService.getQuizzes();
+  const activeMistakes = mistakeBank.getActive().filter(m =>
+    selectedSubjectFilter === 'all' ? true : m.subjectId === selectedSubjectFilter
+  );
+  const dueMistakes = mistakeBank.getDueToday().filter(m =>
+    selectedSubjectFilter === 'all' ? true : m.subjectId === selectedSubjectFilter
+  );
+
+  // Resolve question objects for flashcard review
+  const questionLookup = new Map<string, { quiz: Quiz; question: Question }>();
+  for (const qz of allQuizzes) {
+    for (const qn of qz.questions) {
+      questionLookup.set(qn.id, { quiz: qz, question: qn });
+    }
+  }
+  const reviewCards = (dueMistakes.length > 0 ? dueMistakes : activeMistakes)
+    .map(m => ({ mistake: m, entry: questionLookup.get(m.questionId) }))
+    .filter((item): item is { mistake: MistakeItem; entry: { quiz: Quiz; question: Question } } => !!item.entry);
 
   // Filter logic
   const filteredSubjects = subjects.filter(s => {
@@ -73,7 +99,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const quizzesWithMistakes = filteredQuizzes.filter(q => {
     const atts = storageService.getAttempts(q.id);
-    return atts.length > 0 && atts[0].missedQuestionIds.length > 0;
+    const hasLatest = atts.length > 0 && atts[0].missedQuestionIds.length > 0;
+    const hasBank = activeMistakes.some(m => m.quizId === q.id);
+    return hasLatest || hasBank;
   });
 
   return (
@@ -323,6 +351,158 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Spaced Repetition Mistake Bank Controls & Undo Toast */}
+      {filterType === 'mistakes' && (activeMistakes.length > 0 || undoMistakesBackup) && (
+        <div className="p-4 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
+              {isArabic ? `مستحق النهاردة: ${dueMistakes.length}` : `Due Today: ${dueMistakes.length}`}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-semibold">
+              {isArabic ? `إجمالي الأخطاء النشطة: ${activeMistakes.length}` : `Active Mistakes: ${activeMistakes.length}`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {reviewCards.length > 0 && (
+              <button
+                onClick={() => {
+                  setFlashcardIdx(0);
+                  setShowAnswerInCard(false);
+                  setIsFlashcardReviewOpen(true);
+                }}
+                className="btn-tactile-primary h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>{isArabic ? 'مراجعة كبطاقات (الشرح أولاً)' : 'Flashcard Review'}</span>
+              </button>
+            )}
+
+            {activeMistakes.length > 0 && (
+              <button
+                onClick={() => {
+                  const backup = mistakeBank.clearSubjectMistakes(
+                    selectedSubjectFilter === 'all' ? undefined : selectedSubjectFilter
+                  );
+                  setUndoMistakesBackup(backup);
+                }}
+                className="h-9 px-3 rounded-lg border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isArabic ? 'امسح الأخطاء' : 'Clear Mistakes'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {undoMistakesBackup && (
+        <div className="fixed bottom-4 start-1/2 -translate-x-1/2 z-50 bg-zinc-900 text-white px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-3 text-xs">
+          <span>{isArabic ? 'تم مسح الأخطاء.' : 'Mistakes cleared.'}</span>
+          <button
+            onClick={() => {
+              mistakeBank.restoreAll(undoMistakesBackup);
+              setUndoMistakesBackup(null);
+            }}
+            className="text-[#00bcff] font-bold cursor-pointer"
+          >
+            {isArabic ? 'تراجع (Undo)' : 'Undo'}
+          </button>
+          <button onClick={() => setUndoMistakesBackup(null)} className="text-zinc-400 hover:text-white cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Explanation-First Spaced Repetition Flashcard Modal */}
+      {isFlashcardReviewOpen && reviewCards[flashcardIdx] && (
+        <div className="fixed inset-0 z-60 bg-zinc-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-[#121214] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between text-xs text-zinc-500">
+              <span className="font-semibold">
+                {isArabic
+                  ? `بطاقة ${flashcardIdx + 1} من ${reviewCards.length}`
+                  : `Card ${flashcardIdx + 1} of ${reviewCards.length}`}
+              </span>
+              <button
+                onClick={() => setIsFlashcardReviewOpen(false)}
+                className="text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 space-y-3">
+              <p dir="auto" className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                {reviewCards[flashcardIdx].entry.question.question_text}
+              </p>
+
+              {!showAnswerInCard ? (
+                <button
+                  onClick={() => setShowAnswerInCard(true)}
+                  className="btn-tactile-secondary w-full h-10 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  {isArabic ? 'إظهار الشرح والإجابة' : 'Reveal Explanation & Answer'}
+                </button>
+              ) : (
+                <div className="space-y-2.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                  {reviewCards[flashcardIdx].entry.question.explanation && (
+                    <p
+                      dir="auto"
+                      style={{ unicodeBidi: 'plaintext', whiteSpace: 'pre-line' }}
+                      className="text-[15px] leading-[1.8] text-zinc-700 dark:text-zinc-300"
+                    >
+                      {reviewCards[flashcardIdx].entry.question.explanation}
+                    </p>
+                  )}
+                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    {isArabic ? 'الإجابة الصحيحة:' : 'Answer:'}{' '}
+                    <span dir="auto">
+                      {reviewCards[flashcardIdx].entry.question.options[
+                        reviewCards[flashcardIdx].entry.question.correct_index
+                      ]}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {showAnswerInCard && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => {
+                    const curr = reviewCards[flashcardIdx];
+                    mistakeBank.recordWrong({
+                      questionId: curr.mistake.questionId,
+                      quizId: curr.mistake.quizId,
+                      subjectId: curr.mistake.subjectId,
+                    });
+                    setShowAnswerInCard(false);
+                    if (flashcardIdx + 1 < reviewCards.length) setFlashcardIdx(i => i + 1);
+                    else setIsFlashcardReviewOpen(false);
+                  }}
+                  className="h-10 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-semibold cursor-pointer"
+                >
+                  {isArabic ? 'لسه (بكرة)' : 'Still Learning (Tomorrow)'}
+                </button>
+                <button
+                  onClick={() => {
+                    const curr = reviewCards[flashcardIdx];
+                    mistakeBank.recordCorrectReview(curr.mistake.questionId);
+                    setShowAnswerInCard(false);
+                    if (flashcardIdx + 1 < reviewCards.length) setFlashcardIdx(i => i + 1);
+                    else setIsFlashcardReviewOpen(false);
+                  }}
+                  className="btn-tactile-primary h-10 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  {isArabic ? 'عارفها (+3/+7 أيام)' : 'Got It (+3/+7d)'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

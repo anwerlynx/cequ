@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Subject, Quiz } from '../types/quiz';
 import { storageService } from '../services/storage';
+import { mistakeBank } from '../services/mistakeBank';
 import { ContextMenu } from './ContextMenu';
 import { IconPickerModal } from './IconPickerModal';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
@@ -169,6 +170,40 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Due Today Spaced Repetition Banner */}
+      {(() => {
+        const dueItems = mistakeBank.getDueToday();
+        if (dueItems.length === 0) return null;
+        return (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                {isArabic ? `مستحق النهاردة: ${dueItems.length}` : `Due Today: ${dueItems.length}`}
+              </span>
+              <span className="text-xs text-amber-900 dark:text-amber-200 font-medium">
+                {isArabic
+                  ? 'أسئلة من بنك الأخطاء حان موعد مراجعتها اليوم'
+                  : 'Mistake bank questions scheduled for review today'}
+              </span>
+            </div>
+            <button
+              onClick={() => {
+                const firstQuiz = storageService.getQuiz(dueItems[0].quizId);
+                if (firstQuiz) {
+                  const idsForQuiz = dueItems
+                    .filter(d => d.quizId === firstQuiz.id)
+                    .map(d => d.questionId);
+                  onStartQuiz(firstQuiz, idsForQuiz);
+                }
+              }}
+              className="btn-tactile-primary h-8.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer self-start sm:self-auto"
+            >
+              {isArabic ? 'راجع المستحق الآن' : 'Review Due Now'}
+            </button>
+          </div>
+        );
+      })()}
 
       {/* 3-Column Subject Cards Grid */}
       {subjects.length === 0 ? (

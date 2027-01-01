@@ -11,24 +11,31 @@ import {
   Zap,
   GraduationCap,
   ChevronLeft,
-  Filter,
-  Check
+  Flag,
+  Pause,
+  Play,
+  LayoutGrid,
+  Layers,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { Quiz, Question, UserAnswer, QuizAttempt, FeedbackMode } from '../types/quiz';
 import { storageService } from '../services/storage';
 import { saveGuestAttempt } from '../services/shareService';
+import { mistakeBank, createFlashcardsFromQuestions } from '../services/mistakeBank';
 
 interface QuizPlayerProps {
   quiz: Quiz;
   filterQuestionIds?: string[];
   initialMode?: FeedbackMode;
   initialShuffle?: boolean;
+  initialShuffleOptions?: boolean;
   initialTimeLimitMinutes?: number;
+  lockMode?: boolean;
   guestMode?: boolean;
   guestName?: string;
   shareCode?: string;
   onGuestAttemptSaved?: (attempt: QuizAttempt) => void;
+  onRetakeSameConfig?: () => void;
   onExit: () => void;
   onViewSummary: (quiz: Quiz) => void;
   isArabic: boolean;
@@ -39,11 +46,14 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   filterQuestionIds,
   initialMode,
   initialShuffle = false,
+  initialShuffleOptions = false,
   initialTimeLimitMinutes,
+  lockMode = false,
   guestMode = false,
   guestName,
   shareCode,
   onGuestAttemptSaved,
+  onRetakeSameConfig,
   onExit,
   onViewSummary,
   isArabic: appIsArabic,
@@ -85,18 +95,29 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(() => {
     return initialTimeLimitMinutes && initialTimeLimitMinutes > 0 ? initialTimeLimitMinutes : 0;
   });
-  const [showTimerSelector, setShowTimerSelector] = useState<boolean>(() => {
-    return !initialTimeLimitMinutes || initialTimeLimitMinutes <= 0;
-  });
+  const [showTimerSelector, setShowTimerSelector] = useState<boolean>(false);
   const [customMinutesInput, setCustomMinutesInput] = useState<string>('20');
 
   // Filter questions if in "mistakes only" mode
   const baseQuestions: Question[] = useMemo(() => {
+    let list = quiz.questions;
     if (filterQuestionIds && filterQuestionIds.length > 0) {
-      return quiz.questions.filter(q => filterQuestionIds.includes(q.id));
+      list = list.filter(q => filterQuestionIds.includes(q.id));
     }
-    return quiz.questions;
-  }, [quiz.questions, filterQuestionIds]);
+    if (!initialShuffleOptions) return list;
+    return list.map(q => {
+      const indexed = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correct_index }));
+      for (let i = indexed.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+      }
+      return {
+        ...q,
+        options: indexed.map(o => o.text),
+        correct_index: Math.max(0, indexed.findIndex(o => o.isCorrect)),
+      };
+    });
+  }, [quiz.questions, filterQuestionIds, initialShuffleOptions]);
 
   // Active questions with optional shuffle
   const activeQuestions: Question[] = useMemo(() => {
@@ -125,6 +146,24 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   const [userAnswers, setUserAnswers] = useState<UserAnswer[]>(
     () => savedProgress?.userAnswers ?? []
   );
+
+  // P1 Controls: Pause, Navigator Grid, Flags, Exit Confirm, Per-Question Time, Shortcut Hint
+  const [isPaused, setIsPaused] = useState(false);
+  const [showNavigator, setShowNavigator] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [flaggedIds, setFlaggedIds] = useState<string[]>(() =>
+    guestMode ? [] : mistakeBank.getFlaggedIds()
+  );
+  const [perQuestionTimeMs, setPerQuestionTimeMs] = useState<Record<string, number>>({});
+  const questionEnteredAtRef = React.useRef<number>(Date.now());
+  const [flashcardsCreatedMsg, setFlashcardsCreatedMsg] = useState<string | null>(null);
+  const [showShortcutHint, setShowShortcutHint] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem('cequ_shortcut_hint_seen');
+    } catch {
+      return false;
+    }
+  });
 
   // Timer and Completion state
   const [secondsElapsed, setSecondsElapsed] = useState(
@@ -173,8 +212,34 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   const progressPercent = totalQuestions > 0 ? Math.round(((currentIndex + (isAnswerSubmitted ? 1 : 0)) / totalQuestions) * 100) : 0;
   const isLastQuestion = currentIndex === totalQuestions - 1;
 
+  // Track time spent on each question
+  useEffect(() => {
+    questionEnteredAtRef.current = Date.now();
+    return () => {
+      if (currentQuestion && !isPaused && !isCompleted) {
+        const delta = Date.now() - questionEnteredAtRef.current;
+        if (delta > 0 && delta < 3600000) {
+          setPerQuestionTimeMs(prev => ({
+            ...prev,
+            [currentQuestion.id]: (prev[currentQuestion.id] || 0) + delta,
+          }));
+        }
+      }
+    };
+  }, [currentIndex, currentQuestion?.id, isPaused, isCompleted]);
+
+  const handleToggleFlag = useCallback((qId: string) => {
+    if (guestMode) {
+      setFlaggedIds(prev => (prev.includes(qId) ? prev.filter(id => id !== qId) : [...prev, qId]));
+    } else {
+      const next = mistakeBank.toggleFlag(qId);
+      setFlaggedIds(next);
+    }
+  }, [guestMode]);
+
   // Persist feedback mode selection
   const handleSetFeedbackMode = (mode: FeedbackMode) => {
+    if (lockMode) return;
     setFeedbackMode(mode);
     localStorage.setItem('smartquiz_feedback_mode', mode);
   };
@@ -189,14 +254,14 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     setAnswersMap({});
   };
 
-  // Timer: active while playing
+  // Timer: active while playing and not paused
   useEffect(() => {
-    if (isCompleted) return;
+    if (isCompleted || isPaused) return;
     const interval = setInterval(() => {
       setSecondsElapsed(prev => prev + 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [isCompleted]);
+  }, [isCompleted, isPaused]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -258,6 +323,8 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         questionId: q.id,
         selectedIndex: selected,
         isCorrect: selected === q.correct_index,
+        timeMs: perQuestionTimeMs[q.id],
+        flagged: flaggedIds.includes(q.id),
       };
     });
 
@@ -267,6 +334,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
     const attemptData = {
       quizId: quiz.id,
+      mode: feedbackMode,
       totalQuestions,
       score: correctCount,
       accuracy,
@@ -284,6 +352,10 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           timestamp: Date.now(),
         }
       : storageService.saveAttempt(attemptData);
+
+    if (!guestMode && missedIds.length > 0) {
+      mistakeBank.recordWrongBatch(quiz, missedIds);
+    }
 
     if (guestMode) {
       onGuestAttemptSaved?.(attempt);
@@ -318,13 +390,20 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
       const missedIds = userAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
 
+      const enrichedAnswers = userAnswers.map(a => ({
+        ...a,
+        timeMs: perQuestionTimeMs[a.questionId] ?? a.timeMs,
+        flagged: flaggedIds.includes(a.questionId),
+      }));
+
       const attemptData = {
         quizId: quiz.id,
+        mode: feedbackMode,
         totalQuestions,
         score: correctCount,
         accuracy,
         timeSpentSeconds: secondsElapsed,
-        userAnswers,
+        userAnswers: enrichedAnswers,
         missedQuestionIds: missedIds,
         timeExpired: false,
         timeLimitMinutes: timeLimitMinutes > 0 ? timeLimitMinutes : undefined,
@@ -337,6 +416,10 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             timestamp: Date.now(),
           }
         : storageService.saveAttempt(attemptData);
+
+      if (!guestMode && missedIds.length > 0) {
+        mistakeBank.recordWrongBatch(quiz, missedIds);
+      }
 
       if (guestMode) {
         onGuestAttemptSaved?.(attempt);
@@ -492,6 +575,13 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isCompleted) return;
+      if (e.key === 'Escape') {
+        if (showExitConfirm) setShowExitConfirm(false);
+        else if (showNavigator) setShowNavigator(false);
+        else if (isPaused) setIsPaused(false);
+        return;
+      }
+      if (isPaused || showExitConfirm) return;
 
       if (e.key === '1' || e.key.toLowerCase() === 'a') {
         if (currentQuestion && currentQuestion.options.length > 0) handleSelectOption(0);
@@ -501,6 +591,20 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         if (currentQuestion && currentQuestion.options.length > 2) handleSelectOption(2);
       } else if (e.key === '4' || e.key.toLowerCase() === 'd') {
         if (currentQuestion && currentQuestion.options.length > 3) handleSelectOption(3);
+      } else if (e.key.toLowerCase() === 'f' && currentQuestion) {
+        handleToggleFlag(currentQuestion.id);
+      } else if (e.key === 'ArrowRight') {
+        if (quizIsArabic) {
+          if (currentIndex > 0) setCurrentIndex(prev => prev - 1);
+        } else if (currentIndex < totalQuestions - 1) {
+          setCurrentIndex(prev => prev + 1);
+        }
+      } else if (e.key === 'ArrowLeft') {
+        if (quizIsArabic) {
+          if (currentIndex < totalQuestions - 1) setCurrentIndex(prev => prev + 1);
+        } else if (currentIndex > 0) {
+          setCurrentIndex(prev => prev - 1);
+        }
       } else if (e.key === 'Enter') {
         if (feedbackMode === 'instant') {
           if (isAnswerSubmitted) {
@@ -518,13 +622,20 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isCompleted,
+    isPaused,
+    showExitConfirm,
+    showNavigator,
     feedbackMode,
     isAnswerSubmitted,
     currentQuestion,
+    currentIndex,
+    totalQuestions,
+    quizIsArabic,
     selectedOption,
     handleSelectOption,
     handleNextInstantQuestion,
     handleExamNext,
+    handleToggleFlag,
   ]);
 
   // Retake handlers
@@ -684,19 +795,42 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                   <RotateCcw className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                   <span>
                     {appIsArabic
-                      ? `إعادة الخاطئة (${completedAttempt.missedQuestionIds.length})`
-                      : `Retake Missed (${completedAttempt.missedQuestionIds.length})`}
+                      ? `راجع الغلطات بس (${completedAttempt.missedQuestionIds.length})`
+                      : `Review Missed (${completedAttempt.missedQuestionIds.length})`}
                   </span>
                 </button>
               )}
 
               <button
-                onClick={() => handleRetakeFull(true)}
+                onClick={() => (onRetakeSameConfig ? onRetakeSameConfig() : handleRetakeFull(isShuffled))}
                 className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4 rounded-lg text-xs font-medium cursor-pointer flex-1 sm:flex-none"
               >
                 <Shuffle className="w-3.5 h-3.5" />
-                <span>{appIsArabic ? 'إعادة (عشوائي)' : 'Retake (Shuffle)'}</span>
+                <span>{appIsArabic ? 'امتحان جديد بنفس الإعدادات' : 'New Quiz (Same Settings)'}</span>
               </button>
+
+              {!guestMode && hasMissed && (
+                <button
+                  onClick={() => {
+                    const missedQs = activeQuestions.filter(q =>
+                      completedAttempt.missedQuestionIds.includes(q.id)
+                    );
+                    const cards = createFlashcardsFromQuestions(missedQs);
+                    for (const c of cards) {
+                      storageService.addFlashcard(quiz.id, c);
+                    }
+                    setFlashcardsCreatedMsg(
+                      appIsArabic
+                        ? `تم تحويل ${cards.length} خطأ إلى بطاقات استذكار!`
+                        : `Added ${cards.length} flashcards from mistakes!`
+                    );
+                  }}
+                  className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg text-xs font-medium cursor-pointer flex-1 sm:flex-none"
+                >
+                  <Layers className="w-3.5 h-3.5 text-[#00bcff]" />
+                  <span>{appIsArabic ? 'حوّل الغلطات لبطاقات' : 'Mistakes → Flashcards'}</span>
+                </button>
+              )}
 
               {!guestMode && (
                 <button
@@ -708,7 +842,46 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 </button>
               )}
             </div>
+
+            {flashcardsCreatedMsg && (
+              <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 pt-1">
+                {flashcardsCreatedMsg}
+              </p>
+            )}
           </div>
+
+          {/* Slowest 5 Questions Breakdown */}
+          {(() => {
+            const timed = completedAttempt.userAnswers
+              .filter(a => typeof a.timeMs === 'number' && a.timeMs > 0)
+              .sort((a, b) => (b.timeMs || 0) - (a.timeMs || 0))
+              .slice(0, 5);
+            if (timed.length === 0) return null;
+            return (
+              <div className="p-4 rounded-xl bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 text-start space-y-2">
+                <h4 className="text-xs font-bold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-500" />
+                  <span>{appIsArabic ? 'أبطأ 5 أسئلة في الوقت:' : 'Slowest 5 Questions:'}</span>
+                </h4>
+                <div className="space-y-1.5">
+                  {timed.map((t, i) => {
+                    const q = activeQuestions.find(item => item.id === t.questionId);
+                    const secs = Math.max(1, Math.round((t.timeMs || 0) / 1000));
+                    return (
+                      <div key={t.questionId} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-zinc-100 dark:border-zinc-800/60 last:border-0">
+                        <span dir="auto" className="truncate text-zinc-700 dark:text-zinc-300">
+                          {i + 1}. {q?.question_text || t.questionId}
+                        </span>
+                        <span dir="ltr" className="font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                          {secs}s
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Detailed Question Review */}
           <div className="space-y-3 pt-2 text-start">
@@ -834,12 +1007,12 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         quizIsArabic ? 'font-arabic' : 'font-sans'
       }`}
     >
-      {/* 1. Header Bar: Progress, Mode Pill, Shuffle Toggle, Timer */}
+      {/* 1. Header Bar: Exit, Navigator, Pause, Progress, Mode Pill, Timer */}
       <header className="sticky top-0 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-b border-zinc-200/80 dark:border-zinc-800 py-2 sm:py-2.5 px-3.5 sm:px-8 z-30">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
-          {/* Exit */}
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+          {/* Exit with confirmation */}
           <button
-            onClick={onExit}
+            onClick={() => (guestMode ? onExit() : setShowExitConfirm(true))}
             className="btn-tactile-secondary flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
             title={quizIsArabic ? 'مغادرة الاختبار' : 'Exit Quiz'}
           >
@@ -874,51 +1047,89 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Feedback Mode Toggle: Segmented Control */}
-            <div className="segmented-control">
-              <button
-                type="button"
-                onClick={() => handleSetFeedbackMode('instant')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs cursor-pointer ${
-                  feedbackMode === 'instant'
-                    ? 'segmented-pill-active'
-                    : 'segmented-pill-inactive'
-                }`}
-                title={quizIsArabic ? 'تصحيح فوري بعد كل سؤال' : 'Instant feedback'}
-              >
-                <Zap className="w-3 h-3 text-amber-500" />
-                <span className="hidden md:inline">{quizIsArabic ? 'فوري' : 'Instant'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetFeedbackMode('end')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs cursor-pointer ${
-                  feedbackMode === 'end'
-                    ? 'segmented-pill-active'
-                    : 'segmented-pill-inactive'
-                }`}
-                title={quizIsArabic ? 'النتيجة في النهاية' : 'Show at end'}
-              >
-                <GraduationCap className="w-3 h-3 text-zinc-700" />
-                <span className="hidden md:inline">{quizIsArabic ? 'امتحان' : 'Exam'}</span>
-              </button>
-            </div>
-
-            {/* Shuffle Toggle Button: Tactile */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Navigator Grid Toggle */}
             <button
               type="button"
-              onClick={handleToggleShuffle}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
-                isShuffled
-                  ? 'btn-tactile-primary'
-                  : 'btn-tactile-secondary'
-              }`}
-              title={quizIsArabic ? 'ترتيب عشوائي للأسئلة' : 'Shuffle questions'}
+              onClick={() => setShowNavigator(prev => !prev)}
+              className={`p-1.5 rounded-lg cursor-pointer ${showNavigator ? 'btn-tactile-primary' : 'btn-tactile-secondary'}`}
+              title={quizIsArabic ? 'شبكة الأسئلة' : 'Question Navigator'}
             >
-              <Shuffle className="w-3 h-3" />
-              <span className="hidden lg:inline">{quizIsArabic ? 'عشوائي' : 'Shuffle'}</span>
+              <LayoutGrid className="w-3.5 h-3.5" />
             </button>
+
+            {/* Flag / Bookmark Toggle */}
+            <button
+              type="button"
+              onClick={() => currentQuestion && handleToggleFlag(currentQuestion.id)}
+              className={`p-1.5 rounded-lg cursor-pointer border transition-colors ${
+                currentQuestion && flaggedIds.includes(currentQuestion.id)
+                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-500'
+                  : 'btn-tactile-secondary text-zinc-500'
+              }`}
+              title={quizIsArabic ? 'تعلّيم السؤال (F)' : 'Flag Question (F)'}
+            >
+              <Flag className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Pause Button */}
+            <button
+              type="button"
+              onClick={() => setIsPaused(true)}
+              className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
+              title={quizIsArabic ? 'إيقاف مؤقت' : 'Pause'}
+            >
+              <Pause className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Feedback Mode Toggle: Locked if started from Setup Sheet */}
+            {!lockMode && (
+              <div className="segmented-control hidden sm:flex">
+                <button
+                  type="button"
+                  onClick={() => handleSetFeedbackMode('instant')}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 text-xs cursor-pointer ${
+                    feedbackMode === 'instant'
+                      ? 'segmented-pill-active'
+                      : 'segmented-pill-inactive'
+                  }`}
+                  title={quizIsArabic ? 'تصحيح فوري بعد كل سؤال' : 'Instant feedback'}
+                >
+                  <Zap className="w-3 h-3 text-amber-500" />
+                  <span className="hidden md:inline">{quizIsArabic ? 'فوري' : 'Instant'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetFeedbackMode('end')}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 text-xs cursor-pointer ${
+                    feedbackMode === 'end'
+                      ? 'segmented-pill-active'
+                      : 'segmented-pill-inactive'
+                  }`}
+                  title={quizIsArabic ? 'النتيجة في النهاية' : 'Show at end'}
+                >
+                  <GraduationCap className="w-3 h-3 text-zinc-700" />
+                  <span className="hidden md:inline">{quizIsArabic ? 'امتحان' : 'Exam'}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Shuffle Toggle Button: Tactile */}
+            {!lockMode && (
+              <button
+                type="button"
+                onClick={handleToggleShuffle}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
+                  isShuffled
+                    ? 'btn-tactile-primary'
+                    : 'btn-tactile-secondary'
+                }`}
+                title={quizIsArabic ? 'ترتيب عشوائي للأسئلة' : 'Shuffle questions'}
+              >
+                <Shuffle className="w-3 h-3" />
+                <span className="hidden lg:inline">{quizIsArabic ? 'عشوائي' : 'Shuffle'}</span>
+              </button>
+            )}
 
             {/* Live Countdown Timer Pill with Tabular Nums & Pressure States */}
             <button
@@ -966,8 +1177,8 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               )}
             </button>
 
-            {/* Read Lecture Summary */}
-            {!guestMode && (
+            {/* Read Lecture Summary (hidden in Exam mode for exam integrity) */}
+            {!guestMode && feedbackMode !== 'end' && (
               <button
                 onClick={() => onViewSummary(quiz)}
                 className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
@@ -1228,8 +1439,8 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           </div>
 
           <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2.5">
-            {/* Previous Button in Exam Mode */}
-            {feedbackMode === 'end' && currentIndex > 0 && (
+            {/* Previous Button (available in both Instant and Exam modes) */}
+            {currentIndex > 0 && (
               <button
                 onClick={handleExamPrevious}
                 className="btn-tactile-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer"
@@ -1275,7 +1486,166 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             )}
           </div>
         </div>
+
+        {/* One-time Keyboard Shortcut Hint */}
+        {showShortcutHint && (
+          <div className="max-w-3xl mx-auto mt-1.5 hidden sm:flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 bg-zinc-100/80 dark:bg-zinc-900/70 px-3 py-1 rounded-lg">
+            <span>
+              {quizIsArabic
+                ? 'اختصارات: 1-4 أو A-D للاختيار • الأسهم للتنقل • F للتعلّيم • Esc لإغلاق النوافذ'
+                : 'Shortcuts: 1-4 / A-D select • Arrows navigate • F flag • Esc close'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowShortcutHint(false);
+                try {
+                  localStorage.setItem('cequ_shortcut_hint_seen', '1');
+                } catch {}
+              }}
+              className="text-[#00bcff] font-semibold cursor-pointer"
+            >
+              {quizIsArabic ? 'فهمت' : 'Got it'}
+            </button>
+          </div>
+        )}
       </footer>
+
+      {/* Question Navigator Grid Drawer */}
+      {showNavigator && (
+        <div
+          className="fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowNavigator(false)}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-[#121214] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">
+                {quizIsArabic ? 'شبكة الأسئلة' : 'Question Navigator'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowNavigator(false)}
+                className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+              >
+                {quizIsArabic ? 'إغلاق' : 'Close'}
+              </button>
+            </div>
+            <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-[55dvh] overflow-y-auto">
+              {activeQuestions.map((qItem, idx) => {
+                const isCurr = idx === currentIndex;
+                const isFlagged = flaggedIds.includes(qItem.id);
+                const isAnswered =
+                  feedbackMode === 'end'
+                    ? answersMap[qItem.id] !== undefined
+                    : userAnswers.some(a => a.questionId === qItem.id);
+
+                return (
+                  <button
+                    key={qItem.id}
+                    type="button"
+                    onClick={() => {
+                      setCurrentIndex(idx);
+                      setSelectedOption(null);
+                      setIsAnswerSubmitted(false);
+                      setShowNavigator(false);
+                    }}
+                    className={`h-9 rounded-lg text-xs font-semibold border relative cursor-pointer transition-colors ${
+                      isCurr
+                        ? 'border-[#00bcff] bg-[#00bcff]/15 text-[#00bcff]'
+                        : isAnswered
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {idx + 1}
+                    {isFlagged && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 absolute top-1 end-1" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pause Overlay (Timer Stopped, Screen Blurred) */}
+      {isPaused && (
+        <div className="fixed inset-0 z-50 bg-zinc-950/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#121214] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
+            <Pause className="w-10 h-10 text-[#00bcff] mx-auto" />
+            <div>
+              <h3 className="text-base font-bold">
+                {quizIsArabic ? 'الاختبار متوقف مؤقتاً' : 'Quiz Paused'}
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                {quizIsArabic ? 'تم إيقاف المؤقت. اضغط استكمال للمتابعة.' : 'Timer is paused. Click resume to continue.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsPaused(false)}
+              className="btn-tactile-primary w-full h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>{quizIsArabic ? 'استكمال الاختبار' : 'Resume Quiz'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Exit Confirmation Modal */}
+      {showExitConfirm && (
+        <div className="fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#121214] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
+            <h3 className="text-sm font-bold">
+              {quizIsArabic ? 'مغادرة الاختبار؟' : 'Leave Quiz?'}
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              {quizIsArabic
+                ? 'يمكنك حفظ تقدمك الحالي والاستكمال لاحقاً من نفس السؤال، أو الخروج بدون حفظ.'
+                : 'Save your current progress to resume later, or exit without saving.'}
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  onExit();
+                }}
+                className="btn-tactile-primary h-10 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                {quizIsArabic ? 'حفظ واستكمال لاحقاً' : 'Save & Resume Later'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (progressStorageKey) {
+                    try {
+                      localStorage.removeItem(progressStorageKey);
+                    } catch {}
+                  }
+                  setShowExitConfirm(false);
+                  onExit();
+                }}
+                className="h-9 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+              >
+                {quizIsArabic ? 'خروج بدون حفظ' : 'Exit Without Saving'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExitConfirm(false)}
+                className="h-9 rounded-xl text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+              >
+                {quizIsArabic ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

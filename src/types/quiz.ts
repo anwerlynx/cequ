@@ -28,12 +28,32 @@ export interface Flashcard {
   nextReviewDate: number;
 }
 
+export interface StructuredExplanation {
+  meaning_ar?: string;
+  why_correct?: string;
+  why_wrong?: Record<string, string>;
+  deciding_keyword?: string;
+}
+
+export interface KeywordHint {
+  question_keyword: string;
+  answer_keyword: string;
+  link_ar: string;
+}
+
 export interface Question {
   id: string;
   question_text: string;
   options: string[];
   correct_index: number;
   explanation: string;
+  structured_explanation?: StructuredExplanation;
+  keyword_hint?: KeywordHint;
+  chapter?: string;
+  topic?: string;
+  difficulty?: Difficulty;
+  source?: string;
+  tags?: string[];
 }
 
 export interface Quiz {
@@ -57,11 +77,14 @@ export interface UserAnswer {
   questionId: string;
   selectedIndex: number;
   isCorrect: boolean;
+  timeMs?: number;
+  flagged?: boolean;
 }
 
 export interface QuizAttempt {
   id: string;
   quizId: string;
+  mode?: FeedbackMode;
   timestamp: number;
   totalQuestions: number;
   score: number;
@@ -71,6 +94,31 @@ export interface QuizAttempt {
   missedQuestionIds: string[];
   timeExpired?: boolean;
   timeLimitMinutes?: number;
+}
+
+export type QuizSourceFilter = 'all' | 'mistakes' | 'unseen' | 'flagged';
+
+export interface QuizSetupConfig {
+  mode: FeedbackMode;
+  questionCount: number; // 0 means 'all'
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  timeLimitMinutes: number; // 0 means untimed
+  sourceFilter: QuizSourceFilter;
+  showKeywordHint?: boolean;
+}
+
+export interface MistakeItem {
+  questionId: string;
+  quizId: string;
+  subjectId: string;
+  topic?: string;
+  chapter?: string;
+  wrongCount: number;
+  dueAt: number;
+  intervalDays: number;
+  mastered: boolean;
+  updatedAt: number;
 }
 
 export interface Subject {

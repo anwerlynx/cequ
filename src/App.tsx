@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Subject, Quiz, SharedLecture } from './types/quiz';
+import { Subject, Quiz, SharedLecture, QuizSetupConfig, QuizSourceFilter, FeedbackMode } from './types/quiz';
 import { storageService, setActiveUserId } from './services/storage';
+import { mistakeBank } from './services/mistakeBank';
 import { fetchSharedLecture } from './services/shareService';
 import { isSupabaseConfigured, initSupabaseRealtime } from './services/supabaseClient';
 import { Navbar } from './components/Navbar';
@@ -9,6 +10,7 @@ import { HomeDashboard } from './components/HomeDashboard';
 import { LibraryView } from './components/LibraryView';
 import { SubjectWorkspace } from './components/SubjectWorkspace';
 import { QuizPlayer } from './components/QuizPlayer';
+import { QuizSetupModal } from './components/QuizSetupModal';
 import { SmartPromptModal } from './components/SmartPromptModal';
 import { CreateSubjectModal } from './components/CreateSubjectModal';
 import { LectureSummaryModal } from './components/LectureSummaryModal';
@@ -44,7 +46,12 @@ export function App() {
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [filterQuestionIds, setFilterQuestionIds] = useState<string[] | undefined>(undefined);
   const [initialShuffle, setInitialShuffle] = useState(false);
+  const [initialShuffleOptions, setInitialShuffleOptions] = useState(false);
+  const [initialMode, setInitialMode] = useState<FeedbackMode | undefined>(undefined);
   const [initialTimeLimitMinutes, setInitialTimeLimitMinutes] = useState<number | undefined>(undefined);
+  const [lockMode, setLockMode] = useState(false);
+  const [setupQuizState, setSetupQuizState] = useState<{ quiz: Quiz; initialSource?: QuizSourceFilter } | null>(null);
+  const [activeQuizConfig, setActiveQuizConfig] = useState<QuizSetupConfig | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [smartPromptSubject, setSmartPromptSubject] = useState<Subject | null>(null);
@@ -265,30 +272,104 @@ export function App() {
     pushAppUrl(`/subjects/${encodeURIComponent(subject.id)}`);
   };
 
+  const launchQuizWithConfig = (quiz: Quiz, config: QuizSetupConfig, resumeSaved = false) => {
+    setSetupQuizState(null);
+    setActiveQuizConfig(config);
+
+    if (resumeSaved) {
+      setActiveQuiz(quiz);
+      setFilterQuestionIds(undefined);
+      setInitialShuffle(false);
+      setInitialShuffleOptions(false);
+      setInitialMode(undefined);
+      setInitialTimeLimitMinutes(config.timeLimitMinutes);
+      setLockMode(true);
+      setCurrentView('quiz');
+      pushAppUrl(`/quiz/${encodeURIComponent(quiz.id)}`);
+      return;
+    }
+
+    let pool = quiz.questions;
+    if (config.sourceFilter === 'mistakes') {
+      const activeMistakeIds = new Set(
+        mistakeBank.getActive().filter(m => m.quizId === quiz.id).map(m => m.questionId)
+      );
+      const latestMissed = storageService.getAttempts(quiz.id)[0]?.missedQuestionIds || [];
+      for (const id of latestMissed) activeMistakeIds.add(id);
+      pool = pool.filter(q => activeMistakeIds.has(q.id));
+    } else if (config.sourceFilter === 'unseen') {
+      const answeredIds = new Set<string>();
+      for (const att of storageService.getAttempts(quiz.id)) {
+        for (const ans of att.userAnswers) {
+          if (ans.selectedIndex >= 0) answeredIds.add(ans.questionId);
+        }
+      }
+      pool = pool.filter(q => !answeredIds.has(q.id));
+    } else if (config.sourceFilter === 'flagged') {
+      const flaggedSet = new Set(mistakeBank.getFlaggedIds());
+      pool = pool.filter(q => flaggedSet.has(q.id));
+    }
+
+    let selectedIds: string[] | undefined = undefined;
+    if (config.sourceFilter !== 'all' || (config.questionCount > 0 && config.questionCount < pool.length)) {
+      let working = [...pool];
+      if (config.shuffleQuestions) {
+        for (let i = working.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [working[i], working[j]] = [working[j], working[i]];
+        }
+      }
+      if (config.questionCount > 0) {
+        working = working.slice(0, config.questionCount);
+      }
+      selectedIds = working.map(q => q.id);
+    }
+
+    setActiveQuiz(quiz);
+    setFilterQuestionIds(selectedIds);
+    setInitialShuffle(config.shuffleQuestions);
+    setInitialShuffleOptions(config.shuffleOptions);
+    setInitialMode(config.mode);
+    setInitialTimeLimitMinutes(config.timeLimitMinutes);
+    setLockMode(true);
+    setCurrentView('quiz');
+    pushAppUrl(`/quiz/${encodeURIComponent(quiz.id)}`);
+  };
+
   const handleStartQuiz = (
     quiz: Quiz,
     missedIds?: string[],
     shouldShuffle?: boolean,
     timeLimitMinutes?: number
   ) => {
-    setActiveQuiz(quiz);
-    setFilterQuestionIds(missedIds);
-    setInitialShuffle(!!shouldShuffle);
-    setInitialTimeLimitMinutes(timeLimitMinutes);
-    setCurrentView('quiz');
-    pushAppUrl(`/quiz/${encodeURIComponent(quiz.id)}`);
+    // MixedExamModal passes explicit timeLimitMinutes: launch directly
+    if (timeLimitMinutes !== undefined) {
+      setActiveQuiz(quiz);
+      setFilterQuestionIds(missedIds);
+      setInitialShuffle(!!shouldShuffle);
+      setInitialShuffleOptions(false);
+      setInitialMode(undefined);
+      setInitialTimeLimitMinutes(timeLimitMinutes);
+      setLockMode(false);
+      setCurrentView('quiz');
+      pushAppUrl(`/quiz/${encodeURIComponent(quiz.id)}`);
+      return;
+    }
+
+    setSetupQuizState({
+      quiz,
+      initialSource: missedIds && missedIds.length > 0 ? 'mistakes' : undefined,
+    });
   };
 
   const handleExitQuiz = () => {
-    if (activeQuiz) {
-      try {
-        localStorage.removeItem(`cequ_active_quiz_progress_${activeQuiz.id}`);
-      } catch {}
-    }
     setActiveQuiz(null);
     setFilterQuestionIds(undefined);
     setInitialShuffle(false);
+    setInitialShuffleOptions(false);
+    setInitialMode(undefined);
     setInitialTimeLimitMinutes(undefined);
+    setLockMode(false);
     if (selectedSubject) {
       setCurrentView('subject');
       pushAppUrl(`/subjects/${encodeURIComponent(selectedSubject.id)}`);
@@ -559,8 +640,16 @@ export function App() {
             <QuizPlayer
               quiz={activeQuiz}
               filterQuestionIds={filterQuestionIds}
+              initialMode={initialMode}
               initialShuffle={initialShuffle}
+              initialShuffleOptions={initialShuffleOptions}
               initialTimeLimitMinutes={initialTimeLimitMinutes}
+              lockMode={lockMode}
+              onRetakeSameConfig={() => {
+                if (activeQuizConfig) {
+                  launchQuizWithConfig(activeQuiz, activeQuizConfig, false);
+                }
+              }}
               onExit={handleExitQuiz}
               onViewSummary={(q) => setSummaryQuiz(q)}
               isArabic={isArabic}
@@ -570,6 +659,15 @@ export function App() {
       </div>
 
       {/* Modals */}
+      <QuizSetupModal
+        isOpen={!!setupQuizState}
+        quiz={setupQuizState?.quiz || null}
+        initialSourceFilter={setupQuizState?.initialSource}
+        onClose={() => setSetupQuizState(null)}
+        onStart={launchQuizWithConfig}
+        isArabic={isArabic}
+      />
+
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
