@@ -18,6 +18,8 @@ import {
   Layers,
   Settings,
   Tag,
+  ListOrdered,
+  Square,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { Quiz, Question, UserAnswer, QuizAttempt, FeedbackMode, DrawingStroke } from '../types/quiz';
@@ -176,6 +178,20 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
     () => savedProgress?.strokesByQuestion ?? {}
   );
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [displayMode, setDisplayMode] = useState<'single' | 'scroll'>(() => {
+    try {
+      const saved = localStorage.getItem('cequ_quiz_display_mode');
+      return saved === 'scroll' ? 'scroll' : 'single';
+    } catch {
+      return 'single';
+    }
+  });
+  const handleSetDisplayMode = (next: 'single' | 'scroll') => {
+    setDisplayMode(next);
+    try {
+      localStorage.setItem('cequ_quiz_display_mode', next);
+    } catch {}
+  };
   const [showKeywordHint, setShowKeywordHint] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('cequ_show_keyword_hint');
@@ -239,7 +255,18 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
   const currentQuestion = activeQuestions[currentIndex];
   const totalQuestions = activeQuestions.length;
-  const progressPercent = totalQuestions > 0 ? Math.round(((currentIndex + (isAnswerSubmitted ? 1 : 0)) / totalQuestions) * 100) : 0;
+  const answeredCount = useMemo(() => {
+    if (feedbackMode === 'end') {
+      return activeQuestions.filter(q => answersMap[q.id] !== undefined).length;
+    }
+    return userAnswers.length;
+  }, [feedbackMode, activeQuestions, answersMap, userAnswers]);
+  const progressPercent =
+    totalQuestions > 0
+      ? displayMode === 'scroll'
+        ? Math.round((answeredCount / totalQuestions) * 100)
+        : Math.round(((currentIndex + (isAnswerSubmitted ? 1 : 0)) / totalQuestions) * 100)
+      : 0;
   const isLastQuestion = currentIndex === totalQuestions - 1;
 
   // Track time spent on each question
@@ -384,6 +411,113 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
       [currentQuestion.id]: optIndex,
     }));
   }, [feedbackMode, isAnswerSubmitted, currentQuestion]);
+
+  // Scroll / Stacked Mode: Select option for any question card
+  const handleSelectOptionForQuestion = useCallback((question: Question, optIndex: number) => {
+    if (feedbackMode === 'instant') {
+      if (userAnswers.some(a => a.questionId === question.id)) return;
+      const isCorrect = optIndex === question.correct_index;
+      const newAnswer: UserAnswer = {
+        questionId: question.id,
+        selectedIndex: optIndex,
+        isCorrect,
+      };
+      setUserAnswers(prev => [...prev.filter(a => a.questionId !== question.id), newAnswer]);
+      if (currentQuestion?.id === question.id) {
+        setSelectedOption(optIndex);
+        setIsAnswerSubmitted(true);
+      }
+      return;
+    }
+
+    setAnswersMap(prev => ({
+      ...prev,
+      [question.id]: optIndex,
+    }));
+    if (currentQuestion?.id === question.id) {
+      setSelectedOption(optIndex);
+    }
+  }, [feedbackMode, userAnswers, currentQuestion?.id]);
+
+  // Scroll / Stacked Mode: Finish & save attempt (works for both Instant and Exam)
+  const handleFinishScrollQuiz = useCallback(() => {
+    const finalAnswers: UserAnswer[] = activeQuestions.map(q => {
+      if (feedbackMode === 'instant') {
+        const existing = userAnswers.find(a => a.questionId === q.id);
+        return {
+          questionId: q.id,
+          selectedIndex: existing ? existing.selectedIndex : -1,
+          isCorrect: existing ? existing.isCorrect : false,
+          timeMs: perQuestionTimeMs[q.id],
+          flagged: flaggedIds.includes(q.id),
+          strokes: strokesByQuestion[q.id],
+        };
+      }
+      const selected = answersMap[q.id] ?? -1;
+      return {
+        questionId: q.id,
+        selectedIndex: selected,
+        isCorrect: selected !== -1 && selected === q.correct_index,
+        timeMs: perQuestionTimeMs[q.id],
+        flagged: flaggedIds.includes(q.id),
+        strokes: strokesByQuestion[q.id],
+      };
+    });
+
+    const correctCount = finalAnswers.filter(a => a.isCorrect).length;
+    const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+    const missedIds = finalAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
+
+    const attemptData = {
+      quizId: quiz.id,
+      mode: feedbackMode,
+      totalQuestions,
+      score: correctCount,
+      accuracy,
+      timeSpentSeconds: secondsElapsed,
+      userAnswers: finalAnswers,
+      missedQuestionIds: missedIds,
+      timeExpired: false,
+      timeLimitMinutes: timeLimitMinutes > 0 ? timeLimitMinutes : undefined,
+    };
+
+    const attempt: QuizAttempt = guestMode
+      ? {
+          ...attemptData,
+          id: `guest-att-${Date.now().toString(36)}`,
+          timestamp: Date.now(),
+        }
+      : storageService.saveAttempt(attemptData);
+
+    if (!guestMode && missedIds.length > 0) {
+      mistakeBank.recordWrongBatch(quiz, missedIds);
+    }
+
+    if (guestMode) {
+      onGuestAttemptSaved?.(attempt);
+      if (shareCode) {
+        saveGuestAttempt({
+          shareCode,
+          guestName: guestName || 'Guest',
+          totalQuestions,
+          score: correctCount,
+          accuracy,
+          timeSpentSeconds: secondsElapsed,
+          userAnswers: finalAnswers,
+        }).catch(() => {});
+      }
+    }
+
+    setUserAnswers(finalAnswers);
+    setCompletedAttempt(attempt);
+    setIsCompleted(true);
+
+    try {
+      if (accuracy >= 70) {
+        confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+      }
+    } catch {}
+  }, [activeQuestions, feedbackMode, userAnswers, answersMap, perQuestionTimeMs, flaggedIds, strokesByQuestion, totalQuestions, quiz, secondsElapsed, timeLimitMinutes, guestMode, onGuestAttemptSaved, shareCode, guestName]);
 
   // Exam Mode: Submit entire exam
   const handleSubmitExamAtEnd = useCallback(() => {
@@ -1092,13 +1226,13 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
         quizIsArabic ? 'font-arabic' : 'font-sans'
       }`}
     >
-      {/* 1. Header Bar: Exit, Navigator, Pause, Progress, Mode Pill, Timer */}
-      <header className="sticky top-0 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-b border-zinc-200/80 dark:border-zinc-800 py-2 sm:py-2.5 px-3.5 sm:px-8 z-30">
+      {/* 1. Header Bar: Responsive across Mobile / Tablet / Desktop */}
+      <header className="sticky top-0 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-b border-zinc-200/80 dark:border-zinc-800 py-2 sm:py-2.5 px-3 sm:px-6 lg:px-8 z-30">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
           {/* Exit with confirmation */}
           <button
             onClick={() => (guestMode ? onExit() : setShowExitConfirm(true))}
-            className="btn-tactile-secondary flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+            className="btn-tactile-secondary flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer shrink-0"
             title={quizIsArabic ? 'مغادرة الاختبار' : 'Exit Quiz'}
           >
             <ArrowLeft className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
@@ -1106,62 +1240,90 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
           </button>
 
           {/* Central Progress Bar & Counter */}
-          <div className="flex-1 max-w-xs sm:max-w-md flex flex-col items-center gap-1">
+          <div className="flex-1 min-w-0 max-w-xs sm:max-w-md flex flex-col items-center gap-1">
             <div className="w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
               <div
                 className="bg-zinc-900 dark:bg-[#00bcff] h-full rounded-full transition-all duration-300 ease-out"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
-            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
+            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 truncate max-w-full">
               {guestMode && guestName && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#00bcff]/10 text-[#00bcff]">
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#00bcff]/10 text-[#00bcff] shrink-0">
                   {guestName}
                 </span>
               )}
-              <span>
-                {quizIsArabic
-                  ? `السؤال ${currentIndex + 1} من ${totalQuestions}`
-                  : `Question ${currentIndex + 1} of ${totalQuestions}`}
+              <span className="tabular-nums font-semibold text-zinc-700 dark:text-zinc-200">
+                {displayMode === 'scroll'
+                  ? (quizIsArabic ? `${answeredCount} من ${totalQuestions}` : `${answeredCount} of ${totalQuestions}`)
+                  : (quizIsArabic ? `السؤال ${currentIndex + 1} من ${totalQuestions}` : `Question ${currentIndex + 1} of ${totalQuestions}`)}
               </span>
               {filterQuestionIds && (
-                <span className="bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 text-[10px] font-semibold px-1.5 rounded">
+                <span className="bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 text-[10px] font-semibold px-1.5 rounded shrink-0">
                   {quizIsArabic ? 'الأخطاء' : 'Missed'}
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Navigator Grid Toggle */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Display Mode Toggle (Desktop/Tablet) */}
+            <div className="segmented-control hidden sm:flex">
+              <button
+                type="button"
+                onClick={() => handleSetDisplayMode('single')}
+                className={`flex items-center gap-1 px-2 py-1 text-xs cursor-pointer ${
+                  displayMode === 'single' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                }`}
+                title={quizIsArabic ? 'سؤال بسؤال' : 'One by one'}
+              >
+                <Square className="w-3 h-3" />
+                <span className="hidden lg:inline">{quizIsArabic ? 'سؤال بسؤال' : 'Single'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetDisplayMode('scroll')}
+                className={`flex items-center gap-1 px-2 py-1 text-xs cursor-pointer ${
+                  displayMode === 'scroll' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                }`}
+                title={quizIsArabic ? 'كل الأسئلة تحت بعض (ورقة امتحان)' : 'All stacked (Exam paper)'}
+              >
+                <ListOrdered className="w-3 h-3" />
+                <span className="hidden lg:inline">{quizIsArabic ? 'ورقة امتحان' : 'Stacked'}</span>
+              </button>
+            </div>
+
+            {/* Navigator Grid Toggle (Desktop/Tablet) */}
             <button
               type="button"
               onClick={() => setShowNavigator(prev => !prev)}
-              className={`p-1.5 rounded-lg cursor-pointer ${showNavigator ? 'btn-tactile-primary' : 'btn-tactile-secondary'}`}
+              className={`hidden sm:inline-flex p-1.5 rounded-lg cursor-pointer ${showNavigator ? 'btn-tactile-primary' : 'btn-tactile-secondary'}`}
               title={quizIsArabic ? 'شبكة الأسئلة' : 'Question Navigator'}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
             </button>
 
-            {/* Flag / Bookmark Toggle */}
-            <button
-              type="button"
-              onClick={() => currentQuestion && handleToggleFlag(currentQuestion.id)}
-              className={`p-1.5 rounded-lg cursor-pointer border transition-colors ${
-                currentQuestion && flaggedIds.includes(currentQuestion.id)
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-500'
-                  : 'btn-tactile-secondary text-zinc-500'
-              }`}
-              title={quizIsArabic ? 'تعلّيم السؤال (F)' : 'Flag Question (F)'}
-            >
-              <Flag className="w-3.5 h-3.5" />
-            </button>
+            {/* Flag / Bookmark Toggle (Desktop/Tablet) */}
+            {displayMode === 'single' && (
+              <button
+                type="button"
+                onClick={() => currentQuestion && handleToggleFlag(currentQuestion.id)}
+                className={`hidden sm:inline-flex p-1.5 rounded-lg cursor-pointer border transition-colors ${
+                  currentQuestion && flaggedIds.includes(currentQuestion.id)
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-500'
+                    : 'btn-tactile-secondary text-zinc-500'
+                }`}
+                title={quizIsArabic ? 'تعلّيم السؤال (F)' : 'Flag Question (F)'}
+              >
+                <Flag className="w-3.5 h-3.5" />
+              </button>
+            )}
 
-            {/* Pause Button */}
+            {/* Pause Button (Desktop/Tablet) */}
             <button
               type="button"
               onClick={() => setIsPaused(true)}
-              className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
+              className="hidden sm:inline-flex btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
               title={quizIsArabic ? 'إيقاف مؤقت' : 'Pause'}
             >
               <Pause className="w-3.5 h-3.5" />
@@ -1169,7 +1331,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
 
             {/* Feedback Mode Toggle: Locked if started from Setup Sheet */}
             {!lockMode && (
-              <div className="segmented-control hidden sm:flex">
+              <div className="segmented-control hidden md:flex">
                 <button
                   type="button"
                   onClick={() => handleSetFeedbackMode('instant')}
@@ -1181,7 +1343,7 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                   title={quizIsArabic ? 'تصحيح فوري بعد كل سؤال' : 'Instant feedback'}
                 >
                   <Zap className="w-3 h-3 text-amber-500" />
-                  <span className="hidden md:inline">{quizIsArabic ? 'فوري' : 'Instant'}</span>
+                  <span>{quizIsArabic ? 'فوري' : 'Instant'}</span>
                 </button>
                 <button
                   type="button"
@@ -1194,17 +1356,17 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                   title={quizIsArabic ? 'النتيجة في النهاية' : 'Show at end'}
                 >
                   <GraduationCap className="w-3 h-3 text-zinc-700" />
-                  <span className="hidden md:inline">{quizIsArabic ? 'امتحان' : 'Exam'}</span>
+                  <span>{quizIsArabic ? 'امتحان' : 'Exam'}</span>
                 </button>
               </div>
             )}
 
-            {/* Shuffle Toggle Button: Tactile */}
+            {/* Shuffle Toggle Button (Desktop) */}
             {!lockMode && (
               <button
                 type="button"
                 onClick={handleToggleShuffle}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
+                className={`hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
                   isShuffled
                     ? 'btn-tactile-primary'
                     : 'btn-tactile-secondary'
@@ -1212,15 +1374,15 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                 title={quizIsArabic ? 'ترتيب عشوائي للأسئلة' : 'Shuffle questions'}
               >
                 <Shuffle className="w-3 h-3" />
-                <span className="hidden lg:inline">{quizIsArabic ? 'عشوائي' : 'Shuffle'}</span>
+                <span>{quizIsArabic ? 'عشوائي' : 'Shuffle'}</span>
               </button>
             )}
 
-            {/* Live Countdown Timer Pill with Tabular Nums & Pressure States */}
+            {/* Live Countdown Timer Pill */}
             <button
               type="button"
               onClick={() => setShowTimerSelector(prev => !prev)}
-              className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-all cursor-pointer ${
                 timeLimitMinutes > 0
                   ? isTimeCritical
                     ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 animate-pulse shadow-2xs ring-1 ring-rose-400/40'
@@ -1253,20 +1415,13 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               <span className="tabular-nums font-semibold tracking-tight">
                 {timeLimitMinutes > 0 ? formatCountdown(remainingSeconds) : formatTime(secondsElapsed)}
               </span>
-              {timeLimitMinutes > 0 ? (
-                <span className="text-[10px] opacity-75 hidden sm:inline">
-                  ({timeLimitMinutes}m)
-                </span>
-              ) : (
-                <span className="text-[10px] text-zinc-400 hidden sm:inline">∞</span>
-              )}
             </button>
 
-            {/* Read Lecture Summary (hidden in Exam mode for exam integrity) */}
+            {/* Read Lecture Summary (hidden in Exam mode) */}
             {!guestMode && feedbackMode !== 'end' && (
               <button
                 onClick={() => onViewSummary(quiz)}
-                className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
+                className="hidden sm:inline-flex btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
                 title={quizIsArabic ? 'ملخص المحاضرة' : 'Lecture Summary'}
               >
                 <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
@@ -1281,6 +1436,88 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               title={quizIsArabic ? 'إعدادات الاختبار' : 'Quiz Settings'}
             >
               <Settings className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300" />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Quick Controls Strip (prevents crowding on small phones) */}
+        <div className="sm:hidden max-w-4xl mx-auto mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="segmented-control shrink-0">
+            <button
+              type="button"
+              onClick={() => handleSetDisplayMode('single')}
+              className={`flex items-center gap-1 px-2 py-1 text-[11px] cursor-pointer ${
+                displayMode === 'single' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+              }`}
+            >
+              <Square className="w-3 h-3" />
+              <span>{quizIsArabic ? 'سؤال بسؤال' : 'Single'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetDisplayMode('scroll')}
+              className={`flex items-center gap-1 px-2 py-1 text-[11px] cursor-pointer ${
+                displayMode === 'scroll' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+              }`}
+            >
+              <ListOrdered className="w-3 h-3" />
+              <span>{quizIsArabic ? 'ورقة امتحان' : 'Stacked'}</span>
+            </button>
+          </div>
+
+          {!lockMode && (
+            <div className="segmented-control shrink-0">
+              <button
+                type="button"
+                onClick={() => handleSetFeedbackMode('instant')}
+                className={`px-2 py-1 text-[11px] cursor-pointer ${
+                  feedbackMode === 'instant' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                }`}
+              >
+                {quizIsArabic ? 'فوري' : 'Instant'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetFeedbackMode('end')}
+                className={`px-2 py-1 text-[11px] cursor-pointer ${
+                  feedbackMode === 'end' ? 'segmented-pill-active' : 'segmented-pill-inactive'
+                }`}
+              >
+                {quizIsArabic ? 'امتحان' : 'Exam'}
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowNavigator(prev => !prev)}
+              className={`p-1.5 rounded-lg cursor-pointer ${showNavigator ? 'btn-tactile-primary' : 'btn-tactile-secondary'}`}
+              title={quizIsArabic ? 'شبكة الأسئلة' : 'Navigator'}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+            {displayMode === 'single' && (
+              <button
+                type="button"
+                onClick={() => currentQuestion && handleToggleFlag(currentQuestion.id)}
+                className={`p-1.5 rounded-lg cursor-pointer border ${
+                  currentQuestion && flaggedIds.includes(currentQuestion.id)
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-500'
+                    : 'btn-tactile-secondary text-zinc-500'
+                }`}
+                title={quizIsArabic ? 'تعلّيم' : 'Flag'}
+              >
+                <Flag className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsPaused(true)}
+              className="btn-tactile-secondary p-1.5 rounded-lg cursor-pointer"
+              title={quizIsArabic ? 'إيقاف مؤقت' : 'Pause'}
+            >
+              <Pause className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1377,7 +1614,8 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
             </div>
           </div>
         )}
-        <div>
+        {displayMode === 'single' ? (
+        <div className="bg-white dark:bg-[#141417] border border-zinc-200/80 dark:border-zinc-800/90 rounded-2xl p-4 sm:p-6 shadow-2xs">
           {(() => {
             const currentHint = localKeywordOverrides[currentQuestion.id] ?? currentQuestion.keyword_hint;
             const hintsVisible = feedbackMode !== 'end' && showKeywordHint;
@@ -1650,88 +1888,296 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                       {currentQuestion.explanation}
                     </p>
 
-              {/* Elevated Action Button on Mobile: Sits directly under the explanation so it never drops off-screen */}
-              <div className="pt-1.5 sm:hidden">
-                <button
-                  onClick={handleNextInstantQuestion}
-                  className="btn-tactile-primary w-full inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg text-xs font-semibold cursor-pointer"
-                >
-                  <span>
-                    {isLastQuestion
-                      ? (quizIsArabic ? 'عرض النتيجة النهائية' : 'View Results')
-                      : (quizIsArabic ? 'السؤال التالي' : 'Next Question')}
-                  </span>
-                  <ArrowRight className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
-                </button>
-              </div>
                 </div>
               )}
             </>
           );
         })()}
         </div>
+        ) : (
+          /* Stacked / Scroll Exam Paper Mode (ورقة امتحان) */
+          <div className="space-y-4 sm:space-y-6 pb-6">
+            {/* Top Status Banner for Scroll Mode */}
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-zinc-800 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                  {quiz.title}
+                </span>
+                <span className="text-[11px] px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 font-medium">
+                  {feedbackMode === 'end'
+                    ? (quizIsArabic ? 'اختبار عادي' : 'Exam Mode')
+                    : (quizIsArabic ? 'تصحيح فوري' : 'Instant Mode')}
+                </span>
+              </div>
+              <span className="text-xs font-bold tabular-nums px-2.5 py-1 rounded-lg bg-[#00bcff]/10 text-[#00bcff]">
+                {quizIsArabic
+                  ? `${answeredCount} من ${totalQuestions}`
+                  : `${answeredCount} of ${totalQuestions}`}
+              </span>
+            </div>
+
+            {activeQuestions.map((q, qIdx) => {
+              const qHint = localKeywordOverrides[q.id] ?? q.keyword_hint;
+              const qHintsVisible = feedbackMode !== 'end' && showKeywordHint;
+              const qHintColor = qHint?.color || '#f59e0b';
+              const instantAnswer = feedbackMode === 'instant'
+                ? userAnswers.find(a => a.questionId === q.id)
+                : undefined;
+              const examSelected = feedbackMode === 'end' ? (answersMap[q.id] ?? null) : null;
+              const isQSubmitted = feedbackMode === 'instant' && Boolean(instantAnswer);
+              const qSelected = feedbackMode === 'instant' ? (instantAnswer?.selectedIndex ?? null) : examSelected;
+              const isQFlagged = flaggedIds.includes(q.id);
+
+              return (
+                <div
+                  key={q.id}
+                  id={`scroll-q-${q.id}`}
+                  className="bg-white dark:bg-[#141417] border border-zinc-200/90 dark:border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-3"
+                >
+                  <div className="relative">
+                    {/* Card Header */}
+                    <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold tabular-nums">
+                          {quizIsArabic ? `سؤال ${qIdx + 1}` : `Q${qIdx + 1}`}
+                        </span>
+                        {isQSubmitted && (
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                              instantAnswer?.isCorrect
+                                ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400'
+                            }`}
+                          >
+                            {instantAnswer?.isCorrect
+                              ? (quizIsArabic ? 'صحيح' : 'Correct')
+                              : (quizIsArabic ? 'خطأ' : 'Wrong')}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFlag(q.id)}
+                          className={`p-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            isQFlagged
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-500'
+                              : 'border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
+                          }`}
+                          title={quizIsArabic ? 'تعلّيم السؤال' : 'Flag'}
+                        >
+                          <Flag className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Question Text */}
+                    <h2 dir="auto" className="text-base sm:text-lg font-semibold text-zinc-900 dark:text-zinc-100 leading-relaxed mb-3.5">
+                      {qHintsVisible
+                        ? renderHighlightedText(q.question_text, qHint?.question_keyword, qHintColor)
+                        : q.question_text}
+                    </h2>
+
+                    {/* Options */}
+                    <div className={`space-y-2 ${isDrawingMode ? 'pointer-events-none select-none' : ''}`}>
+                      {q.options.map((optionText, optIndex) => {
+                        const letter = optionLetters[optIndex] || `${optIndex + 1}`;
+                        const isSelected = qSelected === optIndex;
+                        const isCorrectAnswer = optIndex === q.correct_index;
+
+                        let cardClasses = 'bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/90 dark:border-zinc-800 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200';
+                        let badgeClasses = 'text-zinc-600 dark:text-zinc-400';
+                        let textClasses = 'text-zinc-800 dark:text-zinc-200 font-normal';
+
+                        if (feedbackMode === 'end') {
+                          if (isSelected) {
+                            cardClasses = 'bg-zinc-900/[0.04] dark:bg-[#00bcff]/10 border border-zinc-900 dark:border-[#00bcff] ring-1 ring-zinc-900 dark:ring-[#00bcff] text-zinc-950 dark:text-white font-semibold';
+                            badgeClasses = 'bg-zinc-900 dark:bg-[#00bcff] text-white border-zinc-900 dark:border-[#00bcff]';
+                            textClasses = 'text-zinc-950 dark:text-white font-semibold';
+                          }
+                        } else if (isQSubmitted) {
+                          if (isCorrectAnswer) {
+                            cardClasses = 'bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-600 dark:border-emerald-500 text-emerald-950 dark:text-emerald-200 font-semibold';
+                            badgeClasses = 'bg-emerald-600 text-white border-emerald-700';
+                            textClasses = 'text-emerald-950 dark:text-emerald-200 font-semibold';
+                          } else if (isSelected && !isCorrectAnswer) {
+                            cardClasses = 'bg-rose-50/70 dark:bg-rose-950/40 border border-rose-600 dark:border-rose-500 text-rose-950 dark:text-rose-200 font-semibold';
+                            badgeClasses = 'bg-rose-600 text-white border-rose-700';
+                            textClasses = 'text-rose-950 dark:text-rose-200 font-semibold';
+                          } else {
+                            cardClasses = 'border border-zinc-200/60 dark:border-zinc-800/60 bg-white/50 dark:bg-zinc-900/30 opacity-45 cursor-not-allowed';
+                          }
+                        }
+
+                        const showOptHighlight =
+                          qHintsVisible && isQSubmitted && isCorrectAnswer && qHint?.answer_keyword;
+
+                        return (
+                          <button
+                            key={optIndex}
+                            type="button"
+                            disabled={feedbackMode === 'instant' && isQSubmitted}
+                            onClick={() => handleSelectOptionForQuestion(q, optIndex)}
+                            className={`w-full text-start px-3.5 py-3 rounded-xl transition-all text-xs sm:text-base flex items-center justify-between cursor-pointer ${cardClasses}`}
+                          >
+                            <div className="flex items-center gap-3 flex-1">
+                              <span className={`kbd-keycap shrink-0 text-[10px] sm:text-xs min-w-5 h-5 sm:min-w-5.5 sm:h-5.5 ${badgeClasses}`}>
+                                {letter}
+                              </span>
+                              <span
+                                dir={!/[\u0600-\u06FF]/.test(optionText) ? 'ltr' : 'auto'}
+                                className={`text-xs sm:text-base leading-relaxed flex-1 ${
+                                  !/[\u0600-\u06FF]/.test(optionText) ? 'text-left' : 'text-start'
+                                } ${textClasses}`}
+                              >
+                                {showOptHighlight
+                                  ? renderHighlightedText(optionText, qHint?.answer_keyword, qHintColor)
+                                  : optionText}
+                              </span>
+                            </div>
+
+                            {isQSubmitted && (
+                              <div className="shrink-0 ms-2">
+                                {isCorrectAnswer ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                ) : isSelected ? (
+                                  <XCircle className="w-4 h-4 text-rose-600" />
+                                ) : null}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <QuestionDrawingCanvas
+                      strokes={strokesByQuestion[q.id] || []}
+                      onChangeStrokes={next =>
+                        setStrokesByQuestion(prev => ({
+                          ...prev,
+                          [q.id]: next,
+                        }))
+                      }
+                      isDrawingMode={isDrawingMode}
+                      onToggleDrawingMode={() => setIsDrawingMode(prev => !prev)}
+                      isArabic={quizIsArabic}
+                    />
+                  </div>
+
+                  {/* Instant Explanation per question in Scroll mode */}
+                  {feedbackMode === 'instant' && isQSubmitted && (
+                    <div className="mt-3 p-3.5 rounded-xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 space-y-2 text-start">
+                      {qHintsVisible && qHint?.link_ar && (
+                        <div
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-2 flex-wrap"
+                          style={{
+                            backgroundColor: `${qHintColor}18`,
+                            borderColor: `${qHintColor}55`,
+                          }}
+                        >
+                          {qHint.question_keyword && <span dir="auto" className="font-mono">{qHint.question_keyword}</span>}
+                          <span className="opacity-60">←</span>
+                          <span dir="rtl">{qHint.link_ar}</span>
+                          <span className="opacity-60">→</span>
+                          {qHint.answer_keyword && <span dir="auto" className="font-mono">{qHint.answer_keyword}</span>}
+                        </div>
+                      )}
+                      <p
+                        dir="auto"
+                        style={{ unicodeBidi: 'plaintext', whiteSpace: 'pre-line' }}
+                        className="text-[15px] text-zinc-700 dark:text-zinc-300 leading-[1.8] m-0"
+                      >
+                        {q.explanation}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </main>
 
-      {/* 5. Bottom Navigation Bar */}
-      <footer className="sticky bottom-0 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-t border-zinc-200/80 dark:border-zinc-800 py-2 sm:py-2.5 px-3 sm:px-8 z-20 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
-          <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 font-normal">
-            {feedbackMode === 'end' ? (
-              <span>{quizIsArabic ? 'اختر إجابة ثم اضغط التالي' : 'Select an option and click Next'}</span>
-            ) : !isAnswerSubmitted ? (
-              <span>{quizIsArabic ? 'اختر إجابة أو اضغط 1-4 للتقييم الفوري' : 'Select an option or press 1-4 for instant feedback'}</span>
-            ) : (
-              <span>{quizIsArabic ? 'اضغط Enter أو التالي للمتابعة' : 'Press Enter ↵ or Next to continue'}</span>
-            )}
-          </div>
+      {/* 5. Bottom Navigation Bar (Single Clear Action) */}
+      <footer className="sticky bottom-0 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xs border-t border-zinc-200/80 dark:border-zinc-800 py-2.5 px-3.5 sm:px-8 z-20 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+          {displayMode === 'scroll' ? (
+            <>
+              <div className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">
+                {quizIsArabic
+                  ? `تم حل ${answeredCount} من ${totalQuestions}`
+                  : `${answeredCount} of ${totalQuestions} answered`}
+              </div>
+              <button
+                type="button"
+                onClick={handleFinishScrollQuiz}
+                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-10 px-5 sm:px-6 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                <span>{quizIsArabic ? 'إنهاء الاختبار وعرض النتيجة' : 'Finish & View Results'}</span>
+                <ArrowRight className={`w-4 h-4 ${quizIsArabic ? 'rotate-180' : ''}`} />
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 font-normal">
+                {feedbackMode === 'end' ? (
+                  <span>{quizIsArabic ? 'اختر إجابة ثم اضغط التالي' : 'Select an option and click Next'}</span>
+                ) : !isAnswerSubmitted ? (
+                  <span>{quizIsArabic ? 'اختر إجابة أو اضغط 1-4 للتقييم الفوري' : 'Select an option or press 1-4 for instant feedback'}</span>
+                ) : (
+                  <span>{quizIsArabic ? 'اضغط Enter أو التالي للمتابعة' : 'Press Enter ↵ or Next to continue'}</span>
+                )}
+              </div>
 
-          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2.5">
-            {/* Previous Button (available in both Instant and Exam modes) */}
-            {currentIndex > 0 && (
-              <button
-                onClick={handleExamPrevious}
-                className="btn-tactile-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer"
-              >
-                <ChevronLeft className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
-                <span>{quizIsArabic ? 'السابق' : 'Previous'}</span>
-              </button>
-            )}
+              <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2.5">
+                {currentIndex > 0 && (
+                  <button
+                    onClick={handleExamPrevious}
+                    className="btn-tactile-secondary inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-medium cursor-pointer shrink-0"
+                  >
+                    <ChevronLeft className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
+                    <span>{quizIsArabic ? 'السابق' : 'Previous'}</span>
+                  </button>
+                )}
 
-            {feedbackMode === 'end' ? (
-              <button
-                onClick={handleExamNext}
-                disabled={selectedOption === null}
-                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <span>
-                  {isLastQuestion
-                    ? (quizIsArabic ? 'إنهاء الاختبار وعرض النتيجة' : 'Submit Exam & View Results')
-                    : (quizIsArabic ? 'السؤال التالي' : 'Next Question')}
-                </span>
-                <ArrowRight className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
-              </button>
-            ) : !isAnswerSubmitted ? (
-              <button
-                disabled
-                className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium opacity-50 cursor-not-allowed flex-1 sm:flex-none"
-              >
-                <span>{quizIsArabic ? 'اختر إجابة' : 'Select an answer'}</span>
-                <ArrowRight className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
-              </button>
-            ) : (
-              <button
-                onClick={handleNextInstantQuestion}
-                className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-lg text-xs sm:text-sm font-medium cursor-pointer flex-1 sm:flex-none"
-              >
-                <span>
-                  {isLastQuestion
-                    ? (quizIsArabic ? 'عرض النتيجة النهائية' : 'View Results')
-                    : (quizIsArabic ? 'السؤال التالي' : 'Next Question')}
-                </span>
-                <ArrowRight className={`w-3.5 h-3.5 ${quizIsArabic ? 'rotate-180' : ''}`} />
-              </button>
-            )}
-          </div>
+                {feedbackMode === 'end' ? (
+                  <button
+                    onClick={handleExamNext}
+                    disabled={selectedOption === null}
+                    className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-10 px-5 sm:px-6 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer flex-1 sm:flex-none disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span>
+                      {isLastQuestion
+                        ? (quizIsArabic ? 'إنهاء الاختبار وعرض النتيجة' : 'Submit Exam & View Results')
+                        : (quizIsArabic ? 'السؤال التالي' : 'Next Question')}
+                    </span>
+                    <ArrowRight className={`w-4 h-4 ${quizIsArabic ? 'rotate-180' : ''}`} />
+                  </button>
+                ) : !isAnswerSubmitted ? (
+                  <button
+                    disabled
+                    className="btn-tactile-secondary inline-flex items-center justify-center gap-1.5 h-10 px-5 sm:px-6 rounded-xl text-xs sm:text-sm font-medium opacity-50 cursor-not-allowed flex-1 sm:flex-none"
+                  >
+                    <span>{quizIsArabic ? 'اختر إجابة' : 'Select an answer'}</span>
+                    <ArrowRight className={`w-4 h-4 ${quizIsArabic ? 'rotate-180' : ''}`} />
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleNextInstantQuestion}
+                    className="btn-tactile-primary inline-flex items-center justify-center gap-1.5 h-10 px-5 sm:px-6 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer flex-1 sm:flex-none"
+                  >
+                    <span>
+                      {isLastQuestion
+                        ? (quizIsArabic ? 'عرض النتيجة النهائية' : 'View Results')
+                        : (quizIsArabic ? 'السؤال التالي' : 'Next Question')}
+                    </span>
+                    <ArrowRight className={`w-4 h-4 ${quizIsArabic ? 'rotate-180' : ''}`} />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* One-time Keyboard Shortcut Hint */}
@@ -1798,6 +2244,11 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
                       setSelectedOption(null);
                       setIsAnswerSubmitted(false);
                       setShowNavigator(false);
+                      if (displayMode === 'scroll') {
+                        setTimeout(() => {
+                          document.getElementById(`scroll-q-${qItem.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 50);
+                      }
                     }}
                     className={`h-9 rounded-lg text-xs font-semibold border relative cursor-pointer transition-colors ${
                       isCurr
@@ -1916,6 +2367,43 @@ export const QuizPlayer: React.FC<QuizPlayerProps> = ({
               >
                 ✕
               </button>
+            </div>
+
+            {/* Display Mode */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block">
+                {quizIsArabic ? 'طريقة عرض الأسئلة' : 'Question Layout'}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSetDisplayMode('single')}
+                  className={`p-2.5 rounded-xl border text-start transition-all cursor-pointer ${
+                    displayMode === 'single'
+                      ? 'border-[#00bcff] bg-[#00bcff]/10 text-zinc-900 dark:text-white'
+                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  <div className="text-xs font-bold">{quizIsArabic ? 'سؤال بسؤال' : 'One by One'}</div>
+                  <div className="text-[11px] opacity-75 mt-0.5">
+                    {quizIsArabic ? 'تركيز على سؤال واحد' : 'Focused single card'}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetDisplayMode('scroll')}
+                  className={`p-2.5 rounded-xl border text-start transition-all cursor-pointer ${
+                    displayMode === 'scroll'
+                      ? 'border-[#00bcff] bg-[#00bcff]/10 text-zinc-900 dark:text-white'
+                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  <div className="text-xs font-bold">{quizIsArabic ? 'تحت بعض (امتحان)' : 'All Stacked'}</div>
+                  <div className="text-[11px] opacity-75 mt-0.5">
+                    {quizIsArabic ? 'كل الأسئلة في صفحة واحدة' : 'Full exam paper scroll'}
+                  </div>
+                </button>
+              </div>
             </div>
 
             {/* Mode */}
